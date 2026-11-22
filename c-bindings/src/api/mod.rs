@@ -5,6 +5,7 @@ mod common;
 pub mod config;
 pub mod cryptarchia;
 pub mod deployment;
+pub mod embedded;
 pub mod keys;
 pub mod leader;
 pub mod lifecycle;
@@ -17,6 +18,8 @@ pub mod sdp;
 pub mod storage;
 pub mod subscriptions;
 pub mod time;
+#[cfg(feature = "lcn-test-hooks")]
+pub mod test_hooks;
 pub(crate) mod types;
 pub mod version;
 pub mod wallet;
