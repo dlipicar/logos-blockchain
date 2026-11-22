@@ -479,8 +479,15 @@ else:
       let recovered = d.moduleHosts
       check recovered.len == 1 and recovered != hosts
 
-      # Five stops: each ends its Module Host, the instance `unloaded`, never
-      # `error`, and logosd logs no unexpected end.
+      # Five stops (the plan's condition (d), planning's ruling (a)): each
+      # Module Host ends orderly (its terminal lane-0 message read, released
+      # by the Runtime). What is observable is asserted: the instance reaches
+      # `unloaded` with no failure, never `error` (`module wait` exits 4 on an
+      # `error` it sees, and an `error` leaves its failure in the entry);
+      # logosd logs no "ended unexpectedly"; no Module Host is left;
+      # logosd exits 0. The host's exit status is recorded only inside the
+      # Runtime (`HostEnd.status`, core's `runtime/hostsup.nim` l.89-100), so
+      # T9 cannot see it.
       for round in 1 .. 5:
         checkpoint("stop " & $round)
         check c.stopHosted(d)

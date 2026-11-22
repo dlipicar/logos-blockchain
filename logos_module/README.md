@@ -145,7 +145,13 @@ and memory manager is a check (`blockchain-module-<suite>-<orc|refc|orcrelease>`
   T11 `test_ports`, and `test_units`.
 - T9 runs the supported placement: logosd realizes the module in a Module
   Host, and the case drives it with `logosctl` (start, wait, call, subscribe,
-  describe, T8's failure and the restart policy's recovery, five stops). It
+  describe, T8's failure and the restart policy's recovery, five stops). At
+  each stop the Module Host ends orderly (its terminal lane-0 message read,
+  released by the Runtime): the case checks the instance reaches `unloaded`
+  with no failure, never `error`, that logosd logs no "ended unexpectedly",
+  that no Module Host is left and that logosd exits 0. The host's exit status
+  is recorded only inside the Runtime (`HostEnd.status`, core's
+  `runtime/hostsup.nim` l.89-100), so T9 cannot see it. It
   builds core's logosd, logosctl, Module Host and `lcn_call` in `$LCN_CORE`
   with the suite's memory manager and mode (`LCN_LOGOSD`, `LCN_LOGOSCTL`,
   `LCN_TEST_MODULE_HOST` and `LCN_CALL_LIBRARY` may name prebuilt ones). Its
