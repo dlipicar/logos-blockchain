@@ -69,9 +69,9 @@ T9 builds this one):
   `provisioned_configuration` the value, and a `state_assignment`: the state
   directory is `<session>/state/modules/<assignment>/`;
 - `permissions.initial`: the module's entry holds
-  `logos-core-nim.host-ambient` (constraints the empty map). An entry without
-  it gets the start refused `NOT_AUTHORISED`; with no entry at all logosd adds
-  it (G280);
+  `logos-core-nim.host-ambient` (constraints the empty map). Without it (no
+  entry, or an entry that lacks it) the instance has no permission and its
+  start is refused `NOT_AUTHORISED` (`authority-denied`, G110);
 - for `logosctl call`, `subscribe` and `describe`: a rule granting `lcn_call`
   `provider-access` (discover, establish-route, renew-route, call,
   subscribe-event) on the contract's root, and one granting the instance its
@@ -152,9 +152,9 @@ and memory manager is a check (`blockchain-module-<suite>-<orc|refc|orcrelease>`
   Nix check runs core's packaged ones (an orc release logosd and logosctl,
   `lcn_call`, and the Module Host from a copy, since the sandbox's store is
   owned by nobody, which G272 refuses for a host). Its session directory is
-  under `TMPDIR` when the endpoint's path fits, else under `/tmp`. Under refc it skips: a refc logosd refuses the routes of a
-  contract that marks a payload (G277), and the packaged logosd and host are
-  orc builds.
+  under `TMPDIR` when the endpoint's path fits, else under `/tmp`. Under refc
+  it skips: a refc logosd refuses the routes of a contract that marks a
+  payload (G277), and the packaged logosd and host are orc builds.
 - `fixtures/standalone-deployment-flat.yaml` (G441): the library's
   `nodes/node/standalone-deployment-config.yaml` with `era/schedule/0.yaml`'s
   content inlined under `eras: 0:`, made by `nim r fixtures/flatten.nim` from

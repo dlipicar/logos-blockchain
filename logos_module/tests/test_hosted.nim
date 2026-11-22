@@ -272,7 +272,7 @@ else:
         )
       ]
     )
-    # [G280, plan §3.10] The module's own entry: host-ambient, as the node
+    # [G110, plan §3.10] The module's own entry: host-ambient, as the node
     # profile has it, or nothing.
     result.permissions = Opt.some(
       LcnDcPermissions(
@@ -491,7 +491,7 @@ else:
       check hostsGone()
       check Unexpected notin d.errText
 
-    test "[G280] [plan §3.10] without host-ambient in its permission settings, the hosted start is refused NOT_AUTHORISED and no Module Host runs":
+    test "[G110] [plan §3.10] without host-ambient in its permission settings, the hosted start is refused NOT_AUTHORISED and no Module Host runs":
       let c = newCase()
       check c.initCase(ambient = false).code == 0
       let d = c.launch()
