@@ -504,12 +504,15 @@ static void *late_probe(void *arg) {
   int a = lbg_take(p->job, &r);
   int b = lbg_take_event(p->copy, &json, &end);
   if (p->dir) {
-    char path[4200];
+    /* Written under a temporary name and renamed: the test polls for the
+     * file, so it must never see it before the line is in it. */
+    char path[4200], tmp[4208];
     snprintf(path, sizeof path, "%s/lcn-test-hooks.late", p->dir);
-    FILE *f = fopen(path, "w");
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    FILE *f = fopen(tmp, "w");
     if (f) {
       fprintf(f, "take=%d take_event=%d\n", a, b);
-      fclose(f);
+      if (fclose(f) == 0) rename(tmp, path);
     }
   }
   free(p->dir);

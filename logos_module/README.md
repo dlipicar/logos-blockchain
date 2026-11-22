@@ -140,6 +140,7 @@ feature); a release artifact holds neither (T1). The module reads
   starts (T5).
 
 At destroy the glue writes its counters to `<state_dir>/lcn-test-hooks.report`
-and, 200 ms later, what a late post saw to `<state_dir>/lcn-test-hooks.late`.
+and, 200 ms later, what a late post saw to `<state_dir>/lcn-test-hooks.late`
+(through a temporary name and a rename, so the file appears complete).
 The first processed block's JSON, as the library serialized it, goes to
 `<state_dir>/lcn-test-hooks.first-block.json` (T6).
