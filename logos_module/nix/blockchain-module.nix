@@ -16,11 +16,20 @@
 #   which no deployment output may hold;
 # - checks.logos-blockchain-c-cargo-tests: the c-bindings crate's cargo tests,
 #   the embedded start's and the test hooks' among them (§3.9).
+#
+# With `logosCore` (the logos-core-nim flake input; N-3.2):
+# - packages.blockchain-module: the module library (orc, release), linked
+#   against the release archive with the kit's export list (§3.8). Its build
+#   also checks that generated/ is what lcn-gen writes;
+# - checks.blockchain-module-<suite>-<orc|refc|orcrelease>: the module's
+#   suites (logos_module/README.md, Tests), each in its own derivation. T1
+#   checks the package itself.
 {
   pkgs,
   crane,
   rustVersion,
   commonArgs,
+  logosCore ? null,
 }:
 let
   lib = pkgs.lib;
@@ -31,10 +40,28 @@ let
   toolchain = pkgs.rust-bin.stable.${rustVersion}.minimal;
   craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
 
+  # The library's source without this directory, nor the module's own test of
+  # the library (utils/tests/, lcnUtilsTests below). crane's filter keeps every
+  # directory, empty, so each directory the module gains or loses (tests/,
+  # generated/) would change the Rust packages' source and rebuild them. The
+  # dependency builds are not affected: crane's dummy source keeps only the
+  # directories that hold Cargo files.
+  notModule =
+    path: type:
+    !(
+      type == "directory"
+      && (lib.hasSuffix "/logos_module" path || lib.hasSuffix "/utils/tests" path)
+    );
+  rustSrc = lib.cleanSourceWith {
+    src = commonArgs.src;
+    filter = notModule;
+  };
+
   argsFor =
     profile:
     commonArgs
     // {
+      src = rustSrc;
       pname = "logos-blockchain-c-static";
       CARGO_PROFILE = profile;
     };
@@ -95,11 +122,14 @@ let
     src = commonArgs.src.origSrc;
     filter =
       path: type:
-      commonArgs.src.filter path type
-      || type == "directory"
-      || lib.hasSuffix "/nodes/node/standalone-node-config.yaml" path
-      || lib.hasSuffix "/nodes/node/standalone-deployment-config.yaml" path
-      || lib.hasInfix "/nodes/node/era/" path;
+      notModule path type
+      && (
+        commonArgs.src.filter path type
+        || type == "directory"
+        || lib.hasSuffix "/nodes/node/standalone-node-config.yaml" path
+        || lib.hasSuffix "/nodes/node/standalone-deployment-config.yaml" path
+        || lib.hasInfix "/nodes/node/era/" path
+      );
   };
 
   cargoTests = craneLib.mkCargoDerivation (
@@ -109,16 +139,28 @@ let
       src = testSrc;
       cargoArtifacts = depsFor "ci-release";
       doInstallCargoArtifacts = false;
-      # No test sends NTP to a public server (stepN-3 plan §6). The lifecycle
-      # tests start nodes from the standalone config, which names
-      # pool.ntp.org; the Mac builds without a sandbox, so that request would
-      # leave the machine. The embedded tests set the server themselves.
+      # No test sends NTP to a public server or anything to the LAN's router
+      # (stepN-3 plan §6). The library's own lifecycle tests start nodes from
+      # the standalone config as it is: pool.ntp.org, the swarm and blend on
+      # 0.0.0.0 and NAT traversal (a gateway lookup, and PCP, NAT-PMP or UPnP
+      # once autonat fails). The Mac builds without a sandbox, so the copy the
+      # tests read is moved to loopback with static NAT. The embedded tests
+      # set the same themselves.
       postPatch = ''
-        sed -i 's|^\(    server: \)pool\.ntp\.org:123$|\1127.0.0.1:9|' \
-          nodes/node/standalone-node-config.yaml
-        grep -q '^    server: 127\.0\.0\.1:9$' nodes/node/standalone-node-config.yaml
-        if grep -rn 'ntp\.org' nodes/node/standalone-*.yaml; then
-          echo "a test config still names a public NTP server" >&2
+        f=nodes/node/standalone-node-config.yaml
+        sed -i \
+          -e 's|^\(    server: \)pool\.ntp\.org:123$|\1127.0.0.1:9|' \
+          -e 's|^\(      host: \)0\.0\.0\.0$|\1127.0.0.1|' \
+          -e 's|^\(      listening_address: /ip4/\)0\.0\.0\.0/|\1127.0.0.1/|' \
+          -e 's|^\(      listening_interface: \)0\.0\.0\.0$|\1127.0.0.1|' \
+          -e '/^      nat:$/,/^    initial_peers:/{/^    initial_peers:/!d}' \
+          $f
+        sed -i 's|^    initial_peers:|      nat:\n        type: static\n        external_address: /ip4/127.0.0.1/udp/3000/quic-v1\n&|' $f
+        grep -q '^    server: 127\.0\.0\.1:9$' $f
+        grep -q '^      host: 127\.0\.0\.1$' $f
+        grep -q '^        type: static$' $f
+        if grep -n 'ntp\.org\|traversal\|0\.0\.0\.0' nodes/node/standalone-*.yaml; then
+          echo "a test config names a public NTP server, NAT traversal or a wildcard" >&2
           exit 1
         fi
       '';
@@ -134,14 +176,172 @@ let
     }
   );
 
+  # G441: what the module's rule for a deployment file with `sha256` set
+  # stands on, in the library's YAML loader (utils/tests/lcn_deployment.rs):
+  # the spellings it resolves as the include tag, and the module's flattened
+  # standalone deployment loading as the original. Its own source, so the
+  # packages and the cargo tests above stay as they are.
+  lcnUtilsSrc = lib.cleanSourceWith {
+    src = commonArgs.src.origSrc;
+    filter =
+      path: type:
+      if lib.hasSuffix "/logos_module" path || lib.hasInfix "/logos_module/" path then
+        lib.hasSuffix "/logos_module" path
+        || lib.hasSuffix "/logos_module/fixtures" path
+        || lib.hasSuffix "/logos_module/fixtures/standalone-deployment-flat.yaml" path
+      else
+        commonArgs.src.filter path type
+        || type == "directory"
+        || lib.hasSuffix "/nodes/node/standalone-deployment-config.yaml" path
+        || lib.hasInfix "/nodes/node/era/" path;
+  };
+
+  lcnUtilsTests = craneLib.mkCargoDerivation (
+    argsFor "ci-release"
+    // {
+      pname = "logos-blockchain-utils-lcn-tests";
+      src = lcnUtilsSrc;
+      cargoArtifacts = depsFor "ci-release";
+      doInstallCargoArtifacts = false;
+      buildPhaseCargoCommand = ''
+        set -o pipefail
+        cargo test --locked --profile ci-release -p logos-blockchain-utils \
+          --test lcn_deployment -- --nocapture 2>&1 | tee cargo-test.log
+      '';
+      installPhaseCommand = ''
+        mkdir -p $out
+        cp cargo-test.log $out/
+      '';
+    }
+  );
+
+  # The module (N-3.2), from logos-core-nim: its Nim, its lcn-gen, its SDK
+  # sources and its locked Nim dependencies (R2: nimble's lock decides, Nix
+  # builds).
+  module = lib.optionalAttrs (logosCore != null) (
+    let
+      corePkgs = logosCore.packages.${pkgs.stdenv.hostPlatform.system};
+      lcnGen = corePkgs.lcn-gen;
+      deps = import "${logosCore}/nix/nimble-deps.nix" {
+        inherit (pkgs) lib fetchgit;
+        lockFile = "${logosCore}/nimble.lock";
+        hashesFile = "${logosCore}/nix/nimble-deps.json";
+      };
+      nimDerivation = pkgs.callPackage "${logosCore}/nix/nim-derivation.nix" {
+        inherit deps;
+        inherit (corePkgs) nim;
+      };
+      ext = if pkgs.stdenv.isDarwin then ".dylib" else ".so";
+      exportsFlag =
+        if pkgs.stdenv.isDarwin then
+          "--passL:-Wl,-exported_symbols_list,generated/blockchain_module_kit.exports"
+        else
+          "--passL:-Wl,--version-script=generated/blockchain_module_kit.map";
+      # The module and what its suites read of the library: the standalone
+      # deployment and config, and the era schedule the deployment includes.
+      src = lib.fileset.toSource {
+        root = ../..;
+        fileset = lib.fileset.unions [
+          (lib.fileset.difference ../. ./.)
+          ../../nodes/node/standalone-node-config.yaml
+          ../../nodes/node/standalone-deployment-config.yaml
+          ../../nodes/node/era
+        ];
+      };
+      env = ''
+        export LCN_CORE=${logosCore} LCN_NIMBLE_PATHS=$PWD/nimble.paths
+        export LCN_GEN=${lib.getExe lcnGen}
+        cd logos_module
+        # No test sends NTP to a public server (stepN-3 plan §6).
+        grep -q 'offlineNtp\* = "127.0.0.1:9"' tests/support/loopback.nim
+        if grep -rn 'ntp\.org' tests ./*.nim; then
+          echo "a suite names a public NTP server" >&2
+          exit 1
+        fi
+      '';
+
+      moduleLib = nimDerivation {
+        pname = "blockchain-module";
+        version = "0.1.0";
+        inherit src;
+        buildPhase = ''
+          runHook preBuild
+          ${env}
+          $LCN_GEN kit --confined --async-api --configuration:blockchain_config.cddl \
+            --configuration-root:blockchain_config.root --out:$TMPDIR/generated \
+            blockchain_module.cddl
+          diff -r $TMPDIR/generated generated
+          nim c --hints:off --app:lib --mm:orc -d:release -d:noSignalHandler \
+            --import:logos_sdk/base/hostsignals --nimMainPrefix:liblbm \
+            -d:lbmLib=${static} ${exportsFlag} --nimcache:$TMPDIR/nimcache \
+            -o:build/libblockchain_module${ext} blockchain_impl.nim
+          runHook postBuild
+        '';
+        installPhase = ''
+          install -Dm755 build/libblockchain_module${ext} $out/lib/libblockchain_module${ext}
+        '';
+      };
+
+      suites = [
+        "units"
+        "contract"
+        "artifact"
+        "signals"
+        "environment"
+        "ports"
+        "failure"
+        "devnet"
+        "threads"
+        "lifecycle"
+      ];
+      variants = {
+        orc = "--mm:orc";
+        refc = "--mm:refc";
+        orcrelease = "--mm:orc -d:release";
+      };
+      suiteCheck =
+        suite: variant:
+        nimDerivation {
+          pname = "blockchain-module-${suite}-${variant}";
+          version = "0.1.0";
+          inherit src;
+          nativeBuildInputs = lib.optionals pkgs.stdenv.isLinux [ pkgs.binutils ];
+          buildPhase = ''
+            runHook preBuild
+            ${env}
+            export LBM_LIB_TEST=${staticTest} LBM_ARTIFACT=${moduleLib}/lib/libblockchain_module${ext}
+            export LBM_BUILD_DIR=$TMPDIR/kit LBM_SCRATCH=$TMPDIR/scratch
+            nim c -r --hints:off ${variants.${variant}} --nimcache:$TMPDIR/nimcache \
+              -o:$TMPDIR/test_${suite} tests/test_${suite}.nim
+            runHook postBuild
+          '';
+        };
+    in
+    {
+      packages.blockchain-module = moduleLib;
+      checks = lib.listToAttrs (
+        lib.concatMap (
+          suite:
+          map (variant: {
+            name = "blockchain-module-${suite}-${variant}";
+            value = suiteCheck suite variant;
+          }) (lib.attrNames variants)
+        ) suites
+      );
+    }
+  );
+
   checks = {
     logos-blockchain-c-cargo-tests = cargoTests;
-  };
+    logos-blockchain-utils-lcn-tests = lcnUtilsTests;
+  }
+  // (module.checks or { });
 in
 {
   packages = {
     logos-blockchain-c-static = static;
     logos-blockchain-c-static-test = staticTest;
-  };
+  }
+  // (module.packages or { });
   inherit checks;
 }

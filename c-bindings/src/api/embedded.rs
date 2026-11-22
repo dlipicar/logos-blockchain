@@ -195,7 +195,9 @@ pub(crate) mod test {
     //! lifecycle tests start such nodes) cannot hide or fake a change.
     //!
     //! Every node started here asks `127.0.0.1:9` for the time, never a public
-    //! NTP server (stepN-3 plan §6), and listens on loopback only.
+    //! NTP server (stepN-3 plan §6), listens on loopback only and has static
+    //! NAT on loopback: the library's traversal (gateway lookup, autonat, PCP,
+    //! NAT-PMP and UPnP mapping) stays off, so nothing goes to the LAN's router.
 
     use std::{
         ffi::{CString, c_char},
@@ -425,10 +427,29 @@ pub(crate) mod test {
                 &["blend", "core", "backend", "listening_address"],
                 text_value(format!("/ip4/127.0.0.1/udp/{blend_port}/quic-v1")),
             );
+            let mut nat = serde_yaml::Mapping::new();
+            nat.insert(
+                text_value("type".to_owned()),
+                text_value("static".to_owned()),
+            );
+            nat.insert(
+                text_value("external_address".to_owned()),
+                text_value(format!("/ip4/127.0.0.1/udp/{swarm_port}/quic-v1")),
+            );
+            set(
+                &mut config,
+                &["network", "backend", "swarm", "nat"],
+                serde_yaml::Value::Mapping(nat),
+            );
             set(
                 &mut config,
                 &["time", "backend", "server"],
                 text_value(OFFLINE_NTP_SERVER.to_owned()),
+            );
+            set(
+                &mut config,
+                &["time", "backend", "client", "listening_interface"],
+                text_value("127.0.0.1".to_owned()),
             );
             set(
                 &mut config,
@@ -440,6 +461,10 @@ pub(crate) mod test {
             assert!(
                 !text.contains("pool.ntp.org"),
                 "A test node must not name a public NTP server"
+            );
+            assert!(
+                !text.contains("traversal") && !text.contains("0.0.0.0"),
+                "A test node must have static NAT and nothing off loopback"
             );
             let path = dir.path().join("node-config.yaml");
             std::fs::write(&path, text).expect("The config can be written");

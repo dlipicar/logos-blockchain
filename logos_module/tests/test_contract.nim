@@ -1,0 +1,132 @@
+## T2 (stepN-3-plan.md §6, §3.2, §3.3): the contract and the configuration
+## schema. `lcn-gen` accepts both documents and writes the generated kit as
+## committed; the roots are recomputed here from the CDDL text (pins as data,
+## never hand-typed) and match what the kit carries; and the frozen
+## declarations (COMMITMENT §9.1): a v2 that only adds a method and lists v1
+## under `extends` is accepted, one that changes a v1 response is refused, and
+## one that leaves v1 out of `extends` fails a record's exact match of the
+## contract references (INTERFACE §2.6 l.1717; TF-62, G393).
+##
+## `LCN_GEN` names the generator (default `$LCN_CORE/build/tools/lcn-gen`).
+
+import std/[os, osproc, strutils]
+import unittest2
+import results
+import logos_sdk/commitment/[construct, schema]
+import logos_sdk/base/hex
+import logos_sdk/hash/hashinput
+import logos_sdk/iface/[accept, provider]
+
+const
+  moduleDir = currentSourcePath().parentDir.parentDir
+  contractFile = moduleDir / "blockchain_module.cddl"
+  configFile = moduleDir / "blockchain_config.cddl"
+  generatedDir = moduleDir / "generated"
+  generated = [
+    "blockchain_module_types.nim", "blockchain_module_configuration_types.nim",
+    "blockchain_module_kit.nim", "blockchain_module_kit.exports",
+    "blockchain_module_kit.map",
+  ]
+
+proc bytesAfter(text, marker: string): seq[byte] =
+  ## The byte array the generated kit writes after `marker`.
+  let at = text.find(marker)
+  doAssert at >= 0, marker
+  let open = text.find("[0x", at)
+  let close = text.find(']', open)
+  for item in text[open + 1 ..< close].split(','):
+    var s = item.strip
+    if s.endsWith("'u8"):
+      s = s[0 ..^ 4]
+    if s.len > 0:
+      result.add byte(parseHexInt(s))
+
+func bytes(d: Digest): seq[byte] =
+  @d
+
+proc gen(): string =
+  result = getEnv("LCN_GEN", getEnv("LCN_CORE") / "build" / "tools" / "lcn-gen")
+  doAssert fileExists(result), "no lcn-gen at " & result & " (set LCN_GEN)"
+
+proc run(args: openArray[string]): (string, int) =
+  execCmdEx(quoteShellCommand(@[gen()] & @args), options = {poStdErrToStdOut})
+
+let
+  v1 = readFile(contractFile)
+  # v2 fixtures, made from v1's text at test time.
+  added =
+    v1 & "\n; v2: one more method.\nblockchain.peers_request = {}\n" &
+    "blockchain.peers_response = {\n  peers: [* tstr .size (1..256)],\n}\n"
+  changed = v1.replace("  peers: uint32,\n", "  peers: uint64,\n")
+
+suite "T2 contract":
+  test "lcn-gen writes the generated kit as committed":
+    let outDir = getTempDir() / ("lbm-contract-" & $getCurrentProcessId())
+    removeDir(outDir)
+    let (log, code) = run(
+      [
+        "kit",
+        "--confined",
+        "--async-api",
+        "--configuration:" & configFile,
+        "--configuration-root:blockchain_config.root",
+        "--out:" & outDir,
+        contractFile,
+      ]
+    )
+    checkpoint log
+    check code == 0
+    for f in generated:
+      checkpoint f
+      check readFile(outDir / f) == readFile(generatedDir / f)
+    removeDir(outDir)
+
+  test "the roots, recomputed from the documents, are the kit's":
+    let kit = readFile(generatedDir / "blockchain_module_kit.nim")
+    let config = buildSchema(readFile(configFile), pinnedContext()).expect("the schema")
+    let root = config.find("blockchain_config.root")
+    check root.isSome
+    check bytes(schemaRoot(config)) == kit.bytesAfter("schemaRoot:")
+    check bytes(declarationRoot(config, root.get)) == kit.bytesAfter("subtreeRoot:")
+    let b = acceptBinding("blockchain_module", Opt.some(v1)).expect("the binding")
+    let contract = buildSchema(v1, pinnedContext()).expect("the contract")
+    check b.primary.get.root == schemaRoot(contract)
+    check callSurfaceDescriptor(b).expect("a descriptor") ==
+      kit.bytesAfter("callSurfaceBytes:")
+    echo "contract root ", schemaRoot(contract).toHex
+    echo "configuration schema root ", schemaRoot(config).toHex
+
+  test "frozen declarations":
+    let v1Root = schemaRoot(buildSchema(v1, pinnedContext()).get)
+    # Only adds: accepted, and the descriptor lists v1.
+    let b = acceptBinding("blockchain_module", Opt.some(added), extends = [v1])
+    check b.isOk
+    if b.isOk:
+      let v2Root = b.get.primary.get.root
+      check matchesContracts(b.get, Opt.some(v2Root), [], [v1Root])
+      # Without v1 under `extends`, a record that names it does not match.
+      let bare = acceptBinding("blockchain_module", Opt.some(added)).expect("v2 alone")
+      check not matchesContracts(bare, Opt.some(v2Root), [], [v1Root])
+      check matchesContracts(bare, Opt.some(v2Root), [], [])
+    # Changes a v1 response: refused.
+    let c = acceptBinding("blockchain_module", Opt.some(changed), extends = [v1])
+    check c.isErr
+    if c.isErr:
+      echo "refused: ", c.error
+    # The generator says the same.
+    let dir = getTempDir() / ("lbm-frozen-" & $getCurrentProcessId())
+    createDir(dir)
+    writeFile(dir / "v2_added.cddl", added)
+    writeFile(dir / "v2_changed.cddl", changed)
+    check run(
+      ["kit", "--out:" & dir / "a", "--extends:" & contractFile, dir / "v2_added.cddl"]
+    )[1] == 0
+    check run(
+      [
+        "kit",
+        "--out:" & dir / "c",
+        "--extends:" & contractFile,
+        dir / "v2_changed.cddl",
+      ]
+    )[1] != 0
+    removeDir(dir)
