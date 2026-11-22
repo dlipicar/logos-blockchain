@@ -251,12 +251,13 @@ suite "keystore":
   teardown:
     removeDir(dir)
 
-  test "layOut makes node/ and run/ 0700 and removes a crashed key generation":
+  test "layOut makes node/, run/ and prover/ 0700 and removes a crashed key generation":
     createDir(dir / ".keygen-abcdef")
     check layOut(dir).isOk
     check not dirExists(dir / ".keygen-abcdef")
+    check proverLogPath(dir) == dir / "prover" / "MyLogFile.log"
     var st: Stat
-    for d in ["node", "run"]:
+    for d in ["node", "run", "prover"]:
       check posix.stat(cstring(dir / d), st) == 0
       check (int(st.st_mode) and 0o777) == 0o700
 
@@ -287,6 +288,37 @@ suite "keystore":
     writeFile(kg2 / keystoreName, "again")
     check installKeystore(kg2, dir).isErr
     check readFile(keystorePath(dir)) == "made"
+
+  test "boundLog empties the prover's log in place, past its bound only":
+    # The logger's way: opened once in append mode, a flush after each line
+    # (C's "a", as rapidsnark's std::ofstream with ios::app).
+    let p = dir / "MyLogFile.log"
+    check boundLog(p, 100) == Result[bool, string].ok(false) # no file yet
+    var f = open(p, fmAppend)
+    f.write(repeat('x', 100))
+    f.flushFile()
+    check boundLog(p, 100) == Result[bool, string].ok(false) # at the bound
+    check getFileSize(p) == 100
+    f.write("y")
+    f.flushFile()
+    check boundLog(p, 100) == Result[bool, string].ok(true)
+    check getFileSize(p) == 0
+    # The writer's next line starts at the beginning: no hole is left.
+    f.write("next line\n")
+    f.flushFile()
+    f.close()
+    check readFile(p) == "next line\n"
+
+  test "boundLog never follows a link and leaves anything but a file alone":
+    let target = dir / "target"
+    writeFile(target, repeat('x', 1000))
+    createSymlink(target, dir / "link.log")
+    check boundLog(dir / "link.log", 10).isErr
+    check getFileSize(target) == 1000
+    createDir(dir / "dir.log")
+    check boundLog(dir / "dir.log", 10).isErr
+    check mkfifo(cstring(dir / "fifo.log"), 0o600) == 0
+    check boundLog(dir / "fifo.log", 10).isErr # no reader: not blocked
 
   test "peerIdOf and filterEntries":
     check peerIdOf("/ip4/1.2.3.4/udp/1/quic-v1/p2p/12D3") == Opt.some("12D3")

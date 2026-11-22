@@ -42,7 +42,25 @@ repository unchanged (§3.1).
   running no exit handlers beside those threads. logos-core-nim's Module Host
   does both. Nothing in the module refuses another placement (NP-14 is open);
   `direct_dynamic` and an in-process host are unsupported.
-- **Logs** go to standard error only: no file sink, no remote exporter.
+- **The working directory** [IMPL]. While the node runs, the module's
+  process works in `<state_dir>/prover/`: `_init` changes the directory before
+  the node starts, and `_destroy` changes it back. On Linux, rapidsnark's
+  prover (as the circuits' prebuilt archive ships it) logs every proof to
+  `MyLogFile.log` in the working directory, about 1.4 KB a proof, unrotated;
+  a node that leads every one-second slot writes some 120 MB a day. The
+  watchdog empties the file in place once it passes 1 MiB, and `_init` does
+  the same to one an earlier process left. The file holds the prover's phase
+  names only, no key or witness. This is process placement only: the change
+  is process-wide, which a process that hosts one node may make, and it is
+  not a Runtime feature (a realization mechanism must not use process-global
+  environment as per-instance state, RUNTIME l.1398). Every path the module
+  gives the library is absolute. A link to the null device in its place would
+  make a `copy` state transfer refuse the instance (a copy takes directories
+  and regular files only), so the file is truncated instead. The logger opens
+  the file once per process, at its first line: in-process suites that start
+  several nodes keep writing to the first one's.
+- **Logs** go to standard error, and on Linux rapidsnark's file above: no
+  other file sink, no remote exporter.
 
 ## The state directory
 
@@ -51,6 +69,8 @@ repository unchanged (§3.1).
 <state_dir>/node/                  the library's state (RocksDB and the rest)
 <state_dir>/run/user_config.yaml   0600; rewritten at every _init; no secret
 <state_dir>/run/deployment.yaml    0600; with deployment.sha256, the bytes checked, which the library reads
+<state_dir>/prover/                0700; the process's working directory while the node runs
+<state_dir>/prover/MyLogFile.log   on Linux, rapidsnark's log, emptied in place past 1 MiB
 ```
 
 The keys are the library's own (`generate_user_config`), never made in Nim.
@@ -160,7 +180,12 @@ logos-core-nim input.
 - The suites: T1 `test_artifact`, T2 `test_contract`, T3 `test_signals`, T4
   `test_environment`, T5 `test_lifecycle` (with the ten-cycle thread plateau),
   T6 `test_devnet`, T7 `test_threads`, T8 `test_failure`, T9 `test_hosted`,
-  T11 `test_ports`, and `test_units`.
+  T11 `test_ports`, T20 `test_prover_log`, and `test_units`.
+- T20 runs the devnet from an empty working directory and checks it stays
+  empty, that the prover's log is the instance's and stays under its bound
+  (on Linux, where the logger exists), and that no `MyLogFile.log` grew where
+  the suite started. It starts one node only: the logger opens its file once
+  per process.
 - T9 runs the supported placement: logosd realizes the module in a Module
   Host, and the case drives it with `logosctl` (start, wait, call, subscribe,
   describe, T8's failure and the restart policy's recovery, five stops). At

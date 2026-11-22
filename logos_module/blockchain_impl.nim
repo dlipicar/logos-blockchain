@@ -13,7 +13,10 @@
 ## with `node-stopped`, and the module reports one failure to the Runtime.
 ##
 ## Placement (§3.7, G421): `hosted_dynamic` with placement `process` only. The
-## module cannot see its placement, so it does not check it.
+## module cannot see its placement, so it does not check it. [IMPL] It relies
+## on owning its process for one thing: while the node runs, the process works
+## in `<state_dir>/prover/`, where rapidsnark's Linux logger writes
+## `MyLogFile.log`, which the watchdog keeps under a bound.
 
 {.push raises: [], gcsafe.}
 
@@ -45,6 +48,11 @@ type Node = ref object
   rcPrepared: bool
   version, commit, peerId: string
   resubscribes, eventsDropped, eventsPublished: int
+  priorDir: string ## the working directory `_init` found; empty once restored
+  proverLog: string ## `<state_dir>/prover/MyLogFile.log`
+  logBound: int
+  logEmptied: int
+  logRefused: bool ## the log's refusal is logged once
   when defined(lcnTestHooks):
     stopFile: string
     swapDeployment: string
@@ -207,9 +215,34 @@ proc onEvent(payload: pointer) {.cdecl, gcsafe, raises: [].} =
 
 # The watchdog (§3.5) ----------------------------------------------------------------
 
+proc boundProverLog(m: Node) =
+  ## [IMPL] rapidsnark's log, emptied in place past its bound (keystore.nim).
+  let r = boundLog(m.proverLog, m.logBound)
+  if r.isErr:
+    if not m.logRefused:
+      m.logRefused = true
+      log("the prover's log is not bounded: " & r.error)
+  elif r.get:
+    inc m.logEmptied
+    log(
+      "the prover's " & proverLogName & " passed " & $m.logBound &
+        " bytes and was emptied (" & $m.logEmptied & ")"
+    )
+
+proc leaveProverDir(m: Node) =
+  ## The working directory `_init` found, again (an in-process host's, or a
+  ## test's, after the node is gone).
+  if m.priorDir.len > 0:
+    try:
+      setCurrentDir(m.priorDir)
+    except OSError as e:
+      log("cannot return to " & m.priorDir & ": " & e.msg)
+    m.priorDir = ""
+
 proc watchdog(m: Node) {.async: (raises: [CancelledError]).} =
   while not m.stopped:
     await sleepAsync(chronos.milliseconds(m.watchMs))
+    m.boundProverLog()
     when defined(lcnTestHooks):
       if m.stopFile.len > 0 and fileExists(m.stopFile):
         try:
@@ -251,7 +284,8 @@ when defined(lcnTestHooks):
     ## `watchdog_ms=<n>`, `network_slow_ms=<n>`, `stop_file=1` (a file
     ## `<state_dir>/lcn-test-stop` then stops the inner node's services at the
     ## next watchdog tick, T8), `swap_deployment=<path>` (with `sha256` set,
-    ## that file's bytes replace `deployment.file` after the check, T5).
+    ## that file's bytes replace `deployment.file` after the check, T5),
+    ## `prover_log_bound=<n>` (bytes, T20).
     let path = m.stateDir / "lcn-test-hooks"
     if not fileExists(path):
       return
@@ -275,6 +309,8 @@ when defined(lcnTestHooks):
             m.stopFile = m.stateDir / "lcn-test-stop"
         of "swap_deployment":
           m.swapDeployment = kv[1]
+        of "prover_log_bound":
+          m.logBound = parseInt(kv[1])
         else:
           discard
       except ValueError:
@@ -284,6 +320,7 @@ proc teardown(m: Node) =
   var report: LbgDestroyReport
   lbgDestroy(addr report)
   m.pending.clear()
+  m.leaveProverDir()
   current = nil
 
 proc initModule(
@@ -331,7 +368,13 @@ proc initModule(
   let laid = layOut(sd)
   if laid.isErr:
     return R.err(moduleError(clip(laid.error)))
-  let m = Node(services: init.services, stateDir: sd, watchMs: watchdogInterval)
+  let m = Node(
+    services: init.services,
+    stateDir: sd,
+    watchMs: watchdogInterval,
+    proverLog: proverLogPath(sd),
+    logBound: proverLogBound,
+  )
   m.configPath = userConfigPath(sd)
   reportOutcome.store(-1)
   # One live instance per process (G111): a second is refused untouched.
@@ -340,6 +383,23 @@ proc initModule(
   current = m
   when defined(lcnTestHooks):
     m.readTestHooks()
+  # [IMPL] The process works in `<state_dir>/prover/` (G421: the node owns
+  # its process). rapidsnark's Linux logger opens `MyLogFile.log` in the
+  # working directory at its first line, never at load, so the file is the
+  # instance's, and the watchdog bounds it. Every path the module hands the
+  # library is absolute. A log an earlier process left is bounded now.
+  let prior =
+    try:
+      getCurrentDir()
+    except OSError:
+      ""
+  try:
+    setCurrentDir(proverDir(sd))
+  except OSError as e:
+    m.teardown()
+    return R.err(moduleError(clip("cannot work in " & proverDir(sd) & ": " & e.msg)))
+  m.priorDir = prior
+  m.boundProverLog()
   # 3. The keystore: the library's own, made at the first start, else loaded;
   # the same call names the library's config version.
   let kg = makeKeygenDir(sd)
@@ -446,6 +506,7 @@ proc destroyModule(m: Node): Future[void] {.async: (raises: []).} =
   if report.shutdown_code != StatusOk and report.shutdown_code != StatusNodeStopped:
     log("shutdown_node: " & report.shutdown_message.text)
   m.pending.clear()
+  m.leaveProverDir()
   current = nil
 
 # The methods (§3.2) -----------------------------------------------------------------
