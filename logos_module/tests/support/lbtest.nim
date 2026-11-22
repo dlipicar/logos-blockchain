@@ -6,7 +6,8 @@
 ## fixture.
 ##
 ## Environment:
-## - `LCN_CORE`: the logos-core-nim checkout the SDK comes from (config.nims);
+## - `LCN_CORE`: the logos-core-nim checkout the SDK comes from: installed from it
+##   (tools/install_sdk.sh), or read from it when not installed (config.nims);
 ## - `LBM_LIB_TEST`: the static library's test output
 ##   (`logos-blockchain-c-static-test`: `lib/`, `include/`, `nix-support/`);
 ## - `LBM_BUILD_DIR`: where the module libraries go (default `build/kit`);

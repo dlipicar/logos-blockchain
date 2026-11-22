@@ -2,8 +2,9 @@
 ## §3.4): `check` and `render`, the processed-block mapping, the keystore's
 ## file helpers.
 
-import std/[os, posix, sequtils, strutils]
+import std/[os, osproc, posix, sequtils, strutils]
 import unittest2
+import logos_sdk/testing/lockcheck
 import ../[deployment, digest, events, keystore, userconfig]
 import ../fixtures/flatten
 import ../generated/blockchain_module_configuration_types
@@ -372,3 +373,47 @@ suite "the deployment with sha256 set (G441)":
     check selfContained(made.get).isOk
     check "!include" in readFile(nodeFiles / "standalone-deployment-config.yaml")
     check selfContained(readFile(nodeFiles / "standalone-deployment-config.yaml")).isErr
+
+suite "the installed SDK (N-3.4)":
+  ## tools/install_sdk.sh puts one SDK revision into nimbledeps/ (logos-core-nim
+  ## DECISIONS G434) and records the core commit it came from. The module has no
+  ## lock until the extraction, so this checks what a lock check cannot yet: one
+  ## `logos_sdk` install, the one nimble.paths names, `lcn-gen` built from it, and
+  ## the same commit as `LCN_CORE`, whose `src` and `tests` T9 puts beside it.
+  const moduleDir = currentSourcePath().parentDir.parentDir
+  let deps = moduleDir / "nimbledeps"
+
+  test "one install, the one nimble.paths names, and lcn-gen from it":
+    if not fileExists(moduleDir / "nimble.paths"):
+      echo "  no nimble.paths: the SDK comes from LCN_CORE (config.nims), nothing to check"
+      skip()
+    else:
+      var named: seq[Install]
+      for path in nimblePaths(readFile(moduleDir / "nimble.paths")):
+        var install: Install
+        if installOf(path, install) and install.name == "logos_sdk":
+          named.add install
+      check named.len == 1
+      var installed: seq[string]
+      for kind, path in walkDir(deps / "pkgs2"):
+        if kind == pcDir and path.extractFilename.startsWith("logos_sdk-"):
+          installed.add path.extractFilename
+      check installed.len == 1
+      if named.len == 1 and installed.len == 1:
+        let dir = named[0].dir
+        check dir.extractFilename == installed[0]
+        let gen = expandFilename(deps / "bin" / "lcn-gen")
+        check gen.startsWith(expandFilename(dir) & "/")
+
+  test "the recorded core commit, and LCN_CORE's":
+    if not fileExists(moduleDir / "nimble.paths"):
+      skip()
+    else:
+      let recorded = readFile(deps / "logos_sdk.core-commit").strip
+      check recorded.len == 40 and recorded.allCharsInSet(HexDigits)
+      let core = getEnv("LCN_CORE")
+      if core.len > 0:
+        let (head, code) =
+          execCmdEx(quoteShellCommand(["git", "-C", core, "rev-parse", "HEAD"]))
+        check code == 0
+        check head.strip == recorded

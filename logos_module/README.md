@@ -85,16 +85,34 @@ T9 builds this one):
 
 ## Building
 
-The SDK comes from a logos-core-nim checkout until it has a nimble file
-(N-3.4): `config.nims` puts `$LCN_CORE/sdk/src` and the `--path:` lines of
-`$LCN_CORE/nimble.paths` (or `$LCN_NIMBLE_PATHS`) on the path. Such a path
-dependency has no lock.
+The SDK is the nimble package `logos_sdk`, required by name and one minor
+version (`blockchain_module.nimble`; core's DECISIONS G434). Until the
+repository split's extraction gives it an address, it is installed from a
+logos-core-nim checkout, and the module has no `nimble.lock`: a lock cannot name
+the SDK yet. The lock comes at the extraction (N-3.4's second half). Nimble
+0.26 or later, with `--useSystemNim` on every command (G436).
+
+- **Installed:** `tools/install_sdk.sh CORE_CHECKOUT`, in core's dev shell. It
+  installs the SDK from a copy of the checkout's HEAD commit with no `origin`
+  into `nimbledeps/`, and runs `nimble setup -l`, which writes `nimble.paths`.
+  `config.nims` includes that file. The SDK's dependencies, the same six
+  packages the module needs, are copied from the checkout's own installs, as
+  its `nimble.lock` names them, so nothing is fetched. The script records the
+  commit in `nimbledeps/logos_sdk.core-commit`. One SDK revision per Nimble
+  directory: to change it, remove `nimbledeps/` and `nimble.paths` and run the
+  script again. `test_units` checks that one SDK is installed, that
+  `nimble.paths` names it, that `nimbledeps/bin/lcn-gen` comes from it, and that
+  `LCN_CORE`, when set, is at the recorded commit.
+- **From a checkout** (a path dependency, as the Nix build does): with no
+  `nimble.paths`, `config.nims` puts `$LCN_CORE/sdk/src` and the `--path:` lines
+  of `$LCN_CORE/nimble.paths` (or `$LCN_NIMBLE_PATHS`) on the path.
 
 - `nimble rustlib`: the test archive outside Nix, in `build/rustlib`
   (`lib/`, `include/`, `nix-support/native-static-libs`). In Nix:
   `logos-blockchain-c-static` (release) and `logos-blockchain-c-static-test`
   (LTO off, with the `lcn-test-hooks` feature).
-- `nimble kit`: `generated/` again, with `LCN_GEN` naming `lcn-gen`.
+- `nimble kit`: `generated/` again, with the installed SDK's `lcn-gen`
+  (`nimbledeps/bin/lcn-gen`), or the one `LCN_GEN` names.
 - `nimble lib`: the module library, orc, release, with `LBM_LIB` naming the
   release archive's directory.
 
@@ -104,18 +122,18 @@ system libraries from its `nix-support/native-static-libs` (or
 
 ## Tests
 
-`nimble test`, or one suite: `nim c -r --mm:<orc|refc> [-d:release] tests/<suite>.nim`.
-The module has no `nimble.lock` until the SDK is a package (N-3.4), so nimble
-takes the `requires` from core's installed packages:
-`nimble --offline --nimbleDir:$LCN_CORE/nimbledeps test`. In Nix, each suite
-and memory manager is a check (`blockchain-module-<suite>-<orc|refc|orcrelease>`).
+`nimble --useSystemNim --offline -l test` once the SDK is installed (Building),
+or one suite: `nim c -r --mm:<orc|refc> [-d:release] tests/<suite>.nim`, with the
+SDK installed or `LCN_CORE` set. In Nix, each suite and memory manager is a
+check (`blockchain-module-<suite>-<orc|refc|orcrelease>`), with the SDK from the
+logos-core-nim input.
 
 | Variable | What |
 |---|---|
-| `LCN_CORE` | the logos-core-nim checkout |
+| `LCN_CORE` | the logos-core-nim checkout: T9's logosd and test support, and the SDK when it is not installed. With the SDK installed, the checkout it came from |
 | `LBM_LIB_TEST` | the test archive's directory (with `lcn-test-hooks`) |
 | `LBM_LIB` | the release archive's directory, for T1 (or `LBM_ARTIFACT`, a built library) |
-| `LCN_GEN` | `lcn-gen`, for T2 (default `$LCN_CORE/build/tools/lcn-gen`) |
+| `LCN_GEN` | `lcn-gen`, for T2 (default the installed SDK's, else `$LCN_CORE/build/tools/lcn-gen`) |
 | `LBM_BUILD_DIR` | where the module libraries are built (default `build/kit`) |
 | `LBM_SCRATCH` | where the state directories go (default the temporary directory) |
 
