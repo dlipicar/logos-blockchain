@@ -105,18 +105,38 @@ proc cstrcmp(a, b: cstring): cint {.importc: "strcmp", header: "<string.h>".}
 const
   maxEvents* = 512
   maxEventBytes = 768
+  maxNewBlocks* = 256 ## v2's `new_block_event` (stepN-5-plan.md §4.9)
+  maxNewBlockBytes = 16384 ## 32 bytes per transaction hash: about 500 of them
+  maxLibEvents* = 256 ## v2's `lib_event`
+  maxLibBytes = 128
 
-type Recorded = object
-  len: int
-  data: array[maxEventBytes, uint8]
+type Store[N, B: static int] = object
+  count: Atomic[int]
+  lens: array[N, int]
+  data: array[N, array[B, uint8]]
 
 var
   eventsLock: Lock
-  eventCount: Atomic[int]
   eventOverflow: Atomic[int]
-  eventStore: array[maxEvents, Recorded]
+  progressStore: Store[maxEvents, maxEventBytes]
+  newBlockStore: Store[maxNewBlocks, maxNewBlockBytes]
+  libStore: Store[maxLibEvents, maxLibBytes]
   eventState: byte
 initLock(eventsLock)
+
+template keep(st: untyped, cborData: ptr UncheckedArray[uint8], n: int) =
+  if n > st.data[0].len:
+    eventOverflow += 1
+  else:
+    withLock eventsLock:
+      let i = st.count.load
+      if i >= st.lens.len:
+        eventOverflow += 1
+      else:
+        st.lens[i] = n
+        if n > 0:
+          copyMem(addr st.data[i][0], cborData, n)
+        st.count.store(i + 1)
 
 proc recordEvent(
     userData: pointer,
@@ -124,40 +144,57 @@ proc recordEvent(
     cborData: ptr UncheckedArray[uint8],
     cborDataLen: csize_t,
 ): CErrorCode {.cdecl, gcsafe, raises: [].} =
-  if cstrcmp(eventName, "blockchain.chain_progress_event") != 0 or
-      int(cborDataLen) > maxEventBytes:
-    eventOverflow += 1
-    return CErrorCode(0)
+  let n = int(cborDataLen)
   {.cast(gcsafe).}:
-    withLock eventsLock:
-      let i = eventCount.load
-      if i >= maxEvents:
-        eventOverflow += 1
-      else:
-        eventStore[i].len = int(cborDataLen)
-        copyMem(addr eventStore[i].data[0], cborData, int(cborDataLen))
-        eventCount.store(i + 1)
+    if cstrcmp(eventName, "blockchain.chain_progress_event") == 0:
+      keep(progressStore, cborData, n)
+    elif cstrcmp(eventName, "blockchain.new_block_event") == 0:
+      keep(newBlockStore, cborData, n)
+    elif cstrcmp(eventName, "blockchain.lib_event") == 0:
+      keep(libStore, cborData, n)
+    else:
+      eventOverflow += 1
   CErrorCode(0)
 
 proc eventsSeen*(): int =
-  eventCount.load
+  progressStore.count.load
+
+proc newBlocksSeen*(): int =
+  newBlockStore.count.load
+
+proc libEventsSeen*(): int =
+  libStore.count.load
 
 proc eventsRefused*(): int =
+  ## Events of no known name, past their bound, or past their store.
   eventOverflow.load
 
 proc clearEvents*() =
   withLock eventsLock:
-    eventCount.store(0)
+    progressStore.count.store(0)
+    newBlockStore.count.store(0)
+    libStore.count.store(0)
   eventOverflow.store(0)
 
-proc event*(i: int): BlockchainChainProgressEvent =
+template copied(st: untyped, i: int): seq[byte] =
   var bytes: seq[byte]
   withLock eventsLock:
-    doAssert i < eventCount.load
-    bytes = newSeq[byte](eventStore[i].len)
-    for k in 0 ..< eventStore[i].len:
-      bytes[k] = eventStore[i].data[k]
-  BlockchainChainProgressEvent.decode(bytes).expect("a chain_progress_event")
+    doAssert i < st.count.load
+    bytes = newSeq[byte](st.lens[i])
+    for k in 0 ..< st.lens[i]:
+      bytes[k] = st.data[i][k]
+  bytes
+
+proc event*(i: int): BlockchainChainProgressEvent =
+  BlockchainChainProgressEvent.decode(copied(progressStore, i)).expect(
+    "a chain_progress_event"
+  )
+
+proc newBlockEvent*(i: int): BlockchainNewBlockEvent =
+  BlockchainNewBlockEvent.decode(copied(newBlockStore, i)).expect("a new_block_event")
+
+proc libEvent*(i: int): BlockchainLibEvent =
+  BlockchainLibEvent.decode(copied(libStore, i)).expect("a lib_event")
 
 # Runtime Control: a stub that records `report_failure` (T8) ---------------------------
 
@@ -305,7 +342,7 @@ proc testConfig*(
     level = BlockchainConfigLogLevelChoiceKind.Info,
 ): BlockchainConfigRoot =
   ## A single-node devnet on loopback: the standalone deployment, static NAT,
-  ## the offline time server, 2 tokio workers, a 5 s bootstrap period.
+  ## the offline time server, a 5 s bootstrap period.
   BlockchainConfigRoot(
     deployment: BlockchainConfigRootDeploymentChoice(
       kind: BlockchainConfigRootDeploymentChoiceKind.blockchain_config_Deployment_file,
@@ -333,7 +370,6 @@ proc testConfig*(
     ),
     log:
       Opt.some(BlockchainConfigLog(level: BlockchainConfigLogLevelChoice(kind: level))),
-    runtime_threads: Opt.some(2'u16),
   )
 
 # State directories and the devnet keystore ------------------------------------------------
@@ -524,6 +560,18 @@ proc stop*(inst: var Instance): float =
 proc callRaw*(inst: Instance, bare: string): Call =
   call(inst.module.dispatch, inst.module.free, inst.ctx, bare, diag("{}"))
 
+proc typed*[Q](inst: Instance, bare: string, req: Q, A: typedesc): A =
+  ## A v2 method with its typed request, and its typed response.
+  let c = call(
+    inst.module.dispatch,
+    inst.module.free,
+    inst.ctx,
+    bare,
+    encode(req).expect("a request"),
+  )
+  doAssert c.status.isOk, bare & ": " & $c.code
+  A.decode(c.response).expect("a response")
+
 proc cryptarchia*(inst: Instance): BlockchainCryptarchiaInfoResponse =
   let c = inst.callRaw("cryptarchia_info")
   doAssert c.status.isOk, "cryptarchia_info: " & $c.code
@@ -621,6 +669,13 @@ proc sockets*(): seq[Sock] =
       result.add Sock(
         proto: f[0], address: f[1], port: parseInt(f[2]), listening: f[3] == "listen"
       )
+
+func tcpListeners*(socks: seq[Sock]): seq[Sock] =
+  ## The TCP listeners among `socks`: the library's HTTP API is the node's one
+  ## (the owner's (b) of 2026-11-22, `userconfig.apiListenAddress`).
+  for s in socks:
+    if s.proto == "tcp" and s.listening:
+      result.add s
 
 # Standard error into a file, for the suites that read the node's log ----------------------
 

@@ -1,11 +1,13 @@
-## T2 (stepN-3-plan.md §6, §3.2, §3.3): the contract and the configuration
-## schema. `lcn-gen` accepts both documents and writes the generated kit as
-## committed; the roots are recomputed here from the CDDL text (pins as data,
-## never hand-typed) and match what the kit carries; and the frozen
-## declarations (COMMITMENT §9.1): a v2 that only adds a method and lists v1
-## under `extends` is accepted, one that changes a v1 response is refused, and
-## one that leaves v1 out of `extends` fails a record's exact match of the
-## contract references (INTERFACE §2.6 l.1717; TF-62, G393).
+## T2 (stepN-3-plan.md §6, §3.2, §3.3; stepN-5-plan.md §4.1): the contract and
+## the configuration schema. `lcn-gen` accepts the documents and writes the
+## generated kit as committed: v2 (`blockchain_module.cddl`) extending v1, kept
+## frozen in `contracts/v1.cddl`; the roots are recomputed here from the CDDL
+## text (pins as data, never hand-typed) and match what the kit carries; and
+## v1's frozen declarations (COMMITMENT §9.1): a v2 that only adds a method and
+## lists v1 under `extends` is accepted, one that changes a v1 response is
+## refused, and one that leaves v1 out of `extends` fails a record's exact
+## match of the contract references (INTERFACE §2.6 l.1717; TF-62, G393).
+## T12 (test_contract_v2) checks the real v2 against v1.
 ##
 ## `LCN_GEN` names the generator. The default is the installed SDK's
 ## (`nimbledeps/bin/lcn-gen`, tools/install_sdk.sh), else
@@ -21,7 +23,8 @@ import logos_sdk/iface/[accept, provider]
 
 const
   moduleDir = currentSourcePath().parentDir.parentDir
-  contractFile = moduleDir / "blockchain_module.cddl"
+  contractFile = moduleDir / "blockchain_module.cddl" ## v2
+  v1File = moduleDir / "contracts" / "v1.cddl"
   configFile = moduleDir / "blockchain_config.cddl"
   generatedDir = moduleDir / "generated"
   generated = [
@@ -62,7 +65,8 @@ proc run(args: openArray[string]): (string, int) =
   execCmdEx(quoteShellCommand(@[gen()] & @args), options = {poStdErrToStdOut})
 
 let
-  v1 = readFile(contractFile)
+  v1 = readFile(v1File)
+  v2 = readFile(contractFile)
   # v2 fixtures, made from v1's text at test time.
   added =
     v1 & "\n; v2: one more method.\nblockchain.peers_request = {}\n" &
@@ -81,6 +85,7 @@ suite "T2 contract":
         "--configuration:" & configFile,
         "--configuration-root:blockchain_config.root",
         "--out:" & outDir,
+        "--extends:" & v1File,
         contractFile,
       ]
     )
@@ -98,12 +103,16 @@ suite "T2 contract":
     check root.isSome
     check bytes(schemaRoot(config)) == kit.bytesAfter("schemaRoot:")
     check bytes(declarationRoot(config, root.get)) == kit.bytesAfter("subtreeRoot:")
-    let b = acceptBinding("blockchain_module", Opt.some(v1)).expect("the binding")
-    let contract = buildSchema(v1, pinnedContext()).expect("the contract")
+    let b = acceptBinding("blockchain_module", Opt.some(v2), extends = [v1]).expect(
+        "the binding"
+      )
+    let contract = buildSchema(v2, pinnedContext()).expect("the contract")
+    let first = buildSchema(v1, pinnedContext()).expect("v1")
     check b.primary.get.root == schemaRoot(contract)
     check callSurfaceDescriptor(b).expect("a descriptor") ==
       kit.bytesAfter("callSurfaceBytes:")
-    echo "contract root ", schemaRoot(contract).toHex
+    echo "contract root (v2) ", schemaRoot(contract).toHex
+    echo "v1 root ", schemaRoot(first).toHex
     echo "configuration schema root ", schemaRoot(config).toHex
 
   test "frozen declarations":
@@ -129,14 +138,9 @@ suite "T2 contract":
     writeFile(dir / "v2_added.cddl", added)
     writeFile(dir / "v2_changed.cddl", changed)
     check run(
-      ["kit", "--out:" & dir / "a", "--extends:" & contractFile, dir / "v2_added.cddl"]
+      ["kit", "--out:" & dir / "a", "--extends:" & v1File, dir / "v2_added.cddl"]
     )[1] == 0
     check run(
-      [
-        "kit",
-        "--out:" & dir / "c",
-        "--extends:" & contractFile,
-        dir / "v2_changed.cddl",
-      ]
+      ["kit", "--out:" & dir / "c", "--extends:" & v1File, dir / "v2_changed.cddl"]
     )[1] != 0
     removeDir(dir)

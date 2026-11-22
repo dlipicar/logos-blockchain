@@ -1,0 +1,92 @@
+{
+  "format": "logos-core-nim.policy-classes.v1",
+  "module": "blockchain_module",
+  "contracts": {
+    "v1": "contracts/v1.cddl",
+    "v2": "blockchain_module.cddl"
+  },
+  "classes": [
+    {
+      "class": "chain-read",
+      "contract": "v1",
+      "methods": [
+        "blockchain.cryptarchia_info",
+        "blockchain.node_info"
+      ],
+      "events": [
+        "blockchain.chain_progress_event"
+      ]
+    },
+    {
+      "class": "chain-read",
+      "contract": "v2",
+      "methods": [
+        "blockchain.blend_requirements",
+        "blockchain.block",
+        "blockchain.block_events",
+        "blockchain.blocks",
+        "blockchain.channel_state",
+        "blockchain.cryptarchia_info",
+        "blockchain.deployment_info",
+        "blockchain.fork_digest",
+        "blockchain.node_info",
+        "blockchain.time_info",
+        "blockchain.transaction"
+      ],
+      "events": [
+        "blockchain.chain_progress_event",
+        "blockchain.lib_event",
+        "blockchain.new_block_event"
+      ]
+    },
+    {
+      "class": "keys",
+      "contract": "v2",
+      "remote": "never",
+      "methods": [],
+      "events": []
+    },
+    {
+      "class": "node-status",
+      "contract": "v1",
+      "methods": [
+        "blockchain.network_info"
+      ],
+      "events": []
+    },
+    {
+      "class": "node-status",
+      "contract": "v2",
+      "methods": [
+        "blockchain.blend_info",
+        "blockchain.blend_status",
+        "blockchain.network_info",
+        "blockchain.open_metrics",
+        "blockchain.pow_status"
+      ],
+      "events": []
+    },
+    {
+      "class": "spend",
+      "contract": "v2",
+      "remote": "never",
+      "methods": [],
+      "events": []
+    },
+    {
+      "class": "wallet-read",
+      "contract": "v2",
+      "methods": [
+        "blockchain.balance",
+        "blockchain.blend_rewards",
+        "blockchain.claimable_vouchers",
+        "blockchain.known_addresses",
+        "blockchain.leader_aged_notes",
+        "blockchain.participation_data",
+        "blockchain.pow_claimable_rewards",
+        "blockchain.wallet_notes"
+      ],
+      "events": []
+    }
+  ]
+}

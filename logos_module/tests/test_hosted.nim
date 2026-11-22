@@ -9,8 +9,10 @@
 ## - `module start`, `module wait`, `call … cryptarchia_info`,
 ##   `subscribe … chain_progress --count 3` and `describe`;
 ## - without host-ambient the start is refused `NOT_AUTHORISED`;
-## - T8's failure path (the inner node stops by itself) ends in `error`, and
-##   the orchestrator's restart policy brings the instance back `ready`;
+## - T8's failure path ends in `error`, and the orchestrator's restart policy
+##   brings the instance back `ready`: SIGINT to the Module Host, which the
+##   library's `SystemSig` service took at the start (the owner's (b) of
+##   2026-11-22), shuts the library down for real, no hook;
 ## - over five stops, `logosctl module stop` ends each Module Host and the
 ##   instance is `unloaded`, never `error`. Threads left running at the
 ##   library's release would show there, in the supported placement.
@@ -39,6 +41,7 @@ from logos_core/authority/scopes import encode, sortSet
 from logos_core/permissions import HostAmbient, HostAmbientConstraints
 import support/[clibuild, daemonbuild, daemonproc, modulehostbuild, shortdir, slowdown]
 import support/lbtest
+import ../libenv
 
 const
   Hosted = "blockchain-1" ## the instance, and its state assignment
@@ -56,7 +59,7 @@ const
   Unexpected = "the Module Host of " & Hosted & " ended unexpectedly"
     ## logosd's line for a host that ended without its terminal message
   LoweredLine =
-    "[blockchain_module] cryptarchia.prolonged_bootstrap_period is 5 s, below"
+    "[blockchain_module] cryptarchia.prolonged_bootstrap_period is 5 s, in place of"
 
 when kitMm == "refc":
   suite "T9 hosted":
@@ -82,6 +85,10 @@ else:
       acceptContractSet(readFile(moduleDir / "blockchain_module.cddl"))
       .expect("the blockchain_module contract set").primary.root
     ) ## recomputed from the contract's text (pins as data)
+    v1Root = @(
+      acceptContractSet(readFile(moduleDir / "contracts" / "v1.cddl"))
+      .expect("contract v1").primary.root
+    ) ## [G469, G393] v2 extends v1, so the record names v1 under `extends`
     keystore = devnetKeystore(loadModule(lib).firstKeystore())
       ## the devnet keystore, from a keystore the library generated in this
       ## process (T6): the node then holds the standalone deployment's stake
@@ -226,23 +233,29 @@ else:
         (if pid in hostPids(hostExe): @[pid] else: @[])
     )
 
-  proc providerAccess(instance: string, actions: seq[LcnApAction]): LcnApRule =
+  proc providerAccess(
+      instance: string, actions: seq[LcnApAction], roots = @[contractRoot, v1Root]
+  ): LcnApRule =
+    ## `actions` on each of `roots`: v2's and v1's, which v2 extends. The
+    ## Runtime describes a provider only if every one of its contracts may be
+    ## discovered (RUNTIME l.428), and a v1 name sits in the same policy class
+    ## under both roots (README, "Policy classes").
+    var scopes: seq[LcnApScope]
+    for root in roots:
+      scopes.add LcnApScope(
+        kind: LcnApScopeKind.lcn_Ap_provider_access,
+        arm_lcn_Ap_provider_access: LcnApProviderAccess(
+          contract: LcnApProviderAccessContractChoice(
+            kind: LcnApProviderAccessContractChoiceKind.logos_Schema_commitment,
+            arm_logos_Schema_commitment: SchemaCommitment(schema_root: root),
+          ),
+          actions: actions,
+        ),
+      )
     LcnApRule(
       kind: LcnApRuleKind.lcn_Ap_allow,
       arm_lcn_Ap_allow: LcnApAllow(
-        subject: LcnApSubject(instances: Opt.some(@[instance])),
-        scopes: @[
-          LcnApScope(
-            kind: LcnApScopeKind.lcn_Ap_provider_access,
-            arm_lcn_Ap_provider_access: LcnApProviderAccess(
-              contract: LcnApProviderAccessContractChoice(
-                kind: LcnApProviderAccessContractChoiceKind.logos_Schema_commitment,
-                arm_logos_Schema_commitment: SchemaCommitment(schema_root: contractRoot),
-              ),
-              actions: actions,
-            ),
-          )
-        ],
+        subject: LcnApSubject(instances: Opt.some(@[instance])), scopes: scopes
       ),
     )
 
@@ -262,7 +275,7 @@ else:
     )
       .expect("the configuration declaration encodes")
 
-  proc daemonConfig(c: Case, ambient: bool): LcnDaemonConfig =
+  proc daemonConfig(c: Case, ambient: bool, hostEnv: bool): LcnDaemonConfig =
     ## [DAEMON.md §3, §7a] The default configuration with the module as an
     ## operator instance (`process_hosted_dynamic`, not started), its
     ## configuration provisioned, its state assignment, its permission
@@ -270,7 +283,9 @@ else:
     ## actions and the module its own `publish-event`, and a restart policy.
     result = defaultDaemonConfig("assigned-by-init")
     result.runtime.module_host = Opt.some(hostExe)
-    result.runtime.module_host_env = Opt.some(@SanitizerEnv)
+    # [I133] Without `hostEnv`, no list at all: the host's environment is empty.
+    if hostEnv:
+      result.runtime.module_host_env = Opt.some(@SanitizerEnv)
     result.runtime.shutdown_grace_ms = Opt.some(uint32(ShutdownGraceMs * Slow))
     when Slow > 1:
       result.runtime.stop_deadline_ms = Opt.some(uint32(10_000 * Slow))
@@ -280,6 +295,7 @@ else:
           instance: Hosted,
           module: moduleName,
           primary_contract: Opt.some(SchemaCommitment(schema_root: contractRoot)),
+          extends: Opt.some(@[SchemaCommitment(schema_root: v1Root)]),
           implementation: LcnAppImplementation(
             kind: LcnAppImplementationKind.Process_hosted_dynamic,
             arm_Process_hosted_dynamic: LcnAppImplementationARProcessHostedDynamicMap(
@@ -328,7 +344,9 @@ else:
       providerAccess(CliInstance, actions),
       # [SPEC CA l.244-247] A delivery needs the provider's own
       # `publish-event` as well as the subscriber's `subscribe-event`.
-      providerAccess(Hosted, @[LcnApAction(kind: LcnApActionKind.Publish_event)]),
+      providerAccess(
+        Hosted, @[LcnApAction(kind: LcnApActionKind.Publish_event)], @[contractRoot]
+      ),
     ]
     sortSet(result.policy.arm_Capability_authority.rules)
     result.orchestration = Opt.some(
@@ -348,13 +366,14 @@ else:
     )
     result.cli = Opt.some(LcnDcCli(artifact: Opt.some(cliArt)))
 
-  proc initCase(c: Case, ambient = true): Ran =
+  proc initCase(c: Case, ambient = true, hostEnv = true): Ran =
     ## `logosctl init` with the case's configuration; then the state directory
-    ## (0700) with the devnet keystore (0600) and T8's test hooks, before the
-    ## first start.
+    ## (0700) with the devnet keystore (0600) and the module's test hooks (a
+    ## 300 ms watchdog), before the first start.
     let path = c.dir / "config.cbor"
     writeFile(
-      path, cast[string](c.daemonConfig(ambient).encode.expect("the daemon-config"))
+      path,
+      cast[string](c.daemonConfig(ambient, hostEnv).encode.expect("the daemon-config")),
     )
     result = c.ctl("init", "--config", "@" & path)
     if result.code != 0:
@@ -364,10 +383,10 @@ else:
         createDir(dir)
       doAssert posix.chmod(cstring(dir), 0o700) == 0
     writeMode(c.stateOf / "keystore.yaml", keystore, 0o600)
-    writeMode(c.stateOf / "lcn-test-hooks", "watchdog_ms=300\nstop_file=1\n", 0o600)
+    writeMode(c.stateOf / "lcn-test-hooks", "watchdog_ms=300\n", 0o600)
 
-  proc launch(c: Case): Child =
-    result = spawnChild(dExe, ["--session-dir", c.s.dir], c.dir, "logosd")
+  proc launch(c: Case, env: openArray[(string, string)] = []): Child =
+    result = spawnChild(dExe, ["--session-dir", c.s.dir], c.dir, "logosd", env)
     let until = getMonoTime() + initDuration(milliseconds = ReplyMs)
     while result.alive and getMonoTime() < until:
       # The socket's file is not a regular file, so the check is `status`.
@@ -473,12 +492,15 @@ else:
       for name in ["cryptarchia_info", "node_info", "network_info", "chain_progress"]:
         check name in described.stdout
       # The module's standard error reaches logosd's log (G146): its one line
-      # about the lowered bootstrap period.
+      # about the configured bootstrap period.
       check LoweredLine in d.errText
 
-      # T8's failure path: the inner node stops by itself; the module reports
-      # its failure and the instance is `error`, its host released.
-      writeFile(c.stateOf / "lcn-test-stop", "")
+      # T8's failure path: SIGINT to the Module Host, whose SystemSig shuts
+      # the library down; the module reports its failure and the instance is
+      # `error`, its host released.
+      check hosts.len == 1
+      if hosts.len == 1:
+        check posix.kill(Pid(hosts[0]), SIGINT) == 0
       check c.settlesAt("error", ms = 60_000 * Slow)
       let failed = c.entry()
       checkpoint("in error: " & $failed)
@@ -517,6 +539,24 @@ else:
         check Unexpected notin d.errText
         if round < 5:
           check c.startHosted()
+      check d.stopped == 0
+      check hostsGone()
+      check Unexpected notin d.errText
+
+    test "[I133] logosd's own environment holds every library name, malformed, and no module_host_env is configured: the hosted module starts, answers and stops":
+      let c = newCase()
+      check c.initCase(hostEnv = false).code == 0
+      var env: seq[(string, string)]
+      for name in libraryEnvNames:
+        env.add (name, "not-a-value")
+      let d = c.launch(env)
+      check c.startHosted()
+      let info = c.ctl("call", moduleName, "cryptarchia_info")
+      check info.code == 0 and info.parsed{"result", "status"}.getStr == "ok"
+      let deployment = c.ctl("call", moduleName, "deployment_info")
+      checkpoint("deployment_info: " & deployment.stdout & deployment.stderr)
+      check deployment.code == 0 and deployment.parsed{"result", "status"}.getStr == "ok"
+      check c.stopHosted(d)
       check d.stopped == 0
       check hostsGone()
       check Unexpected notin d.errText

@@ -39,7 +39,7 @@ suite "T6 devnet":
     let text = readFile(log)
     var lowered = 0
     for line in text.splitLines:
-      if "[blockchain_module] cryptarchia.prolonged_bootstrap_period is 5 s, below" in
+      if "[blockchain_module] cryptarchia.prolonged_bootstrap_period is 5 s, in place of" in
           line:
         inc lowered
     check lowered == 1

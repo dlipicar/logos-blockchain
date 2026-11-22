@@ -168,7 +168,7 @@ pub(crate) unsafe fn resolve_run_config(
 /// # Safety
 ///
 /// `config_path` must be a valid NUL-terminated C string.
-pub(crate) unsafe fn get_user_config(config_path: *const c_char) -> StatusResult<UserConfig> {
+unsafe fn get_user_config(config_path: *const c_char) -> StatusResult<UserConfig> {
     let user_config_path = unsafe { std::ffi::CStr::from_ptr(config_path) }
         .to_str()
         .map_err(|e| {
@@ -188,7 +188,7 @@ pub(crate) unsafe fn get_user_config(config_path: *const c_char) -> StatusResult
 /// # Safety
 ///
 /// `custom_deployment_path` must be null or a valid NUL-terminated C string.
-pub(crate) unsafe fn get_deployment_config(
+unsafe fn get_deployment_config(
     custom_deployment_path: *const c_char,
 ) -> StatusResult<DeploymentSettings> {
     if custom_deployment_path.is_null() {
