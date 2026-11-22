@@ -294,6 +294,7 @@ let
         "threads"
         "lifecycle"
         "hosted"
+        "prover_log"
       ];
       variants = {
         orc = "--mm:orc";

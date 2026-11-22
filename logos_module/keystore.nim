@@ -6,6 +6,8 @@
 ## <state_dir>/node/                  the library's state.base_folder
 ## <state_dir>/run/user_config.yaml   0600; rewritten at every _init, no secrets
 ## <state_dir>/run/deployment.yaml    0600; with deployment.sha256 set, the checked bytes the library reads (G441)
+## <state_dir>/prover/                0700; the process's working directory while the node runs
+## <state_dir>/prover/MyLogFile.log   on Linux, rapidsnark's log; emptied in place past 1 MiB
 ## ```
 ##
 ## The keys are the library's own (`generate_user_config` with `kms_file`),
@@ -31,6 +33,8 @@ const
 proc cRename(src, dst: cstring): cint {.importc: "rename", header: "<stdio.h>".}
   ## rename(2): atomic on one file system.
 
+var cNoFollow {.importc: "O_NOFOLLOW", header: "<fcntl.h>".}: cint ## std/posix lacks it
+
 func keystorePath*(stateDir: string): string =
   stateDir / keystoreName
 
@@ -42,6 +46,20 @@ func deploymentCopyPath*(stateDir: string): string =
 
 func nodeDir*(stateDir: string): string =
   stateDir / "node"
+
+const
+  proverLogName* = "MyLogFile.log"
+  proverLogBound* = 1 shl 20
+    ## [IMPL] bytes: about 730 proofs, some twelve minutes on a node that
+    ## leads every one-second slot (about 1.4 KB a proof)
+
+func proverDir*(stateDir: string): string =
+  ## [IMPL] The process's working directory while the node runs: on Linux,
+  ## rapidsnark's prover logs to `MyLogFile.log` in the working directory.
+  stateDir / "prover"
+
+func proverLogPath*(stateDir: string): string =
+  proverDir(stateDir) / proverLogName
 
 proc hasKeystore*(stateDir: string): bool =
   fileExists(keystorePath(stateDir))
@@ -64,7 +82,7 @@ proc removeTree(path: string) =
     discard
 
 proc layOut*(stateDir: string): Result[void, string] =
-  ## `node/` and `run/`, and no `.keygen-*` a crash left.
+  ## `node/`, `run/` and `prover/`, and no `.keygen-*` a crash left.
   try:
     for kind, path in walkDir(stateDir):
       if kind == pcDir and path.extractFilename.startsWith(keygenPrefix):
@@ -73,6 +91,7 @@ proc layOut*(stateDir: string): Result[void, string] =
     return err("cannot list the state directory: " & e.msg)
   ?privateDir(nodeDir(stateDir))
   ?privateDir(stateDir / "run")
+  ?privateDir(proverDir(stateDir))
   ok()
 
 proc makeKeygenDir*(stateDir: string): Result[string, string] =
@@ -142,3 +161,34 @@ proc writePrivate*(path, contents: string): Result[void, string] =
   ok()
 
 {.pop.}
+
+proc boundLog*(path: string, bound: int): Result[bool, string] =
+  ## [IMPL] The log at `path` emptied in place once it holds more than
+  ## `bound` bytes; whether it was. rapidsnark's logger opens the file once,
+  ## at its first line, in append mode, and flushes every line, so its next
+  ## line starts at the beginning. Renaming or removing it would not do: the
+  ## logger never reopens, and the file would grow unseen. A missing file is
+  ## no error; a link or anything but a regular file is left alone and
+  ## refused.
+  let fd = posix.open(cstring(path), O_WRONLY or cNoFollow or O_NONBLOCK or O_CLOEXEC)
+  if fd < 0:
+    if errno == ENOENT:
+      return ok(false)
+    return err(osError("cannot open " & path))
+  var st: Stat
+  if posix.fstat(fd, st) != 0:
+    let e = osError("cannot read the size of " & path)
+    discard posix.close(fd)
+    return err(e)
+  if not S_ISREG(st.st_mode):
+    discard posix.close(fd)
+    return err(path & " is not a regular file")
+  var emptied = false
+  if st.st_size > Off(bound):
+    if posix.ftruncate(fd, 0) != 0:
+      let e = osError("cannot empty " & path)
+      discard posix.close(fd)
+      return err(e)
+    emptied = true
+  discard posix.close(fd)
+  ok(emptied)
