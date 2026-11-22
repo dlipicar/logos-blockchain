@@ -1,6 +1,6 @@
 ## What every node a suite starts is configured with (stepN-3-plan.md §6): the
-## swarm and blend on 127.0.0.1, static NAT with a loopback external address
-## and the offline time server. Static NAT keeps the library's traversal off:
+## swarm, blend and the library's HTTP API on 127.0.0.1, static NAT with a
+## loopback external address and the offline time server. Static NAT keeps the library's traversal off:
 ## no gateway lookup, no autonat, and no PCP, NAT-PMP or UPnP mapping, so
 ## nothing can reach the LAN's router. `lbtest.start` refuses any other
 ## configuration before the node starts and checks the file the module wrote
@@ -48,7 +48,7 @@ proc renderedLoopbackOnly*(yaml: string): Result[void, string] =
         "external_address: \"/ip4/" & loopbackHost & "/"
       ):
     return err("the nat block is not static NAT on " & loopbackHost)
-  var host, blend, ntp = false
+  var host, blend, ntp, api = false
   for l in lines:
     let s = l.strip
     if "traversal" in s or "0.0.0.0" in s:
@@ -65,6 +65,12 @@ proc renderedLoopbackOnly*(yaml: string): Result[void, string] =
       if s != "server: \"" & offlineNtp & "\"":
         return err("the time backend has " & s)
       ntp = true
-  if not (host and blend and ntp):
-    return err("the swarm host, the blend address or the time server is missing")
+    if s.startsWith("listen_address: "):
+      if not s.startsWith("listen_address: \"" & loopbackHost & ":"):
+        return err("the HTTP API has " & s)
+      api = true
+  if not (host and blend and ntp and api):
+    return err(
+      "the swarm host, the blend address, the time server or the HTTP API's address is missing"
+    )
   ok()

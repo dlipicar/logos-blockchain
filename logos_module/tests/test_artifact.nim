@@ -2,7 +2,7 @@
 ## file whose exported symbols are exactly the kit's list (no `NimMain`, no
 ## Rust, C++ or glue symbol), whose dynamic dependencies are within §3.8's
 ## allowlist, which holds no strict-destroy or test-hook marker (core's
-## `no-test-hooks`), and which holds the embedded start, hidden. On Linux its
+## `no-test-hooks`), and which holds the library's stock start, hidden. On Linux its
 ## RUNPATH names only `/nix/store` and `GNU_STACK` is `RW`.
 ##
 ## `LBM_ARTIFACT` names a built library (the Nix package's); without it the
@@ -158,13 +158,12 @@ suite "T1 artifact":
     check "lcn_kit_strict_destroy_build" notin bytes
     check "lcn_test_hooks_" notin bytes
     check ("LCN_TEST_" & "HOOKS_BUILD") notin bytes
-    check "lb_test_stop_services" notin bytes
 
-  test "the embedded start is inside, hidden":
+  test "the stock start is inside, hidden":
     var found = ""
     for line in sh("nm " & quoteShell(lib)).splitLines:
       let f = line.splitWhitespace
-      if f.len == 3 and f[2].strip(chars = {'_'}) == "start_lb_node_embedded":
+      if f.len == 3 and f[2].strip(chars = {'_'}) == "start_lb_node":
         found = f[1]
     checkpoint "nm type: " & found
     check found.len == 1 and found[0] in {'t'}

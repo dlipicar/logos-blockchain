@@ -10,7 +10,7 @@ import logos_sdk/codegen/common_types
 export nimrt, common_types
 
 const
-  primaryDocument = "; -- metadata --\x0A_module = \"blockchain_module\"\x0A\x0A; The blockchain module\'s contract, v1 (logos-core-nim\'s\x0A; tier5-plans/stepN-3-plan.md \xC2\xA73.2; DECISIONS G424). A Logos blockchain node\x0A; run as a Logos Core module: what a node needs to see of it. The rest of the\x0A; library\'s surface (wallet, keys, channels, PoW, blend, SDP) comes in a\x0A; contract that extends this one.\x0A\x0Ablockchain.header_id = bstr .size 32\x0Ablockchain.code = tstr .size (1..64)\x0Ablockchain.reason = tstr .size (0..512)\x0A\x0A; Each node method\'s second arm, `status: \"unavailable\"`, is every expected\x0A; unavailable outcome of it (RUNTIME l.614). `code` is open: v1 sends\x0A; \"node-stopped\" (the inner node ended by itself and the module has reported\x0A; its failure, RUNTIME l.3654), \"library-error\" (a call the library refused)\x0A; and \"busy\" (the module\'s job table is full). A consumer treats any other\x0A; code as unavailable too, so later versions may send new codes without\x0A; changing a declaration. `reason` is the module\'s own short text, never the\x0A; library\'s. The arm is written out in each response, since a response\'s arms\x0A; are maps (COMMITMENT \xC2\xA73.1 step 5).\x0A\x0Ablockchain.node_info_request = {}\x0A\x0Ablockchain.node_info_response = {\x0A  status: \"ok\",\x0A  version: tstr .size (1..64),\x0A  commit: tstr .size (0..64),\x0A  chain_id: tstr .size (1..256),\x0A  peer_id: tstr .size (1..128),\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.cryptarchia_info_request = {}\x0A\x0Ablockchain.cryptarchia_info_response = {\x0A  status: \"ok\",\x0A  ; \"other\" stands for any state the library adds, and for its NotStarted.\x0A  mode: \"bootstrapping\" / \"online\" / \"other\",\x0A  tip: blockchain.header_id,\x0A  lib: blockchain.header_id,\x0A  slot: uint64,\x0A  height: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.network_info_request = {}\x0A\x0Ablockchain.network_info_response = {\x0A  status: \"ok\",\x0A  peers: uint32,\x0A  connections: uint32,\x0A  pending_connections: uint32,\x0A  discovered_peers: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; One per block the node processed, in the library\'s order.\x0Ablockchain.chain_progress_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  transactions: uint32,\x0A  tip: blockchain.header_id,\x0A  tip_slot: uint64,\x0A  lib: blockchain.header_id,\x0A  lib_slot: uint64,\x0A}\x0A"
+  primaryDocument = "; -- metadata --\x0A_module = \"blockchain_module\"\x0A\x0A; The blockchain module\'s contract, v2 (logos-core-nim\'s\x0A; tier5-plans/stepN-5-plan.md \xC2\xA74.1; DECISIONS G469), extending v1\x0A; (contracts/v1.cddl, frozen; G424). Every v1 declaration below has v1\'s kind,\x0A; name and body (COMMITMENT \xC2\xA79.1); v2 adds the rest of the library\'s surface.\x0A;\x0A; v1\'s rules hold for every method (G424): each response has the open\x0A; `unavailable` arm, with `code` and the module\'s own `reason`, never the\x0A; library\'s text, and no request holds a path (G99). The one recorded\x0A; exception to the library\'s text is `open_metrics` (G470).\x0A;\x0A; Codes v2 adds in that arm, beside v1\'s \"node-stopped\", \"library-error\" and\x0A; \"busy\": \"unmapped\" (the library answered something the mapping cannot\x0A; represent: a shape or a value it does not know; G470), \"too-large\" and\x0A; \"metrics-off\" (`open_metrics`), \"not-declared\" (`blend_rewards`: the node\x0A; has no Blend declaration), \"bad-request\" (a list over the module\'s bound,\x0A; or a range that is empty). The arm stays open: a consumer treats any\x0A; other code as unavailable too.\x0A;\x0A; Bytes are bytes: the library\'s hex strings (hashes, keys, ids, proofs) are\x0A; `bstr` here. Keys and note ids are 32 bytes, as the library gives them\x0A; (little-endian field elements where the library says so).\x0A\x0Ablockchain.header_id = bstr .size 32\x0Ablockchain.code = tstr .size (1..64)\x0Ablockchain.reason = tstr .size (0..512)\x0A\x0A; Each node method\'s second arm, `status: \"unavailable\"`, is every expected\x0A; unavailable outcome of it (RUNTIME l.614). `code` is open: v1 sends\x0A; \"node-stopped\" (the inner node ended by itself and the module has reported\x0A; its failure, RUNTIME l.3654), \"library-error\" (a call the library refused)\x0A; and \"busy\" (the module\'s job table is full). A consumer treats any other\x0A; code as unavailable too, so later versions may send new codes without\x0A; changing a declaration. `reason` is the module\'s own short text, never the\x0A; library\'s. The arm is written out in each response, since a response\'s arms\x0A; are maps (COMMITMENT \xC2\xA73.1 step 5).\x0A\x0Ablockchain.node_info_request = {}\x0A\x0Ablockchain.node_info_response = {\x0A  status: \"ok\",\x0A  version: tstr .size (1..64),\x0A  commit: tstr .size (0..64),\x0A  chain_id: tstr .size (1..256),\x0A  peer_id: tstr .size (1..128),\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.cryptarchia_info_request = {}\x0A\x0Ablockchain.cryptarchia_info_response = {\x0A  status: \"ok\",\x0A  ; \"other\" stands for any state the library adds, and for its NotStarted.\x0A  mode: \"bootstrapping\" / \"online\" / \"other\",\x0A  tip: blockchain.header_id,\x0A  lib: blockchain.header_id,\x0A  slot: uint64,\x0A  height: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.network_info_request = {}\x0A\x0Ablockchain.network_info_response = {\x0A  status: \"ok\",\x0A  peers: uint32,\x0A  connections: uint32,\x0A  pending_connections: uint32,\x0A  discovered_peers: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; One per block the node processed, in the library\'s order.\x0Ablockchain.chain_progress_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  transactions: uint32,\x0A  tip: blockchain.header_id,\x0A  tip_slot: uint64,\x0A  lib: blockchain.header_id,\x0A  lib_slot: uint64,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; v2 (stepN-5-plan.md \xC2\xA73, \xC2\xA74.2; G469, G470). The types first, then the reads,\x0A; then the events.\x0A\x0Ablockchain.hash = bstr .size 32\x0Ablockchain.key = bstr .size 32\x0Ablockchain.note_id = bstr .size 32\x0A\x0A; A read of a block, a transaction, its events or a channel that the node does\x0A; not hold answers `not-found`, not `unavailable`: the node answered.\x0A\x0Ablockchain.fork_digest_request = {}\x0A\x0Ablockchain.fork_digest_response = {\x0A  status: \"ok\",\x0A  fork_digest: bstr .size 32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.era_timing = {\x0A  ; the epoch the era starts at\x0A  first_epoch: uint32,\x0A  slot_duration_ms: uint64,\x0A  slots_per_epoch: uint64,\x0A}\x0A\x0Ablockchain.time_info_request = {}\x0A\x0Ablockchain.time_info_response = {\x0A  status: \"ok\",\x0A  ; seconds since the Unix epoch\x0A  genesis_time: int64,\x0A  current_slot: uint64,\x0A  current_epoch: uint32,\x0A  ; The chain\'s eras, in order, at least one: the first starts at genesis,\x0A  ; and an era\'s position in the list is its number.\x0A  eras: [* blockchain.era_timing],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The deployment the node was started with (I127). The library describes it\x0A; for each call, from the deployment the start read: the module\'s checked copy\x0A; when `deployment.sha256` is set, the file `deployment.file` names otherwise\x0A; (as that file is at the call), the built-in one when the configuration names\x0A; none; never from the environment. `chain_id` is `node_info`\'s. The protocol\x0A; names are those in force when the call is answered: blend, cryptarchia,\x0A; chain sync and mempool follow the fork digest of the era the wall clock is\x0A; in, kademlia and identify the genesis block.\x0Ablockchain.protocol_names = {\x0A  blend: tstr .size (1..256),\x0A  cryptarchia: tstr .size (1..256),\x0A  kademlia: tstr .size (1..256),\x0A  identify: tstr .size (1..256),\x0A  chain_sync: tstr .size (1..256),\x0A  mempool: tstr .size (1..256),\x0A}\x0A\x0Ablockchain.deployment_info_request = {}\x0A\x0Ablockchain.deployment_info_response = {\x0A  status: \"ok\",\x0A  chain_id: tstr .size (1..256),\x0A  ; seconds since the Unix epoch\x0A  genesis_time: uint32,\x0A  ; the library\'s version\x0A  node_version: tstr .size (1..64),\x0A  protocol_names: blockchain.protocol_names,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `open_metrics` (G470, a recorded exception to D20 (c) and to the rule on the\x0A; library\'s text): one OpenMetrics document, whole, as the library renders\x0A; it. Over 256 KiB the call answers `unavailable` with \"too-large\", never a\x0A; cut document. With the library\'s metrics off it answers \"metrics-off\".\x0Ablockchain.open_metrics_request = {}\x0A\x0Ablockchain.open_metrics_response = {\x0A  status: \"ok\",\x0A  text: tstr,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The wallet. `tip`, when given, is the block the read is made at; absent,\x0A; the module reads the node\'s tip first. `balance` and `wallet_notes` name the\x0A; block they read at (I130 [IMPL]).\x0A;\x0A; A balance or a list of notes is what the wallet has indexed for the address\x0A; at that block. The wallet indexes a key\'s notes from the ledger at its first\x0A; start only: for a key added to the node\'s keys after that, the notes it\x0A; received before the start that first loaded it are not counted.\x0A;\x0A; An address the wallet holds with no notes at that block reads a balance of 0\x0A; and no notes. An address the wallet does not hold answers `not-found`, as a\x0A; block the node does not hold does: the node answered, and asking again does\x0A; not help until the key is added. A block the node does not hold given as\x0A; `tip` answers `unavailable` (the library refuses it), never 0.\x0A\x0Ablockchain.known_addresses_request = {}\x0A\x0Ablockchain.known_addresses_response = {\x0A  status: \"ok\",\x0A  ; the wallet\'s public keys\x0A  addresses: [* blockchain.key],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.balance_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.balance_response = {\x0A  status: \"ok\",\x0A  ; the block the balance was read at\x0A  tip: blockchain.header_id,\x0A  balance: uint64,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.wallet_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A}\x0A\x0Ablockchain.wallet_notes_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.wallet_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; the address\'s spendable notes at `tip`\x0A  notes: [* blockchain.wallet_note],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.leader_aged_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A  ; the wallet address holding the note\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.leader_aged_notes_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.leader_aged_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; The wallet\'s notes in the epoch\'s aged snapshot: an empty list means the\x0A  ; node cannot lead at `tip`.\x0A  notes: [* blockchain.leader_aged_note],\x0A  ; across `notes`, saturating\x0A  total_value: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.claimable_voucher = {\x0A  commitment: blockchain.hash,\x0A  nullifier: blockchain.hash,\x0A}\x0A\x0Ablockchain.claimable_vouchers_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.claimable_vouchers_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  vouchers: [* blockchain.claimable_voucher],\x0A  ; What one voucher pays at `tip`: a snapshot, not a promise.\x0A  reward_amount: uint64,\x0A  ; `reward_amount` times the vouchers\' count\x0A  total_claimable: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; PoW.\x0A\x0Ablockchain.pow_claim_target = {\x0A  public_key: blockchain.key,\x0A  threshold: uint64,\x0A  ; absent: the wallet could not be read\x0A  ? balance: uint64,\x0A}\x0A\x0Ablockchain.tick_unit = \"seconds\" / \"slots\"\x0A\x0Ablockchain.pow_auto_claim = {\x0A  armed: bool,\x0A  ; the period between claim attempts, in `tick_unit`\x0A  tick: uint64,\x0A  tick_unit: blockchain.tick_unit,\x0A  targets: [* blockchain.pow_claim_target],\x0A}\x0A\x0Ablockchain.pow_status_request = {}\x0A\x0Ablockchain.pow_status_response = {\x0A  status: \"ok\",\x0A  mining: bool,\x0A  rewards_enabled: bool,\x0A  auto_claim: blockchain.pow_auto_claim,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.pow_claimable_rewards_request = {}\x0A\x0Ablockchain.pow_claimable_rewards_response = {\x0A  status: \"ok\",\x0A  claimable_tickets: uint64,\x0A  ; for each claimable ticket, the slots it stays claimable\x0A  slots_until_expiry: [* uint64],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blend.\x0A\x0Ablockchain.blend_requirements_request = {}\x0A\x0Ablockchain.blend_requirements_response = {\x0A  status: \"ok\",\x0A  minimum_stake: uint64,\x0A  declaration_activation_delay_epochs: uint32,\x0A  withdrawal_unlock_delay_epochs: uint32,\x0A  inactivity_timeout_epochs: uint32,\x0A  minimum_network_size_for_rewards: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_reward_estimate = {\x0A  ; the epoch the reward is for\x0A  activity_epoch: uint32,\x0A  ; Blend income to be split\x0A  pool: uint64,\x0A  network_size: uint64,\x0A  network_proofs: uint64,\x0A  in_activity_epoch: bool,\x0A  did_submit_proof: bool,\x0A  is_premium: bool,\x0A  estimated_reward: uint64,\x0A}\x0A\x0A; A node with no Blend declaration has no rewards to give: the call answers\x0A; `unavailable` with \"not-declared\" [IMPL].\x0Ablockchain.blend_rewards_request = {}\x0A\x0Ablockchain.blend_rewards_response = {\x0A  status: \"ok\",\x0A  ; the declaration\'s zk id: rewards are minted to it\x0A  zk_id: blockchain.key,\x0A  ; absent while no epoch is being paid out\x0A  ? estimate: blockchain.blend_reward_estimate,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_declaration = {\x0A  id: blockchain.hash,\x0A  provider_id: blockchain.key,\x0A  ; the note the declaration locks\x0A  locked_note_id: blockchain.note_id,\x0A  locators: [* tstr .size (0..512)],\x0A  zk_id: blockchain.key,\x0A  created_epoch: uint32,\x0A  ; absent until the withdrawal lands\x0A  ? withdraw_at: uint32,\x0A  ; the first epoch whose snapshot includes the declaration\x0A  first_epoch_in_snapshot: uint32,\x0A}\x0A\x0Ablockchain.proof_state = \"pending\" / \"accepted\" / \"failed\" / \"not-required\"\x0A\x0Ablockchain.proof_reason = \"no-proof\" / \"declaration-not-found\" / \"funding-failed\" /\x0A  \"transaction-build-failed\" / \"mempool-rejected\" / \"first-epoch\" /\x0A  \"network-below-minimum\" / \"not-in-activity-epoch\"\x0A\x0Ablockchain.declaration_state = \"not-declared\" / \"pending\" / \"activating\" / \"active\" /\x0A  \"inactive\" / \"withdrawn\"\x0A\x0Ablockchain.blend_core = {\x0A  epoch_peers_total: uint64,\x0A  epoch_peers_healthy: uint64,\x0A  tokens_collected_in_current_epoch: uint64,\x0A}\x0A\x0Ablockchain.blend_activity = {\x0A  ; absent: no activity epoch\x0A  ? activity_epoch: uint32,\x0A  proof: blockchain.proof_state,\x0A  ; with \"failed\" and \"not-required\"\x0A  ? proof_reason: blockchain.proof_reason,\x0A  last_active_epoch: uint32,\x0A  ; the fee of the last activity proof submitted\x0A  ? last_fee: uint64,\x0A}\x0A\x0Ablockchain.blend_status_request = {}\x0A\x0Ablockchain.blend_status_response = {\x0A  status: \"ok\",\x0A  declaration_state: blockchain.declaration_state,\x0A  current_epoch: uint32,\x0A  ; absent while the declaration is not in the ledger\x0A  ? declaration: blockchain.blend_declaration,\x0A  ; absent while the declaration is not in the ledger, or activating\x0A  ? activity: blockchain.blend_activity,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blocks and transactions (Q5 (a): fully typed). The library\'s JSON is read\x0A; into these types on the module thread; a block or transaction the mapping\x0A; cannot read answers \"unmapped\", never a part of it. They are the library\'s\x0A; core form, as its reads answer it (the owner\'s rule of 2026-11-22): a header\x0A; carries no id and a transaction no hash, so the id or hash a caller asked\x0A; with is the key, and nothing names the blocks `blocks` returns or the\x0A; transactions inside a block (ISSUES.md 214).\x0A\x0Ablockchain.signature = bstr .size 64\x0A\x0Ablockchain.leader_proof = {\x0A  ; the compressed proof of leadership\x0A  proof: bstr .size 128,\x0A  entropy_contribution: blockchain.hash,\x0A  leader_key: blockchain.key,\x0A  voucher_cm: blockchain.hash,\x0A}\x0A\x0Ablockchain.header = {\x0A  parent: blockchain.header_id,\x0A  slot: uint64,\x0A  body_root: blockchain.hash,\x0A  leader_proof: blockchain.leader_proof,\x0A}\x0A\x0Ablockchain.uncle = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.note = {\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.groth16_proof = {\x0A  pi_a: bstr .size 32,\x0A  pi_b: bstr .size 64,\x0A  pi_c: bstr .size 32,\x0A}\x0A\x0A; The operations, one arm per opcode the library knows. An opcode it adds\x0A; later answers \"unmapped\" until a version maps it.\x0Ablockchain.op = blockchain.transfer_op / blockchain.channel_config_op /\x0A  blockchain.channel_inscribe_op / blockchain.channel_deposit_op /\x0A  blockchain.channel_withdraw_op / blockchain.channel_transfer_op /\x0A  blockchain.sdp_declare_op / blockchain.sdp_withdraw_op /\x0A  blockchain.sdp_active_op / blockchain.leader_claim_op /\x0A  blockchain.pow_claim_op\x0A\x0Ablockchain.transfer_op = {\x0A  kind: \"transfer\",\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0Ablockchain.channel_config_op = {\x0A  kind: \"channel-config\",\x0A  channel_id: blockchain.hash,\x0A  ; the channel message the configuration follows\x0A  parent: blockchain.hash,\x0A  keys: [* blockchain.key],\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  configuration_threshold: uint16,\x0A  transfer_threshold: uint16,\x0A}\x0A\x0Ablockchain.channel_inscribe_op = {\x0A  kind: \"channel-inscribe\",\x0A  channel_id: blockchain.hash,\x0A  inscription: bstr,\x0A  parent: blockchain.hash,\x0A  signer: blockchain.key,\x0A}\x0A\x0Ablockchain.channel_deposit_op = {\x0A  kind: \"channel-deposit\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  metadata: bstr,\x0A}\x0A\x0Ablockchain.channel_withdraw_op = {\x0A  kind: \"channel-withdraw\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A}\x0A\x0Ablockchain.channel_transfer_op = {\x0A  kind: \"channel-transfer\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0A; The one service the library declares (its \"BN\").\x0Ablockchain.service_type = \"blend\"\x0A\x0Ablockchain.sdp_declare_op = {\x0A  kind: \"sdp-declare\",\x0A  service_type: blockchain.service_type,\x0A  locators: [* tstr .size (1..512)],\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  service_note_id: blockchain.note_id,\x0A}\x0A\x0Ablockchain.sdp_withdraw_op = {\x0A  kind: \"sdp-withdraw\",\x0A  declaration_id: blockchain.hash,\x0A  ; the library\'s packed nonce: the lifecycle epoch in the high 32 bits\x0A  nonce: uint64,\x0A}\x0A\x0Ablockchain.blend_activity_proof = {\x0A  epoch: uint32,\x0A  signing_key: blockchain.key,\x0A  key_nullifier: blockchain.hash,\x0A  quota_proof: blockchain.groth16_proof,\x0A  selection_randomness: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_active_op = {\x0A  kind: \"sdp-active\",\x0A  declaration_id: blockchain.hash,\x0A  nonce: uint64,\x0A  activity: blockchain.blend_activity_proof,\x0A}\x0A\x0Ablockchain.leader_claim_op = {\x0A  kind: \"leader-claim\",\x0A  rewards_root: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.pow_claim_op = {\x0A  kind: \"pow-claim\",\x0A  epoch_nonce: blockchain.hash,\x0A  block_hash: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0A; The proof of one operation, one arm per kind the library knows.\x0Ablockchain.op_proof = blockchain.ed25519_proof / blockchain.zk_proof /\x0A  blockchain.zk_and_ed25519_proof / blockchain.leader_claim_proof /\x0A  blockchain.channel_multi_sig_proof / blockchain.no_proof\x0A\x0Ablockchain.ed25519_proof = {\x0A  kind: \"ed25519\",\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.zk_proof = {\x0A  kind: \"zk\",\x0A  signature: blockchain.groth16_proof,\x0A}\x0A\x0Ablockchain.zk_and_ed25519_proof = {\x0A  kind: \"zk-and-ed25519\",\x0A  zk_signature: blockchain.groth16_proof,\x0A  ed25519_signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.leader_claim_proof = {\x0A  kind: \"leader-claim\",\x0A  proof: bstr .size 128,\x0A}\x0A\x0Ablockchain.channel_signature = {\x0A  ; the signer\'s index in the channel\'s keys\x0A  key_index: uint16,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.channel_multi_sig_proof = {\x0A  kind: \"channel-multi-sig\",\x0A  ; in ascending `key_index`, each index once\x0A  signatures: [* blockchain.channel_signature],\x0A}\x0A\x0Ablockchain.no_proof = {\x0A  kind: \"none\",\x0A}\x0A\x0A; An operation with its proof, in the transaction\'s order.\x0Ablockchain.signed_op = {\x0A  op: blockchain.op,\x0A  proof: blockchain.op_proof,\x0A}\x0A\x0Ablockchain.transaction_data = {\x0A  fork_digest: bstr .size 32,\x0A  ; at most 255\x0A  ops: [* blockchain.signed_op],\x0A}\x0A\x0A; `signature` is the block\'s: the header signed with its `leader_key`.\x0Ablockchain.block_data = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A  uncles: [* blockchain.uncle],\x0A  transactions: [* blockchain.transaction_data],\x0A}\x0A\x0Ablockchain.block_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_response = {\x0A  status: \"ok\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `transaction` also finds a transaction still in the mempool.\x0Ablockchain.transaction_request = {\x0A  hash: blockchain.hash,\x0A}\x0A\x0Ablockchain.transaction_response = {\x0A  status: \"ok\",\x0A  transaction: blockchain.transaction_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `blocks` reads immutable blocks only: slots up to the LIB, whose slot the\x0A; response gives. Newer blocks are read one by one with `block`. The blocks\x0A; come in slot order, as many as fit 8 MiB of encoded blocks, and always one\x0A; block when the range up to `next_slot` holds any. `next_slot` is where to\x0A; continue; absent, every slot from `from_slot` to the lesser of `to_slot`\x0A; and `lib_slot` was read. A `to_slot` below `from_slot` answers\x0A; \"bad-request\".\x0Ablockchain.blocks_request = {\x0A  from_slot: uint64,\x0A  to_slot: uint64,\x0A}\x0A\x0A; A block the mapping cannot read stands in the list as `unmapped`, with its\x0A; slot, and the rest of the page is kept.\x0Ablockchain.blocks_entry = {\x0A  kind: \"block\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  kind: \"unmapped\",\x0A  slot: uint64,\x0A}\x0A\x0Ablockchain.blocks_response = {\x0A  status: \"ok\",\x0A  blocks: [* blockchain.blocks_entry],\x0A  ? next_slot: uint64,\x0A  lib_slot: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A block\'s ledger events.\x0A\x0Ablockchain.utxo = {\x0A  ; the operation that created the note\x0A  op_id: blockchain.hash,\x0A  output_index: uint64,\x0A  note: blockchain.note,\x0A}\x0A\x0Ablockchain.deposit_note = {\x0A  note_id: blockchain.note_id,\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.block_event_item = blockchain.sdp_note_unlocked /\x0A  blockchain.sdp_reward_distributed / blockchain.deposit /\x0A  blockchain.leader_reward_claimed / blockchain.pow_reward_claimed\x0A\x0Ablockchain.sdp_note_unlocked = {\x0A  kind: \"sdp-note-unlocked\",\x0A  note_id: blockchain.note_id,\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_reward_distributed = {\x0A  kind: \"sdp-reward-distributed\",\x0A  service_type: blockchain.service_type,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.deposit = {\x0A  kind: \"deposit\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  channel_id: blockchain.hash,\x0A  amount: uint64,\x0A  metadata: bstr,\x0A  notes: [* blockchain.deposit_note],\x0A}\x0A\x0Ablockchain.leader_reward_claimed = {\x0A  kind: \"leader-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.pow_reward_claimed = {\x0A  kind: \"pow-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  pow_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.block_events_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_events_response = {\x0A  status: \"ok\",\x0A  events: [* blockchain.block_event_item],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A channel, at the node\'s tip.\x0A\x0Ablockchain.channel_state_request = {\x0A  channel_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.channel_state_response = {\x0A  status: \"ok\",\x0A  accredited_keys: [* blockchain.key],\x0A  configuration_threshold: uint16,\x0A  tip_message: blockchain.hash,\x0A  config_tip_hash: blockchain.hash,\x0A  tip_slot: uint64,\x0A  tip_sequencer: uint16,\x0A  tip_sequencer_starting_slot: uint64,\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  transfer_threshold: uint16,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The Blend network as the node sees it.\x0A\x0Ablockchain.peer_id = tstr .size (1..128)\x0A\x0Ablockchain.blend_peer = {\x0A  peer_id: blockchain.peer_id,\x0A  healthy: bool,\x0A}\x0A\x0Ablockchain.blend_core_info = {\x0A  ; in `peer_id` order\x0A  current_epoch_peers: [* blockchain.blend_peer],\x0A  ; present only during an epoch transition\x0A  ? old_epoch_peers: [* blockchain.peer_id],\x0A}\x0A\x0Ablockchain.blend_info_request = {}\x0A\x0Ablockchain.blend_info_response = {\x0A  status: \"ok\",\x0A  node_id: blockchain.peer_id,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core_info,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; What a participation in the chain would declare, from the module\'s own\x0A; keystore (G470): public keys and a preview of the Blend declaration. It\x0A; holds no secret and submits nothing.\x0A\x0Ablockchain.blend_participation = {\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  locators: [* tstr .size (1..512)],\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.participation_data_request = {}\x0A\x0Ablockchain.participation_data_response = {\x0A  status: \"ok\",\x0A  stake_key: blockchain.key,\x0A  leader_funding_key: blockchain.key,\x0A  sdp_funding_key: blockchain.key,\x0A  ; absent when the keystore holds no Blend signing key\x0A  ? blend: blockchain.blend_participation,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The events v2 adds. Both come from the library\'s subscriptions; a payload\x0A; the mapping cannot read drops that one event, counted and logged.\x0A\x0A; One per block the node processed, in the library\'s order, as\x0A; `chain_progress_event`. The block itself is read with `block`.\x0Ablockchain.new_block_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  ; the block\'s transactions, in order\x0A  transactions: [* blockchain.hash],\x0A}\x0A\x0A; One per block that became irreversible.\x0Ablockchain.lib_event = {\x0A  header_id: blockchain.header_id,\x0A  height: uint64,\x0A}\x0A"
   interfaceDocuments: array[0, string] = []
   supportingDocuments: array[0, string] = []
 
@@ -22,6 +22,318 @@ perThread(
 discard generatedSchema()
 
 type
+  BlockchainBalanceRequest* = object
+    address*: BlockchainKey
+    tip*: Opt[BlockchainHeaderId]
+
+  BlockchainBalanceResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainBalanceResponseAROkMap* = object
+    balance*: uint64
+    status*: string = "ok"
+    tip*: BlockchainHeaderId
+
+  BlockchainBalanceResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBalanceResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainBalanceResponse* = object
+    case kind*: BlockchainBalanceResponseKind
+    of BlockchainBalanceResponseKind.Not_found:
+      arm_Not_found*: BlockchainBalanceResponseARNotFoundMap
+    of BlockchainBalanceResponseKind.Ok:
+      arm_Ok*: BlockchainBalanceResponseAROkMap
+    of BlockchainBalanceResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBalanceResponseARUnavailableMap
+
+  BlockchainBlendActivity* = object
+    activity_epoch*: Opt[uint32]
+    last_active_epoch*: uint32
+    last_fee*: Opt[uint64]
+    proof*: BlockchainProofState
+    proof_reason*: Opt[BlockchainProofReason]
+
+  BlockchainBlendActivityProof* = object
+    epoch*: uint32
+    key_nullifier*: BlockchainHash
+    quota_proof*: BlockchainGroth16Proof
+    selection_randomness*: BlockchainHash
+    signing_key*: BlockchainKey
+
+  BlockchainBlendCore* = object
+    epoch_peers_healthy*: uint64
+    epoch_peers_total*: uint64
+    tokens_collected_in_current_epoch*: uint64
+
+  BlockchainBlendCoreInfo* = object
+    current_epoch_peers*: seq[BlockchainBlendPeer]
+    old_epoch_peers*: Opt[seq[BlockchainPeerId]]
+
+  BlockchainBlendDeclaration* = object
+    created_epoch*: uint32
+    first_epoch_in_snapshot*: uint32
+    id*: BlockchainHash
+    locators*: seq[string]
+    locked_note_id*: BlockchainNoteId
+    provider_id*: BlockchainKey
+    withdraw_at*: Opt[uint32]
+    zk_id*: BlockchainKey
+
+  BlockchainBlendInfoRequest* = object
+
+  BlockchainBlendInfoResponseAROkMap* = object
+    core*: Opt[BlockchainBlendCoreInfo]
+    node_id*: BlockchainPeerId
+    status*: string = "ok"
+
+  BlockchainBlendInfoResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBlendInfoResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainBlendInfoResponse* = object
+    case kind*: BlockchainBlendInfoResponseKind
+    of BlockchainBlendInfoResponseKind.Ok:
+      arm_Ok*: BlockchainBlendInfoResponseAROkMap
+    of BlockchainBlendInfoResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBlendInfoResponseARUnavailableMap
+
+  BlockchainBlendParticipation* = object
+    declaration_id*: BlockchainHash
+    locators*: seq[string]
+    provider_id*: BlockchainKey
+    service_type*: string = "blend"
+    zk_id*: BlockchainKey
+
+  BlockchainBlendPeer* = object
+    healthy*: bool
+    peer_id*: BlockchainPeerId
+
+  BlockchainBlendRequirementsRequest* = object
+
+  BlockchainBlendRequirementsResponseAROkMap* = object
+    declaration_activation_delay_epochs*: uint32
+    inactivity_timeout_epochs*: uint32
+    minimum_network_size_for_rewards*: uint64
+    minimum_stake*: uint64
+    status*: string = "ok"
+    withdrawal_unlock_delay_epochs*: uint32
+
+  BlockchainBlendRequirementsResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBlendRequirementsResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainBlendRequirementsResponse* = object
+    case kind*: BlockchainBlendRequirementsResponseKind
+    of BlockchainBlendRequirementsResponseKind.Ok:
+      arm_Ok*: BlockchainBlendRequirementsResponseAROkMap
+    of BlockchainBlendRequirementsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBlendRequirementsResponseARUnavailableMap
+
+  BlockchainBlendRewardEstimate* = object
+    activity_epoch*: uint32
+    did_submit_proof*: bool
+    estimated_reward*: uint64
+    in_activity_epoch*: bool
+    is_premium*: bool
+    network_proofs*: uint64
+    network_size*: uint64
+    pool*: uint64
+
+  BlockchainBlendRewardsRequest* = object
+
+  BlockchainBlendRewardsResponseAROkMap* = object
+    estimate*: Opt[BlockchainBlendRewardEstimate]
+    status*: string = "ok"
+    zk_id*: BlockchainKey
+
+  BlockchainBlendRewardsResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBlendRewardsResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainBlendRewardsResponse* = object
+    case kind*: BlockchainBlendRewardsResponseKind
+    of BlockchainBlendRewardsResponseKind.Ok:
+      arm_Ok*: BlockchainBlendRewardsResponseAROkMap
+    of BlockchainBlendRewardsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBlendRewardsResponseARUnavailableMap
+
+  BlockchainBlendStatusRequest* = object
+
+  BlockchainBlendStatusResponseAROkMap* = object
+    activity*: Opt[BlockchainBlendActivity]
+    core*: Opt[BlockchainBlendCore]
+    current_epoch*: uint32
+    declaration*: Opt[BlockchainBlendDeclaration]
+    declaration_state*: BlockchainDeclarationState
+    status*: string = "ok"
+
+  BlockchainBlendStatusResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBlendStatusResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainBlendStatusResponse* = object
+    case kind*: BlockchainBlendStatusResponseKind
+    of BlockchainBlendStatusResponseKind.Ok:
+      arm_Ok*: BlockchainBlendStatusResponseAROkMap
+    of BlockchainBlendStatusResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBlendStatusResponseARUnavailableMap
+
+  BlockchainBlockData* = object
+    header*: BlockchainHeader
+    signature*: BlockchainSignature
+    transactions*: seq[BlockchainTransactionData]
+    uncles*: seq[BlockchainUncle]
+
+  BlockchainBlockEventItemKind* {.pure.} = enum
+    blockchain_Deposit
+    blockchain_Leader_reward_claimed
+    blockchain_Pow_reward_claimed
+    blockchain_Sdp_note_unlocked
+    blockchain_Sdp_reward_distributed
+
+  BlockchainBlockEventItem* = object
+    case kind*: BlockchainBlockEventItemKind
+    of BlockchainBlockEventItemKind.blockchain_Deposit:
+      arm_blockchain_Deposit*: BlockchainDeposit
+    of BlockchainBlockEventItemKind.blockchain_Leader_reward_claimed:
+      arm_blockchain_Leader_reward_claimed*: BlockchainLeaderRewardClaimed
+    of BlockchainBlockEventItemKind.blockchain_Pow_reward_claimed:
+      arm_blockchain_Pow_reward_claimed*: BlockchainPowRewardClaimed
+    of BlockchainBlockEventItemKind.blockchain_Sdp_note_unlocked:
+      arm_blockchain_Sdp_note_unlocked*: BlockchainSdpNoteUnlocked
+    of BlockchainBlockEventItemKind.blockchain_Sdp_reward_distributed:
+      arm_blockchain_Sdp_reward_distributed*: BlockchainSdpRewardDistributed
+
+  BlockchainBlockEventsRequest* = object
+    header_id*: BlockchainHeaderId
+
+  BlockchainBlockEventsResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainBlockEventsResponseAROkMap* = object
+    events*: seq[BlockchainBlockEventItem]
+    status*: string = "ok"
+
+  BlockchainBlockEventsResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBlockEventsResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainBlockEventsResponse* = object
+    case kind*: BlockchainBlockEventsResponseKind
+    of BlockchainBlockEventsResponseKind.Not_found:
+      arm_Not_found*: BlockchainBlockEventsResponseARNotFoundMap
+    of BlockchainBlockEventsResponseKind.Ok:
+      arm_Ok*: BlockchainBlockEventsResponseAROkMap
+    of BlockchainBlockEventsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBlockEventsResponseARUnavailableMap
+
+  BlockchainBlockRequest* = object
+    header_id*: BlockchainHeaderId
+
+  BlockchainBlockResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainBlockResponseAROkMap* = object
+    `block`*: BlockchainBlockData
+    status*: string = "ok"
+
+  BlockchainBlockResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBlockResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainBlockResponse* = object
+    case kind*: BlockchainBlockResponseKind
+    of BlockchainBlockResponseKind.Not_found:
+      arm_Not_found*: BlockchainBlockResponseARNotFoundMap
+    of BlockchainBlockResponseKind.Ok:
+      arm_Ok*: BlockchainBlockResponseAROkMap
+    of BlockchainBlockResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBlockResponseARUnavailableMap
+
+  BlockchainBlocksEntryARBlockMap* = object
+    `block`*: BlockchainBlockData
+    kind*: string = "block"
+
+  BlockchainBlocksEntryARUnmappedMap* = object
+    kind*: string = "unmapped"
+    slot*: uint64
+
+  BlockchainBlocksEntryKind* {.pure.} = enum
+    Block
+    Unmapped
+
+  BlockchainBlocksEntry* = object
+    case kind*: BlockchainBlocksEntryKind
+    of BlockchainBlocksEntryKind.Block:
+      arm_Block*: BlockchainBlocksEntryARBlockMap
+    of BlockchainBlocksEntryKind.Unmapped:
+      arm_Unmapped*: BlockchainBlocksEntryARUnmappedMap
+
+  BlockchainBlocksRequest* = object
+    from_slot*: uint64
+    to_slot*: uint64
+
+  BlockchainBlocksResponseAROkMap* = object
+    blocks*: seq[BlockchainBlocksEntry]
+    lib_slot*: uint64
+    next_slot*: Opt[uint64]
+    status*: string = "ok"
+
+  BlockchainBlocksResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainBlocksResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainBlocksResponse* = object
+    case kind*: BlockchainBlocksResponseKind
+    of BlockchainBlocksResponseKind.Ok:
+      arm_Ok*: BlockchainBlocksResponseAROkMap
+    of BlockchainBlocksResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainBlocksResponseARUnavailableMap
+
   BlockchainChainProgressEvent* = object
     header_id*: BlockchainHeaderId
     lib*: BlockchainHeaderId
@@ -31,6 +343,116 @@ type
     tip*: BlockchainHeaderId
     tip_slot*: uint64
     transactions*: uint32
+
+  BlockchainChannelConfigOp* = object
+    channel_id*: BlockchainHash
+    configuration_threshold*: uint16
+    keys*: seq[BlockchainKey]
+    kind*: string = "channel-config"
+    parent*: BlockchainHash
+    posting_timeframe*: uint32
+    posting_timeout*: uint32
+    transfer_threshold*: uint16
+
+  BlockchainChannelDepositOp* = object
+    channel_id*: BlockchainHash
+    inputs*: seq[BlockchainNoteId]
+    kind*: string = "channel-deposit"
+    metadata*: seq[byte]
+
+  BlockchainChannelInscribeOp* = object
+    channel_id*: BlockchainHash
+    inscription*: seq[byte]
+    kind*: string = "channel-inscribe"
+    parent*: BlockchainHash
+    signer*: BlockchainKey
+
+  BlockchainChannelMultiSigProof* = object
+    kind*: string = "channel-multi-sig"
+    signatures*: seq[BlockchainChannelSignature]
+
+  BlockchainChannelSignature* = object
+    key_index*: uint16
+    signature*: BlockchainSignature
+
+  BlockchainChannelStateRequest* = object
+    channel_id*: BlockchainHash
+
+  BlockchainChannelStateResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainChannelStateResponseAROkMap* = object
+    accredited_keys*: seq[BlockchainKey]
+    config_tip_hash*: BlockchainHash
+    configuration_threshold*: uint16
+    posting_timeframe*: uint32
+    posting_timeout*: uint32
+    status*: string = "ok"
+    tip_message*: BlockchainHash
+    tip_sequencer*: uint16
+    tip_sequencer_starting_slot*: uint64
+    tip_slot*: uint64
+    transfer_threshold*: uint16
+
+  BlockchainChannelStateResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainChannelStateResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainChannelStateResponse* = object
+    case kind*: BlockchainChannelStateResponseKind
+    of BlockchainChannelStateResponseKind.Not_found:
+      arm_Not_found*: BlockchainChannelStateResponseARNotFoundMap
+    of BlockchainChannelStateResponseKind.Ok:
+      arm_Ok*: BlockchainChannelStateResponseAROkMap
+    of BlockchainChannelStateResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainChannelStateResponseARUnavailableMap
+
+  BlockchainChannelTransferOp* = object
+    channel_id*: BlockchainHash
+    inputs*: seq[BlockchainNoteId]
+    kind*: string = "channel-transfer"
+    outputs*: seq[BlockchainNote]
+
+  BlockchainChannelWithdrawOp* = object
+    channel_id*: BlockchainHash
+    inputs*: seq[BlockchainNoteId]
+    kind*: string = "channel-withdraw"
+
+  BlockchainClaimableVoucher* = object
+    commitment*: BlockchainHash
+    nullifier*: BlockchainHash
+
+  BlockchainClaimableVouchersRequest* = object
+    tip*: Opt[BlockchainHeaderId]
+
+  BlockchainClaimableVouchersResponseAROkMap* = object
+    reward_amount*: uint64
+    status*: string = "ok"
+    tip*: BlockchainHeaderId
+    total_claimable*: uint64
+    vouchers*: seq[BlockchainClaimableVoucher]
+
+  BlockchainClaimableVouchersResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainClaimableVouchersResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainClaimableVouchersResponse* = object
+    case kind*: BlockchainClaimableVouchersResponseKind
+    of BlockchainClaimableVouchersResponseKind.Ok:
+      arm_Ok*: BlockchainClaimableVouchersResponseAROkMap
+    of BlockchainClaimableVouchersResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainClaimableVouchersResponseARUnavailableMap
 
   BlockchainCode* = string
 
@@ -74,7 +496,194 @@ type
     of BlockchainCryptarchiaInfoResponseKind.Unavailable:
       arm_Unavailable*: BlockchainCryptarchiaInfoResponseARUnavailableMap
 
+  BlockchainDeclarationStateKind* {.pure.} = enum
+    Activating
+    Active
+    Inactive
+    Not_declared
+    Pending
+    Withdrawn
+
+  BlockchainDeclarationState* = object
+    case kind*: BlockchainDeclarationStateKind
+    of BlockchainDeclarationStateKind.Activating:
+      discard
+    of BlockchainDeclarationStateKind.Active:
+      discard
+    of BlockchainDeclarationStateKind.Inactive:
+      discard
+    of BlockchainDeclarationStateKind.Not_declared:
+      discard
+    of BlockchainDeclarationStateKind.Pending:
+      discard
+    of BlockchainDeclarationStateKind.Withdrawn:
+      discard
+
+  BlockchainDeploymentInfoRequest* = object
+
+  BlockchainDeploymentInfoResponseAROkMap* = object
+    chain_id*: string
+    genesis_time*: uint32
+    node_version*: string
+    protocol_names*: BlockchainProtocolNames
+    status*: string = "ok"
+
+  BlockchainDeploymentInfoResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainDeploymentInfoResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainDeploymentInfoResponse* = object
+    case kind*: BlockchainDeploymentInfoResponseKind
+    of BlockchainDeploymentInfoResponseKind.Ok:
+      arm_Ok*: BlockchainDeploymentInfoResponseAROkMap
+    of BlockchainDeploymentInfoResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainDeploymentInfoResponseARUnavailableMap
+
+  BlockchainDeposit* = object
+    amount*: uint64
+    channel_id*: BlockchainHash
+    kind*: string = "deposit"
+    metadata*: seq[byte]
+    notes*: seq[BlockchainDepositNote]
+    op_id*: BlockchainHash
+    tx_hash*: BlockchainHash
+
+  BlockchainDepositNote* = object
+    note_id*: BlockchainNoteId
+    public_key*: BlockchainKey
+    value*: uint64
+
+  BlockchainEd25519Proof* = object
+    kind*: string = "ed25519"
+    signature*: BlockchainSignature
+
+  BlockchainEraTiming* = object
+    first_epoch*: uint32
+    slot_duration_ms*: uint64
+    slots_per_epoch*: uint64
+
+  BlockchainForkDigestRequest* = object
+
+  BlockchainForkDigestResponseAROkMap* = object
+    fork_digest*: seq[byte]
+    status*: string = "ok"
+
+  BlockchainForkDigestResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainForkDigestResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainForkDigestResponse* = object
+    case kind*: BlockchainForkDigestResponseKind
+    of BlockchainForkDigestResponseKind.Ok:
+      arm_Ok*: BlockchainForkDigestResponseAROkMap
+    of BlockchainForkDigestResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainForkDigestResponseARUnavailableMap
+
+  BlockchainGroth16Proof* = object
+    pi_a*: seq[byte]
+    pi_b*: seq[byte]
+    pi_c*: seq[byte]
+
+  BlockchainHash* = seq[byte]
+
+  BlockchainHeader* = object
+    body_root*: BlockchainHash
+    leader_proof*: BlockchainLeaderProof
+    parent*: BlockchainHeaderId
+    slot*: uint64
+
   BlockchainHeaderId* = seq[byte]
+
+  BlockchainKey* = seq[byte]
+
+  BlockchainKnownAddressesRequest* = object
+
+  BlockchainKnownAddressesResponseAROkMap* = object
+    addresses*: seq[BlockchainKey]
+    status*: string = "ok"
+
+  BlockchainKnownAddressesResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainKnownAddressesResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainKnownAddressesResponse* = object
+    case kind*: BlockchainKnownAddressesResponseKind
+    of BlockchainKnownAddressesResponseKind.Ok:
+      arm_Ok*: BlockchainKnownAddressesResponseAROkMap
+    of BlockchainKnownAddressesResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainKnownAddressesResponseARUnavailableMap
+
+  BlockchainLeaderAgedNote* = object
+    id*: BlockchainNoteId
+    public_key*: BlockchainKey
+    value*: uint64
+
+  BlockchainLeaderAgedNotesRequest* = object
+    tip*: Opt[BlockchainHeaderId]
+
+  BlockchainLeaderAgedNotesResponseAROkMap* = object
+    notes*: seq[BlockchainLeaderAgedNote]
+    status*: string = "ok"
+    tip*: BlockchainHeaderId
+    total_value*: uint64
+
+  BlockchainLeaderAgedNotesResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainLeaderAgedNotesResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainLeaderAgedNotesResponse* = object
+    case kind*: BlockchainLeaderAgedNotesResponseKind
+    of BlockchainLeaderAgedNotesResponseKind.Ok:
+      arm_Ok*: BlockchainLeaderAgedNotesResponseAROkMap
+    of BlockchainLeaderAgedNotesResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainLeaderAgedNotesResponseARUnavailableMap
+
+  BlockchainLeaderClaimOp* = object
+    kind*: string = "leader-claim"
+    public_key*: BlockchainKey
+    rewards_root*: BlockchainHash
+    voucher_nullifier*: BlockchainHash
+
+  BlockchainLeaderClaimProof* = object
+    kind*: string = "leader-claim"
+    proof*: seq[byte]
+
+  BlockchainLeaderProof* = object
+    entropy_contribution*: BlockchainHash
+    leader_key*: BlockchainKey
+    proof*: seq[byte]
+    voucher_cm*: BlockchainHash
+
+  BlockchainLeaderRewardClaimed* = object
+    kind*: string = "leader-reward-claimed"
+    op_id*: BlockchainHash
+    tx_hash*: BlockchainHash
+    utxo*: BlockchainUtxo
+    voucher_nullifier*: BlockchainHash
+
+  BlockchainLibEvent* = object
+    header_id*: BlockchainHeaderId
+    height*: uint64
 
   BlockchainNetworkInfoRequest* = object
 
@@ -101,6 +710,15 @@ type
     of BlockchainNetworkInfoResponseKind.Unavailable:
       arm_Unavailable*: BlockchainNetworkInfoResponseARUnavailableMap
 
+  BlockchainNewBlockEvent* = object
+    header_id*: BlockchainHeaderId
+    parent_id*: BlockchainHeaderId
+    slot*: uint64
+    transactions*: seq[BlockchainHash]
+
+  BlockchainNoProof* = object
+    kind*: string = "none"
+
   BlockchainNodeInfoRequest* = object
 
   BlockchainNodeInfoResponseAROkMap* = object
@@ -126,12 +744,680 @@ type
     of BlockchainNodeInfoResponseKind.Unavailable:
       arm_Unavailable*: BlockchainNodeInfoResponseARUnavailableMap
 
+  BlockchainNote* = object
+    public_key*: BlockchainKey
+    value*: uint64
+
+  BlockchainNoteId* = seq[byte]
+
+  BlockchainOpKind* {.pure.} = enum
+    blockchain_Channel_config_op
+    blockchain_Channel_deposit_op
+    blockchain_Channel_inscribe_op
+    blockchain_Channel_transfer_op
+    blockchain_Channel_withdraw_op
+    blockchain_Leader_claim_op
+    blockchain_Pow_claim_op
+    blockchain_Sdp_active_op
+    blockchain_Sdp_declare_op
+    blockchain_Sdp_withdraw_op
+    blockchain_Transfer_op
+
+  BlockchainOp* = object
+    case kind*: BlockchainOpKind
+    of BlockchainOpKind.blockchain_Channel_config_op:
+      arm_blockchain_Channel_config_op*: BlockchainChannelConfigOp
+    of BlockchainOpKind.blockchain_Channel_deposit_op:
+      arm_blockchain_Channel_deposit_op*: BlockchainChannelDepositOp
+    of BlockchainOpKind.blockchain_Channel_inscribe_op:
+      arm_blockchain_Channel_inscribe_op*: BlockchainChannelInscribeOp
+    of BlockchainOpKind.blockchain_Channel_transfer_op:
+      arm_blockchain_Channel_transfer_op*: BlockchainChannelTransferOp
+    of BlockchainOpKind.blockchain_Channel_withdraw_op:
+      arm_blockchain_Channel_withdraw_op*: BlockchainChannelWithdrawOp
+    of BlockchainOpKind.blockchain_Leader_claim_op:
+      arm_blockchain_Leader_claim_op*: BlockchainLeaderClaimOp
+    of BlockchainOpKind.blockchain_Pow_claim_op:
+      arm_blockchain_Pow_claim_op*: BlockchainPowClaimOp
+    of BlockchainOpKind.blockchain_Sdp_active_op:
+      arm_blockchain_Sdp_active_op*: BlockchainSdpActiveOp
+    of BlockchainOpKind.blockchain_Sdp_declare_op:
+      arm_blockchain_Sdp_declare_op*: BlockchainSdpDeclareOp
+    of BlockchainOpKind.blockchain_Sdp_withdraw_op:
+      arm_blockchain_Sdp_withdraw_op*: BlockchainSdpWithdrawOp
+    of BlockchainOpKind.blockchain_Transfer_op:
+      arm_blockchain_Transfer_op*: BlockchainTransferOp
+
+  BlockchainOpProofKind* {.pure.} = enum
+    blockchain_Channel_multi_sig_proof
+    blockchain_Ed25519_proof
+    blockchain_Leader_claim_proof
+    blockchain_No_proof
+    blockchain_Zk_and_ed25519_proof
+    blockchain_Zk_proof
+
+  BlockchainOpProof* = object
+    case kind*: BlockchainOpProofKind
+    of BlockchainOpProofKind.blockchain_Channel_multi_sig_proof:
+      arm_blockchain_Channel_multi_sig_proof*: BlockchainChannelMultiSigProof
+    of BlockchainOpProofKind.blockchain_Ed25519_proof:
+      arm_blockchain_Ed25519_proof*: BlockchainEd25519Proof
+    of BlockchainOpProofKind.blockchain_Leader_claim_proof:
+      arm_blockchain_Leader_claim_proof*: BlockchainLeaderClaimProof
+    of BlockchainOpProofKind.blockchain_No_proof:
+      arm_blockchain_No_proof*: BlockchainNoProof
+    of BlockchainOpProofKind.blockchain_Zk_and_ed25519_proof:
+      arm_blockchain_Zk_and_ed25519_proof*: BlockchainZkAndEd25519Proof
+    of BlockchainOpProofKind.blockchain_Zk_proof:
+      arm_blockchain_Zk_proof*: BlockchainZkProof
+
+  BlockchainOpenMetricsRequest* = object
+
+  BlockchainOpenMetricsResponseAROkMap* = object
+    status*: string = "ok"
+    text*: string
+
+  BlockchainOpenMetricsResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainOpenMetricsResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainOpenMetricsResponse* = object
+    case kind*: BlockchainOpenMetricsResponseKind
+    of BlockchainOpenMetricsResponseKind.Ok:
+      arm_Ok*: BlockchainOpenMetricsResponseAROkMap
+    of BlockchainOpenMetricsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainOpenMetricsResponseARUnavailableMap
+
+  BlockchainParticipationDataRequest* = object
+
+  BlockchainParticipationDataResponseAROkMap* = object
+    blend*: Opt[BlockchainBlendParticipation]
+    leader_funding_key*: BlockchainKey
+    sdp_funding_key*: BlockchainKey
+    stake_key*: BlockchainKey
+    status*: string = "ok"
+
+  BlockchainParticipationDataResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainParticipationDataResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainParticipationDataResponse* = object
+    case kind*: BlockchainParticipationDataResponseKind
+    of BlockchainParticipationDataResponseKind.Ok:
+      arm_Ok*: BlockchainParticipationDataResponseAROkMap
+    of BlockchainParticipationDataResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainParticipationDataResponseARUnavailableMap
+
+  BlockchainPeerId* = string
+
+  BlockchainPowAutoClaim* = object
+    armed*: bool
+    targets*: seq[BlockchainPowClaimTarget]
+    tick*: uint64
+    tick_unit*: BlockchainTickUnit
+
+  BlockchainPowClaimOp* = object
+    block_hash*: BlockchainHash
+    epoch_nonce*: BlockchainHash
+    kind*: string = "pow-claim"
+    public_key*: BlockchainKey
+
+  BlockchainPowClaimTarget* = object
+    balance*: Opt[uint64]
+    public_key*: BlockchainKey
+    threshold*: uint64
+
+  BlockchainPowClaimableRewardsRequest* = object
+
+  BlockchainPowClaimableRewardsResponseAROkMap* = object
+    claimable_tickets*: uint64
+    slots_until_expiry*: seq[uint64]
+    status*: string = "ok"
+
+  BlockchainPowClaimableRewardsResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainPowClaimableRewardsResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainPowClaimableRewardsResponse* = object
+    case kind*: BlockchainPowClaimableRewardsResponseKind
+    of BlockchainPowClaimableRewardsResponseKind.Ok:
+      arm_Ok*: BlockchainPowClaimableRewardsResponseAROkMap
+    of BlockchainPowClaimableRewardsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPowClaimableRewardsResponseARUnavailableMap
+
+  BlockchainPowRewardClaimed* = object
+    kind*: string = "pow-reward-claimed"
+    op_id*: BlockchainHash
+    pow_nullifier*: BlockchainHash
+    tx_hash*: BlockchainHash
+    utxo*: BlockchainUtxo
+
+  BlockchainPowStatusRequest* = object
+
+  BlockchainPowStatusResponseAROkMap* = object
+    auto_claim*: BlockchainPowAutoClaim
+    mining*: bool
+    rewards_enabled*: bool
+    status*: string = "ok"
+
+  BlockchainPowStatusResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainPowStatusResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainPowStatusResponse* = object
+    case kind*: BlockchainPowStatusResponseKind
+    of BlockchainPowStatusResponseKind.Ok:
+      arm_Ok*: BlockchainPowStatusResponseAROkMap
+    of BlockchainPowStatusResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPowStatusResponseARUnavailableMap
+
+  BlockchainProofReasonKind* {.pure.} = enum
+    Declaration_not_found
+    First_epoch
+    Funding_failed
+    Mempool_rejected
+    Network_below_minimum
+    No_proof
+    Not_in_activity_epoch
+    Transaction_build_failed
+
+  BlockchainProofReason* = object
+    case kind*: BlockchainProofReasonKind
+    of BlockchainProofReasonKind.Declaration_not_found:
+      discard
+    of BlockchainProofReasonKind.First_epoch:
+      discard
+    of BlockchainProofReasonKind.Funding_failed:
+      discard
+    of BlockchainProofReasonKind.Mempool_rejected:
+      discard
+    of BlockchainProofReasonKind.Network_below_minimum:
+      discard
+    of BlockchainProofReasonKind.No_proof:
+      discard
+    of BlockchainProofReasonKind.Not_in_activity_epoch:
+      discard
+    of BlockchainProofReasonKind.Transaction_build_failed:
+      discard
+
+  BlockchainProofStateKind* {.pure.} = enum
+    Accepted
+    Failed
+    Not_required
+    Pending
+
+  BlockchainProofState* = object
+    case kind*: BlockchainProofStateKind
+    of BlockchainProofStateKind.Accepted:
+      discard
+    of BlockchainProofStateKind.Failed:
+      discard
+    of BlockchainProofStateKind.Not_required:
+      discard
+    of BlockchainProofStateKind.Pending:
+      discard
+
+  BlockchainProtocolNames* = object
+    blend*: string
+    chain_sync*: string
+    cryptarchia*: string
+    identify*: string
+    kademlia*: string
+    mempool*: string
+
   BlockchainReason* = string
 
+  BlockchainSdpActiveOp* = object
+    activity*: BlockchainBlendActivityProof
+    declaration_id*: BlockchainHash
+    kind*: string = "sdp-active"
+    nonce*: uint64
+
+  BlockchainSdpDeclareOp* = object
+    kind*: string = "sdp-declare"
+    locators*: seq[string]
+    provider_id*: BlockchainKey
+    service_note_id*: BlockchainNoteId
+    service_type*: string = "blend"
+    zk_id*: BlockchainKey
+
+  BlockchainSdpNoteUnlocked* = object
+    declaration_id*: BlockchainHash
+    kind*: string = "sdp-note-unlocked"
+    note_id*: BlockchainNoteId
+    service_type*: string = "blend"
+
+  BlockchainSdpRewardDistributed* = object
+    kind*: string = "sdp-reward-distributed"
+    service_type*: string = "blend"
+    utxo*: BlockchainUtxo
+
+  BlockchainSdpWithdrawOp* = object
+    declaration_id*: BlockchainHash
+    kind*: string = "sdp-withdraw"
+    nonce*: uint64
+
+  BlockchainServiceType* = string
+
+  BlockchainSignature* = seq[byte]
+
+  BlockchainSignedOp* = object
+    op*: BlockchainOp
+    proof*: BlockchainOpProof
+
+  BlockchainTickUnitKind* {.pure.} = enum
+    Seconds
+    Slots
+
+  BlockchainTickUnit* = object
+    case kind*: BlockchainTickUnitKind
+    of BlockchainTickUnitKind.Seconds:
+      discard
+    of BlockchainTickUnitKind.Slots:
+      discard
+
+  BlockchainTimeInfoRequest* = object
+
+  BlockchainTimeInfoResponseAROkMap* = object
+    current_epoch*: uint32
+    current_slot*: uint64
+    eras*: seq[BlockchainEraTiming]
+    genesis_time*: int64
+    status*: string = "ok"
+
+  BlockchainTimeInfoResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainTimeInfoResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainTimeInfoResponse* = object
+    case kind*: BlockchainTimeInfoResponseKind
+    of BlockchainTimeInfoResponseKind.Ok:
+      arm_Ok*: BlockchainTimeInfoResponseAROkMap
+    of BlockchainTimeInfoResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainTimeInfoResponseARUnavailableMap
+
+  BlockchainTransactionData* = object
+    fork_digest*: seq[byte]
+    ops*: seq[BlockchainSignedOp]
+
+  BlockchainTransactionRequest* = object
+    hash*: BlockchainHash
+
+  BlockchainTransactionResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainTransactionResponseAROkMap* = object
+    status*: string = "ok"
+    transaction*: BlockchainTransactionData
+
+  BlockchainTransactionResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainTransactionResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainTransactionResponse* = object
+    case kind*: BlockchainTransactionResponseKind
+    of BlockchainTransactionResponseKind.Not_found:
+      arm_Not_found*: BlockchainTransactionResponseARNotFoundMap
+    of BlockchainTransactionResponseKind.Ok:
+      arm_Ok*: BlockchainTransactionResponseAROkMap
+    of BlockchainTransactionResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainTransactionResponseARUnavailableMap
+
+  BlockchainTransferOp* = object
+    inputs*: seq[BlockchainNoteId]
+    kind*: string = "transfer"
+    outputs*: seq[BlockchainNote]
+
+  BlockchainUncle* = object
+    header*: BlockchainHeader
+    signature*: BlockchainSignature
+
+  BlockchainUtxo* = object
+    note*: BlockchainNote
+    op_id*: BlockchainHash
+    output_index*: uint64
+
+  BlockchainWalletNote* = object
+    id*: BlockchainNoteId
+    value*: uint64
+
+  BlockchainWalletNotesRequest* = object
+    address*: BlockchainKey
+    tip*: Opt[BlockchainHeaderId]
+
+  BlockchainWalletNotesResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainWalletNotesResponseAROkMap* = object
+    notes*: seq[BlockchainWalletNote]
+    status*: string = "ok"
+    tip*: BlockchainHeaderId
+
+  BlockchainWalletNotesResponseARUnavailableMap* = object
+    code*: BlockchainCode
+    reason*: BlockchainReason
+    status*: string = "unavailable"
+
+  BlockchainWalletNotesResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainWalletNotesResponse* = object
+    case kind*: BlockchainWalletNotesResponseKind
+    of BlockchainWalletNotesResponseKind.Not_found:
+      arm_Not_found*: BlockchainWalletNotesResponseARNotFoundMap
+    of BlockchainWalletNotesResponseKind.Ok:
+      arm_Ok*: BlockchainWalletNotesResponseAROkMap
+    of BlockchainWalletNotesResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainWalletNotesResponseARUnavailableMap
+
+  BlockchainZkAndEd25519Proof* = object
+    ed25519_signature*: BlockchainSignature
+    kind*: string = "zk-and-ed25519"
+    zk_signature*: BlockchainGroth16Proof
+
+  BlockchainZkProof* = object
+    kind*: string = "zk"
+    signature*: BlockchainGroth16Proof
+
+const BlockchainServiceTypeLiteral* = "blend" ## `blockchain.service_type`
+
+proc toCbor*(x: BlockchainBalanceRequest): CborValue
+proc fromChecked*(T: type BlockchainBalanceRequest, v: CborValue): BlockchainBalanceRequest
+proc stepEncBlockchainBalanceRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBalanceRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBalanceResponse): CborValue
+proc fromChecked*(T: type BlockchainBalanceResponse, v: CborValue): BlockchainBalanceResponse
+proc toCbor*(x: BlockchainBalanceResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainBalanceResponseARNotFoundMap, v: CborValue): BlockchainBalanceResponseARNotFoundMap
+proc stepEncBlockchainBalanceResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBalanceResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBalanceResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBalanceResponseAROkMap, v: CborValue): BlockchainBalanceResponseAROkMap
+proc stepEncBlockchainBalanceResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBalanceResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBalanceResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBalanceResponseARUnavailableMap, v: CborValue): BlockchainBalanceResponseARUnavailableMap
+proc stepEncBlockchainBalanceResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBalanceResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBalanceResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBalanceResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendActivity): CborValue
+proc fromChecked*(T: type BlockchainBlendActivity, v: CborValue): BlockchainBlendActivity
+proc stepEncBlockchainBlendActivity*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendActivity*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendActivityProof): CborValue
+proc fromChecked*(T: type BlockchainBlendActivityProof, v: CborValue): BlockchainBlendActivityProof
+proc stepEncBlockchainBlendActivityProof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendActivityProof*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendCore): CborValue
+proc fromChecked*(T: type BlockchainBlendCore, v: CborValue): BlockchainBlendCore
+proc stepEncBlockchainBlendCore*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendCore*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendCoreInfo): CborValue
+proc fromChecked*(T: type BlockchainBlendCoreInfo, v: CborValue): BlockchainBlendCoreInfo
+proc stepEncBlockchainBlendCoreInfo*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendCoreInfo*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendDeclaration): CborValue
+proc fromChecked*(T: type BlockchainBlendDeclaration, v: CborValue): BlockchainBlendDeclaration
+proc stepEncBlockchainBlendDeclaration*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendDeclaration*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendInfoRequest): CborValue
+proc fromChecked*(T: type BlockchainBlendInfoRequest, v: CborValue): BlockchainBlendInfoRequest
+proc stepEncBlockchainBlendInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendInfoRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendInfoResponse): CborValue
+proc fromChecked*(T: type BlockchainBlendInfoResponse, v: CborValue): BlockchainBlendInfoResponse
+proc toCbor*(x: BlockchainBlendInfoResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBlendInfoResponseAROkMap, v: CborValue): BlockchainBlendInfoResponseAROkMap
+proc stepEncBlockchainBlendInfoResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendInfoResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendInfoResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBlendInfoResponseARUnavailableMap, v: CborValue): BlockchainBlendInfoResponseARUnavailableMap
+proc stepEncBlockchainBlendInfoResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlendInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendInfoResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendParticipation): CborValue
+proc fromChecked*(T: type BlockchainBlendParticipation, v: CborValue): BlockchainBlendParticipation
+proc stepEncBlockchainBlendParticipation*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendParticipation*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendPeer): CborValue
+proc fromChecked*(T: type BlockchainBlendPeer, v: CborValue): BlockchainBlendPeer
+proc stepEncBlockchainBlendPeer*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendPeer*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendRequirementsRequest): CborValue
+proc fromChecked*(T: type BlockchainBlendRequirementsRequest, v: CborValue): BlockchainBlendRequirementsRequest
+proc stepEncBlockchainBlendRequirementsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRequirementsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendRequirementsResponse): CborValue
+proc fromChecked*(T: type BlockchainBlendRequirementsResponse, v: CborValue): BlockchainBlendRequirementsResponse
+proc toCbor*(x: BlockchainBlendRequirementsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBlendRequirementsResponseAROkMap, v: CborValue): BlockchainBlendRequirementsResponseAROkMap
+proc stepEncBlockchainBlendRequirementsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRequirementsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendRequirementsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBlendRequirementsResponseARUnavailableMap, v: CborValue): BlockchainBlendRequirementsResponseARUnavailableMap
+proc stepEncBlockchainBlendRequirementsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRequirementsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlendRequirementsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRequirementsResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendRewardEstimate): CborValue
+proc fromChecked*(T: type BlockchainBlendRewardEstimate, v: CborValue): BlockchainBlendRewardEstimate
+proc stepEncBlockchainBlendRewardEstimate*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRewardEstimate*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendRewardsRequest): CborValue
+proc fromChecked*(T: type BlockchainBlendRewardsRequest, v: CborValue): BlockchainBlendRewardsRequest
+proc stepEncBlockchainBlendRewardsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRewardsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendRewardsResponse): CborValue
+proc fromChecked*(T: type BlockchainBlendRewardsResponse, v: CborValue): BlockchainBlendRewardsResponse
+proc toCbor*(x: BlockchainBlendRewardsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBlendRewardsResponseAROkMap, v: CborValue): BlockchainBlendRewardsResponseAROkMap
+proc stepEncBlockchainBlendRewardsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRewardsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendRewardsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBlendRewardsResponseARUnavailableMap, v: CborValue): BlockchainBlendRewardsResponseARUnavailableMap
+proc stepEncBlockchainBlendRewardsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRewardsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlendRewardsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendRewardsResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendStatusRequest): CborValue
+proc fromChecked*(T: type BlockchainBlendStatusRequest, v: CborValue): BlockchainBlendStatusRequest
+proc stepEncBlockchainBlendStatusRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendStatusRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendStatusResponse): CborValue
+proc fromChecked*(T: type BlockchainBlendStatusResponse, v: CborValue): BlockchainBlendStatusResponse
+proc toCbor*(x: BlockchainBlendStatusResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBlendStatusResponseAROkMap, v: CborValue): BlockchainBlendStatusResponseAROkMap
+proc stepEncBlockchainBlendStatusResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendStatusResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlendStatusResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBlendStatusResponseARUnavailableMap, v: CborValue): BlockchainBlendStatusResponseARUnavailableMap
+proc stepEncBlockchainBlendStatusResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendStatusResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlendStatusResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlendStatusResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockData): CborValue
+proc fromChecked*(T: type BlockchainBlockData, v: CborValue): BlockchainBlockData
+proc stepEncBlockchainBlockData*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockData*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockEventItem): CborValue
+proc fromChecked*(T: type BlockchainBlockEventItem, v: CborValue): BlockchainBlockEventItem
+proc stepEncBlockchainBlockEventItem*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockEventItem*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockEventsRequest): CborValue
+proc fromChecked*(T: type BlockchainBlockEventsRequest, v: CborValue): BlockchainBlockEventsRequest
+proc stepEncBlockchainBlockEventsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockEventsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockEventsResponse): CborValue
+proc fromChecked*(T: type BlockchainBlockEventsResponse, v: CborValue): BlockchainBlockEventsResponse
+proc toCbor*(x: BlockchainBlockEventsResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainBlockEventsResponseARNotFoundMap, v: CborValue): BlockchainBlockEventsResponseARNotFoundMap
+proc stepEncBlockchainBlockEventsResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockEventsResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockEventsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBlockEventsResponseAROkMap, v: CborValue): BlockchainBlockEventsResponseAROkMap
+proc stepEncBlockchainBlockEventsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockEventsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockEventsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBlockEventsResponseARUnavailableMap, v: CborValue): BlockchainBlockEventsResponseARUnavailableMap
+proc stepEncBlockchainBlockEventsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockEventsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlockEventsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockEventsResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockRequest): CborValue
+proc fromChecked*(T: type BlockchainBlockRequest, v: CborValue): BlockchainBlockRequest
+proc stepEncBlockchainBlockRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockResponse): CborValue
+proc fromChecked*(T: type BlockchainBlockResponse, v: CborValue): BlockchainBlockResponse
+proc toCbor*(x: BlockchainBlockResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainBlockResponseARNotFoundMap, v: CborValue): BlockchainBlockResponseARNotFoundMap
+proc stepEncBlockchainBlockResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBlockResponseAROkMap, v: CborValue): BlockchainBlockResponseAROkMap
+proc stepEncBlockchainBlockResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlockResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBlockResponseARUnavailableMap, v: CborValue): BlockchainBlockResponseARUnavailableMap
+proc stepEncBlockchainBlockResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlockResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlockResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlocksEntry): CborValue
+proc fromChecked*(T: type BlockchainBlocksEntry, v: CborValue): BlockchainBlocksEntry
+proc toCbor*(x: BlockchainBlocksEntryARBlockMap): CborValue
+proc fromChecked*(T: type BlockchainBlocksEntryARBlockMap, v: CborValue): BlockchainBlocksEntryARBlockMap
+proc stepEncBlockchainBlocksEntryARBlockMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlocksEntryARBlockMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlocksEntryARUnmappedMap): CborValue
+proc fromChecked*(T: type BlockchainBlocksEntryARUnmappedMap, v: CborValue): BlockchainBlocksEntryARUnmappedMap
+proc stepEncBlockchainBlocksEntryARUnmappedMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlocksEntryARUnmappedMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlocksEntry*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlocksEntry*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlocksRequest): CborValue
+proc fromChecked*(T: type BlockchainBlocksRequest, v: CborValue): BlockchainBlocksRequest
+proc stepEncBlockchainBlocksRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlocksRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlocksResponse): CborValue
+proc fromChecked*(T: type BlockchainBlocksResponse, v: CborValue): BlockchainBlocksResponse
+proc toCbor*(x: BlockchainBlocksResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainBlocksResponseAROkMap, v: CborValue): BlockchainBlocksResponseAROkMap
+proc stepEncBlockchainBlocksResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlocksResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainBlocksResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainBlocksResponseARUnavailableMap, v: CborValue): BlockchainBlocksResponseARUnavailableMap
+proc stepEncBlockchainBlocksResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlocksResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainBlocksResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainBlocksResponse*(w: var DecWork, v: CborValue, dst: pointer)
 proc toCbor*(x: BlockchainChainProgressEvent): CborValue
 proc fromChecked*(T: type BlockchainChainProgressEvent, v: CborValue): BlockchainChainProgressEvent
 proc stepEncBlockchainChainProgressEvent*(w: var EncWork, src: pointer, dst: ptr CborValue)
 proc stepDecBlockchainChainProgressEvent*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelConfigOp): CborValue
+proc fromChecked*(T: type BlockchainChannelConfigOp, v: CborValue): BlockchainChannelConfigOp
+proc stepEncBlockchainChannelConfigOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelConfigOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelDepositOp): CborValue
+proc fromChecked*(T: type BlockchainChannelDepositOp, v: CborValue): BlockchainChannelDepositOp
+proc stepEncBlockchainChannelDepositOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelDepositOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelInscribeOp): CborValue
+proc fromChecked*(T: type BlockchainChannelInscribeOp, v: CborValue): BlockchainChannelInscribeOp
+proc stepEncBlockchainChannelInscribeOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelInscribeOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelMultiSigProof): CborValue
+proc fromChecked*(T: type BlockchainChannelMultiSigProof, v: CborValue): BlockchainChannelMultiSigProof
+proc stepEncBlockchainChannelMultiSigProof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelMultiSigProof*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelSignature): CborValue
+proc fromChecked*(T: type BlockchainChannelSignature, v: CborValue): BlockchainChannelSignature
+proc stepEncBlockchainChannelSignature*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelSignature*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelStateRequest): CborValue
+proc fromChecked*(T: type BlockchainChannelStateRequest, v: CborValue): BlockchainChannelStateRequest
+proc stepEncBlockchainChannelStateRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelStateRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelStateResponse): CborValue
+proc fromChecked*(T: type BlockchainChannelStateResponse, v: CborValue): BlockchainChannelStateResponse
+proc toCbor*(x: BlockchainChannelStateResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainChannelStateResponseARNotFoundMap, v: CborValue): BlockchainChannelStateResponseARNotFoundMap
+proc stepEncBlockchainChannelStateResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelStateResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelStateResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainChannelStateResponseAROkMap, v: CborValue): BlockchainChannelStateResponseAROkMap
+proc stepEncBlockchainChannelStateResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelStateResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelStateResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainChannelStateResponseARUnavailableMap, v: CborValue): BlockchainChannelStateResponseARUnavailableMap
+proc stepEncBlockchainChannelStateResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelStateResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainChannelStateResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelStateResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelTransferOp): CborValue
+proc fromChecked*(T: type BlockchainChannelTransferOp, v: CborValue): BlockchainChannelTransferOp
+proc stepEncBlockchainChannelTransferOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelTransferOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainChannelWithdrawOp): CborValue
+proc fromChecked*(T: type BlockchainChannelWithdrawOp, v: CborValue): BlockchainChannelWithdrawOp
+proc stepEncBlockchainChannelWithdrawOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainChannelWithdrawOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainClaimableVoucher): CborValue
+proc fromChecked*(T: type BlockchainClaimableVoucher, v: CborValue): BlockchainClaimableVoucher
+proc stepEncBlockchainClaimableVoucher*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainClaimableVoucher*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainClaimableVouchersRequest): CborValue
+proc fromChecked*(T: type BlockchainClaimableVouchersRequest, v: CborValue): BlockchainClaimableVouchersRequest
+proc stepEncBlockchainClaimableVouchersRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainClaimableVouchersRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainClaimableVouchersResponse): CborValue
+proc fromChecked*(T: type BlockchainClaimableVouchersResponse, v: CborValue): BlockchainClaimableVouchersResponse
+proc toCbor*(x: BlockchainClaimableVouchersResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainClaimableVouchersResponseAROkMap, v: CborValue): BlockchainClaimableVouchersResponseAROkMap
+proc stepEncBlockchainClaimableVouchersResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainClaimableVouchersResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainClaimableVouchersResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainClaimableVouchersResponseARUnavailableMap, v: CborValue): BlockchainClaimableVouchersResponseARUnavailableMap
+proc stepEncBlockchainClaimableVouchersResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainClaimableVouchersResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainClaimableVouchersResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainClaimableVouchersResponse*(w: var DecWork, v: CborValue, dst: pointer)
 proc encBlockchainCode*(x: BlockchainCode): CborValue
 proc decBlockchainCode*(v: CborValue): BlockchainCode
 proc toCbor*(x: BlockchainCryptarchiaInfoRequest): CborValue
@@ -154,8 +1440,128 @@ proc stepEncBlockchainCryptarchiaInfoResponseARUnavailableMap*(w: var EncWork, s
 proc stepDecBlockchainCryptarchiaInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
 proc stepEncBlockchainCryptarchiaInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
 proc stepDecBlockchainCryptarchiaInfoResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainDeclarationState): CborValue
+proc fromChecked*(T: type BlockchainDeclarationState, v: CborValue): BlockchainDeclarationState
+proc stepEncBlockchainDeclarationState*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainDeclarationState*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainDeploymentInfoRequest): CborValue
+proc fromChecked*(T: type BlockchainDeploymentInfoRequest, v: CborValue): BlockchainDeploymentInfoRequest
+proc stepEncBlockchainDeploymentInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainDeploymentInfoRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainDeploymentInfoResponse): CborValue
+proc fromChecked*(T: type BlockchainDeploymentInfoResponse, v: CborValue): BlockchainDeploymentInfoResponse
+proc toCbor*(x: BlockchainDeploymentInfoResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainDeploymentInfoResponseAROkMap, v: CborValue): BlockchainDeploymentInfoResponseAROkMap
+proc stepEncBlockchainDeploymentInfoResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainDeploymentInfoResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainDeploymentInfoResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainDeploymentInfoResponseARUnavailableMap, v: CborValue): BlockchainDeploymentInfoResponseARUnavailableMap
+proc stepEncBlockchainDeploymentInfoResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainDeploymentInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainDeploymentInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainDeploymentInfoResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainDeposit): CborValue
+proc fromChecked*(T: type BlockchainDeposit, v: CborValue): BlockchainDeposit
+proc stepEncBlockchainDeposit*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainDeposit*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainDepositNote): CborValue
+proc fromChecked*(T: type BlockchainDepositNote, v: CborValue): BlockchainDepositNote
+proc stepEncBlockchainDepositNote*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainDepositNote*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainEd25519Proof): CborValue
+proc fromChecked*(T: type BlockchainEd25519Proof, v: CborValue): BlockchainEd25519Proof
+proc stepEncBlockchainEd25519Proof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainEd25519Proof*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainEraTiming): CborValue
+proc fromChecked*(T: type BlockchainEraTiming, v: CborValue): BlockchainEraTiming
+proc stepEncBlockchainEraTiming*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainEraTiming*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainForkDigestRequest): CborValue
+proc fromChecked*(T: type BlockchainForkDigestRequest, v: CborValue): BlockchainForkDigestRequest
+proc stepEncBlockchainForkDigestRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainForkDigestRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainForkDigestResponse): CborValue
+proc fromChecked*(T: type BlockchainForkDigestResponse, v: CborValue): BlockchainForkDigestResponse
+proc toCbor*(x: BlockchainForkDigestResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainForkDigestResponseAROkMap, v: CborValue): BlockchainForkDigestResponseAROkMap
+proc stepEncBlockchainForkDigestResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainForkDigestResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainForkDigestResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainForkDigestResponseARUnavailableMap, v: CborValue): BlockchainForkDigestResponseARUnavailableMap
+proc stepEncBlockchainForkDigestResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainForkDigestResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainForkDigestResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainForkDigestResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainGroth16Proof): CborValue
+proc fromChecked*(T: type BlockchainGroth16Proof, v: CborValue): BlockchainGroth16Proof
+proc stepEncBlockchainGroth16Proof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainGroth16Proof*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainHash*(x: BlockchainHash): CborValue
+proc decBlockchainHash*(v: CborValue): BlockchainHash
+proc toCbor*(x: BlockchainHeader): CborValue
+proc fromChecked*(T: type BlockchainHeader, v: CborValue): BlockchainHeader
+proc stepEncBlockchainHeader*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainHeader*(w: var DecWork, v: CborValue, dst: pointer)
 proc encBlockchainHeaderId*(x: BlockchainHeaderId): CborValue
 proc decBlockchainHeaderId*(v: CborValue): BlockchainHeaderId
+proc encBlockchainKey*(x: BlockchainKey): CborValue
+proc decBlockchainKey*(v: CborValue): BlockchainKey
+proc toCbor*(x: BlockchainKnownAddressesRequest): CborValue
+proc fromChecked*(T: type BlockchainKnownAddressesRequest, v: CborValue): BlockchainKnownAddressesRequest
+proc stepEncBlockchainKnownAddressesRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainKnownAddressesRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainKnownAddressesResponse): CborValue
+proc fromChecked*(T: type BlockchainKnownAddressesResponse, v: CborValue): BlockchainKnownAddressesResponse
+proc toCbor*(x: BlockchainKnownAddressesResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainKnownAddressesResponseAROkMap, v: CborValue): BlockchainKnownAddressesResponseAROkMap
+proc stepEncBlockchainKnownAddressesResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainKnownAddressesResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainKnownAddressesResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainKnownAddressesResponseARUnavailableMap, v: CborValue): BlockchainKnownAddressesResponseARUnavailableMap
+proc stepEncBlockchainKnownAddressesResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainKnownAddressesResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainKnownAddressesResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainKnownAddressesResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderAgedNote): CborValue
+proc fromChecked*(T: type BlockchainLeaderAgedNote, v: CborValue): BlockchainLeaderAgedNote
+proc stepEncBlockchainLeaderAgedNote*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderAgedNote*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderAgedNotesRequest): CborValue
+proc fromChecked*(T: type BlockchainLeaderAgedNotesRequest, v: CborValue): BlockchainLeaderAgedNotesRequest
+proc stepEncBlockchainLeaderAgedNotesRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderAgedNotesRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderAgedNotesResponse): CborValue
+proc fromChecked*(T: type BlockchainLeaderAgedNotesResponse, v: CborValue): BlockchainLeaderAgedNotesResponse
+proc toCbor*(x: BlockchainLeaderAgedNotesResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainLeaderAgedNotesResponseAROkMap, v: CborValue): BlockchainLeaderAgedNotesResponseAROkMap
+proc stepEncBlockchainLeaderAgedNotesResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderAgedNotesResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderAgedNotesResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainLeaderAgedNotesResponseARUnavailableMap, v: CborValue): BlockchainLeaderAgedNotesResponseARUnavailableMap
+proc stepEncBlockchainLeaderAgedNotesResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderAgedNotesResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainLeaderAgedNotesResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderAgedNotesResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderClaimOp): CborValue
+proc fromChecked*(T: type BlockchainLeaderClaimOp, v: CborValue): BlockchainLeaderClaimOp
+proc stepEncBlockchainLeaderClaimOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderClaimOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderClaimProof): CborValue
+proc fromChecked*(T: type BlockchainLeaderClaimProof, v: CborValue): BlockchainLeaderClaimProof
+proc stepEncBlockchainLeaderClaimProof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderClaimProof*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderProof): CborValue
+proc fromChecked*(T: type BlockchainLeaderProof, v: CborValue): BlockchainLeaderProof
+proc stepEncBlockchainLeaderProof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderProof*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLeaderRewardClaimed): CborValue
+proc fromChecked*(T: type BlockchainLeaderRewardClaimed, v: CborValue): BlockchainLeaderRewardClaimed
+proc stepEncBlockchainLeaderRewardClaimed*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLeaderRewardClaimed*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainLibEvent): CborValue
+proc fromChecked*(T: type BlockchainLibEvent, v: CborValue): BlockchainLibEvent
+proc stepEncBlockchainLibEvent*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainLibEvent*(w: var DecWork, v: CborValue, dst: pointer)
 proc toCbor*(x: BlockchainNetworkInfoRequest): CborValue
 proc fromChecked*(T: type BlockchainNetworkInfoRequest, v: CborValue): BlockchainNetworkInfoRequest
 proc stepEncBlockchainNetworkInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
@@ -172,6 +1578,14 @@ proc stepEncBlockchainNetworkInfoResponseARUnavailableMap*(w: var EncWork, src: 
 proc stepDecBlockchainNetworkInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
 proc stepEncBlockchainNetworkInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
 proc stepDecBlockchainNetworkInfoResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainNewBlockEvent): CborValue
+proc fromChecked*(T: type BlockchainNewBlockEvent, v: CborValue): BlockchainNewBlockEvent
+proc stepEncBlockchainNewBlockEvent*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainNewBlockEvent*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainNoProof): CborValue
+proc fromChecked*(T: type BlockchainNoProof, v: CborValue): BlockchainNoProof
+proc stepEncBlockchainNoProof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainNoProof*(w: var DecWork, v: CborValue, dst: pointer)
 proc toCbor*(x: BlockchainNodeInfoRequest): CborValue
 proc fromChecked*(T: type BlockchainNodeInfoRequest, v: CborValue): BlockchainNodeInfoRequest
 proc stepEncBlockchainNodeInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
@@ -188,8 +1602,1760 @@ proc stepEncBlockchainNodeInfoResponseARUnavailableMap*(w: var EncWork, src: poi
 proc stepDecBlockchainNodeInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
 proc stepEncBlockchainNodeInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
 proc stepDecBlockchainNodeInfoResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainNote): CborValue
+proc fromChecked*(T: type BlockchainNote, v: CborValue): BlockchainNote
+proc stepEncBlockchainNote*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainNote*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainNoteId*(x: BlockchainNoteId): CborValue
+proc decBlockchainNoteId*(v: CborValue): BlockchainNoteId
+proc toCbor*(x: BlockchainOp): CborValue
+proc fromChecked*(T: type BlockchainOp, v: CborValue): BlockchainOp
+proc stepEncBlockchainOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainOpProof): CborValue
+proc fromChecked*(T: type BlockchainOpProof, v: CborValue): BlockchainOpProof
+proc stepEncBlockchainOpProof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainOpProof*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainOpenMetricsRequest): CborValue
+proc fromChecked*(T: type BlockchainOpenMetricsRequest, v: CborValue): BlockchainOpenMetricsRequest
+proc stepEncBlockchainOpenMetricsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainOpenMetricsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainOpenMetricsResponse): CborValue
+proc fromChecked*(T: type BlockchainOpenMetricsResponse, v: CborValue): BlockchainOpenMetricsResponse
+proc toCbor*(x: BlockchainOpenMetricsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainOpenMetricsResponseAROkMap, v: CborValue): BlockchainOpenMetricsResponseAROkMap
+proc stepEncBlockchainOpenMetricsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainOpenMetricsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainOpenMetricsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainOpenMetricsResponseARUnavailableMap, v: CborValue): BlockchainOpenMetricsResponseARUnavailableMap
+proc stepEncBlockchainOpenMetricsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainOpenMetricsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainOpenMetricsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainOpenMetricsResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainParticipationDataRequest): CborValue
+proc fromChecked*(T: type BlockchainParticipationDataRequest, v: CborValue): BlockchainParticipationDataRequest
+proc stepEncBlockchainParticipationDataRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainParticipationDataRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainParticipationDataResponse): CborValue
+proc fromChecked*(T: type BlockchainParticipationDataResponse, v: CborValue): BlockchainParticipationDataResponse
+proc toCbor*(x: BlockchainParticipationDataResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainParticipationDataResponseAROkMap, v: CborValue): BlockchainParticipationDataResponseAROkMap
+proc stepEncBlockchainParticipationDataResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainParticipationDataResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainParticipationDataResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainParticipationDataResponseARUnavailableMap, v: CborValue): BlockchainParticipationDataResponseARUnavailableMap
+proc stepEncBlockchainParticipationDataResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainParticipationDataResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainParticipationDataResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainParticipationDataResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainPeerId*(x: BlockchainPeerId): CborValue
+proc decBlockchainPeerId*(v: CborValue): BlockchainPeerId
+proc toCbor*(x: BlockchainPowAutoClaim): CborValue
+proc fromChecked*(T: type BlockchainPowAutoClaim, v: CborValue): BlockchainPowAutoClaim
+proc stepEncBlockchainPowAutoClaim*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowAutoClaim*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowClaimOp): CborValue
+proc fromChecked*(T: type BlockchainPowClaimOp, v: CborValue): BlockchainPowClaimOp
+proc stepEncBlockchainPowClaimOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowClaimOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowClaimTarget): CborValue
+proc fromChecked*(T: type BlockchainPowClaimTarget, v: CborValue): BlockchainPowClaimTarget
+proc stepEncBlockchainPowClaimTarget*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowClaimTarget*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowClaimableRewardsRequest): CborValue
+proc fromChecked*(T: type BlockchainPowClaimableRewardsRequest, v: CborValue): BlockchainPowClaimableRewardsRequest
+proc stepEncBlockchainPowClaimableRewardsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowClaimableRewardsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowClaimableRewardsResponse): CborValue
+proc fromChecked*(T: type BlockchainPowClaimableRewardsResponse, v: CborValue): BlockchainPowClaimableRewardsResponse
+proc toCbor*(x: BlockchainPowClaimableRewardsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainPowClaimableRewardsResponseAROkMap, v: CborValue): BlockchainPowClaimableRewardsResponseAROkMap
+proc stepEncBlockchainPowClaimableRewardsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowClaimableRewardsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowClaimableRewardsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPowClaimableRewardsResponseARUnavailableMap, v: CborValue): BlockchainPowClaimableRewardsResponseARUnavailableMap
+proc stepEncBlockchainPowClaimableRewardsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowClaimableRewardsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPowClaimableRewardsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowClaimableRewardsResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowRewardClaimed): CborValue
+proc fromChecked*(T: type BlockchainPowRewardClaimed, v: CborValue): BlockchainPowRewardClaimed
+proc stepEncBlockchainPowRewardClaimed*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowRewardClaimed*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowStatusRequest): CborValue
+proc fromChecked*(T: type BlockchainPowStatusRequest, v: CborValue): BlockchainPowStatusRequest
+proc stepEncBlockchainPowStatusRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowStatusRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowStatusResponse): CborValue
+proc fromChecked*(T: type BlockchainPowStatusResponse, v: CborValue): BlockchainPowStatusResponse
+proc toCbor*(x: BlockchainPowStatusResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainPowStatusResponseAROkMap, v: CborValue): BlockchainPowStatusResponseAROkMap
+proc stepEncBlockchainPowStatusResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowStatusResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPowStatusResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPowStatusResponseARUnavailableMap, v: CborValue): BlockchainPowStatusResponseARUnavailableMap
+proc stepEncBlockchainPowStatusResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowStatusResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPowStatusResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPowStatusResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainProofReason): CborValue
+proc fromChecked*(T: type BlockchainProofReason, v: CborValue): BlockchainProofReason
+proc stepEncBlockchainProofReason*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainProofReason*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainProofState): CborValue
+proc fromChecked*(T: type BlockchainProofState, v: CborValue): BlockchainProofState
+proc stepEncBlockchainProofState*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainProofState*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainProtocolNames): CborValue
+proc fromChecked*(T: type BlockchainProtocolNames, v: CborValue): BlockchainProtocolNames
+proc stepEncBlockchainProtocolNames*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainProtocolNames*(w: var DecWork, v: CborValue, dst: pointer)
 proc encBlockchainReason*(x: BlockchainReason): CborValue
 proc decBlockchainReason*(v: CborValue): BlockchainReason
+proc toCbor*(x: BlockchainSdpActiveOp): CborValue
+proc fromChecked*(T: type BlockchainSdpActiveOp, v: CborValue): BlockchainSdpActiveOp
+proc stepEncBlockchainSdpActiveOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainSdpActiveOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainSdpDeclareOp): CborValue
+proc fromChecked*(T: type BlockchainSdpDeclareOp, v: CborValue): BlockchainSdpDeclareOp
+proc stepEncBlockchainSdpDeclareOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainSdpDeclareOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainSdpNoteUnlocked): CborValue
+proc fromChecked*(T: type BlockchainSdpNoteUnlocked, v: CborValue): BlockchainSdpNoteUnlocked
+proc stepEncBlockchainSdpNoteUnlocked*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainSdpNoteUnlocked*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainSdpRewardDistributed): CborValue
+proc fromChecked*(T: type BlockchainSdpRewardDistributed, v: CborValue): BlockchainSdpRewardDistributed
+proc stepEncBlockchainSdpRewardDistributed*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainSdpRewardDistributed*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainSdpWithdrawOp): CborValue
+proc fromChecked*(T: type BlockchainSdpWithdrawOp, v: CborValue): BlockchainSdpWithdrawOp
+proc stepEncBlockchainSdpWithdrawOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainSdpWithdrawOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainServiceType*(x: BlockchainServiceType): CborValue
+proc decBlockchainServiceType*(v: CborValue): BlockchainServiceType
+proc encBlockchainSignature*(x: BlockchainSignature): CborValue
+proc decBlockchainSignature*(v: CborValue): BlockchainSignature
+proc toCbor*(x: BlockchainSignedOp): CborValue
+proc fromChecked*(T: type BlockchainSignedOp, v: CborValue): BlockchainSignedOp
+proc stepEncBlockchainSignedOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainSignedOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTickUnit): CborValue
+proc fromChecked*(T: type BlockchainTickUnit, v: CborValue): BlockchainTickUnit
+proc stepEncBlockchainTickUnit*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTickUnit*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTimeInfoRequest): CborValue
+proc fromChecked*(T: type BlockchainTimeInfoRequest, v: CborValue): BlockchainTimeInfoRequest
+proc stepEncBlockchainTimeInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTimeInfoRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTimeInfoResponse): CborValue
+proc fromChecked*(T: type BlockchainTimeInfoResponse, v: CborValue): BlockchainTimeInfoResponse
+proc toCbor*(x: BlockchainTimeInfoResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainTimeInfoResponseAROkMap, v: CborValue): BlockchainTimeInfoResponseAROkMap
+proc stepEncBlockchainTimeInfoResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTimeInfoResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTimeInfoResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainTimeInfoResponseARUnavailableMap, v: CborValue): BlockchainTimeInfoResponseARUnavailableMap
+proc stepEncBlockchainTimeInfoResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTimeInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainTimeInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTimeInfoResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTransactionData): CborValue
+proc fromChecked*(T: type BlockchainTransactionData, v: CborValue): BlockchainTransactionData
+proc stepEncBlockchainTransactionData*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTransactionData*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTransactionRequest): CborValue
+proc fromChecked*(T: type BlockchainTransactionRequest, v: CborValue): BlockchainTransactionRequest
+proc stepEncBlockchainTransactionRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTransactionRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTransactionResponse): CborValue
+proc fromChecked*(T: type BlockchainTransactionResponse, v: CborValue): BlockchainTransactionResponse
+proc toCbor*(x: BlockchainTransactionResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainTransactionResponseARNotFoundMap, v: CborValue): BlockchainTransactionResponseARNotFoundMap
+proc stepEncBlockchainTransactionResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTransactionResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTransactionResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainTransactionResponseAROkMap, v: CborValue): BlockchainTransactionResponseAROkMap
+proc stepEncBlockchainTransactionResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTransactionResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTransactionResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainTransactionResponseARUnavailableMap, v: CborValue): BlockchainTransactionResponseARUnavailableMap
+proc stepEncBlockchainTransactionResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTransactionResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainTransactionResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTransactionResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainTransferOp): CborValue
+proc fromChecked*(T: type BlockchainTransferOp, v: CborValue): BlockchainTransferOp
+proc stepEncBlockchainTransferOp*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainTransferOp*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainUncle): CborValue
+proc fromChecked*(T: type BlockchainUncle, v: CborValue): BlockchainUncle
+proc stepEncBlockchainUncle*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainUncle*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainUtxo): CborValue
+proc fromChecked*(T: type BlockchainUtxo, v: CborValue): BlockchainUtxo
+proc stepEncBlockchainUtxo*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainUtxo*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainWalletNote): CborValue
+proc fromChecked*(T: type BlockchainWalletNote, v: CborValue): BlockchainWalletNote
+proc stepEncBlockchainWalletNote*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainWalletNote*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainWalletNotesRequest): CborValue
+proc fromChecked*(T: type BlockchainWalletNotesRequest, v: CborValue): BlockchainWalletNotesRequest
+proc stepEncBlockchainWalletNotesRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainWalletNotesRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainWalletNotesResponse): CborValue
+proc fromChecked*(T: type BlockchainWalletNotesResponse, v: CborValue): BlockchainWalletNotesResponse
+proc toCbor*(x: BlockchainWalletNotesResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainWalletNotesResponseARNotFoundMap, v: CborValue): BlockchainWalletNotesResponseARNotFoundMap
+proc stepEncBlockchainWalletNotesResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainWalletNotesResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainWalletNotesResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainWalletNotesResponseAROkMap, v: CborValue): BlockchainWalletNotesResponseAROkMap
+proc stepEncBlockchainWalletNotesResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainWalletNotesResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainWalletNotesResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainWalletNotesResponseARUnavailableMap, v: CborValue): BlockchainWalletNotesResponseARUnavailableMap
+proc stepEncBlockchainWalletNotesResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainWalletNotesResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainWalletNotesResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainWalletNotesResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainZkAndEd25519Proof): CborValue
+proc fromChecked*(T: type BlockchainZkAndEd25519Proof, v: CborValue): BlockchainZkAndEd25519Proof
+proc stepEncBlockchainZkAndEd25519Proof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainZkAndEd25519Proof*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainZkProof): CborValue
+proc fromChecked*(T: type BlockchainZkProof, v: CborValue): BlockchainZkProof
+proc stepEncBlockchainZkProof*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainZkProof*(w: var DecWork, v: CborValue, dst: pointer)
+
+proc stepEncBlockchainBalanceRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBalanceRequest](src)
+  var n = 1
+  if x.tip.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("address")
+  node.entries[k].value = encBlockchainKey(x.address)
+  inc k
+  if x.tip.isSome:
+    node.entries[k].key = cbor("tip")
+    node.entries[k].value = encBlockchainHeaderId(x.tip.get)
+    inc k
+
+proc stepDecBlockchainBalanceRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBalanceRequest](dst)
+  r[] = BlockchainBalanceRequest()
+  r.address = decBlockchainKey(v.lookup("address").get)
+  let f1 = v.lookup("tip")
+  if f1.isSome:
+    r.tip = Opt.some(decBlockchainHeaderId(f1.get))
+
+proc toCbor*(x: BlockchainBalanceRequest): CborValue =
+  runEnc(stepEncBlockchainBalanceRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBalanceRequest, v: CborValue): BlockchainBalanceRequest =
+  var r: BlockchainBalanceRequest
+  runDec(stepDecBlockchainBalanceRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBalanceResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBalanceResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainBalanceResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBalanceResponseARNotFoundMap](dst)
+  r[] = BlockchainBalanceResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainBalanceResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainBalanceResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainBalanceResponseARNotFoundMap, v: CborValue): BlockchainBalanceResponseARNotFoundMap =
+  var r: BlockchainBalanceResponseARNotFoundMap
+  runDec(stepDecBlockchainBalanceResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainBalanceResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBalanceResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("balance")
+  node.entries[k].value = cbor(uint64(x.balance))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainHeaderId(x.tip)
+  inc k
+
+proc stepDecBlockchainBalanceResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBalanceResponseAROkMap](dst)
+  r[] = BlockchainBalanceResponseAROkMap()
+  r.balance = uint64(v.lookup("balance").get.uint)
+  r.tip = decBlockchainHeaderId(v.lookup("tip").get)
+
+proc toCbor*(x: BlockchainBalanceResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBalanceResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBalanceResponseAROkMap, v: CborValue): BlockchainBalanceResponseAROkMap =
+  var r: BlockchainBalanceResponseAROkMap
+  runDec(stepDecBlockchainBalanceResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBalanceResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBalanceResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBalanceResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBalanceResponseARUnavailableMap](dst)
+  r[] = BlockchainBalanceResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBalanceResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBalanceResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBalanceResponseARUnavailableMap, v: CborValue): BlockchainBalanceResponseARUnavailableMap =
+  var r: BlockchainBalanceResponseARUnavailableMap
+  runDec(stepDecBlockchainBalanceResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBalanceResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBalanceResponse](src)
+  case x.kind
+  of BlockchainBalanceResponseKind.Not_found:
+    w.later(stepEncBlockchainBalanceResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainBalanceResponseKind.Ok:
+    w.later(stepEncBlockchainBalanceResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBalanceResponseKind.Unavailable:
+    w.later(stepEncBlockchainBalanceResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBalanceResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBalanceResponse](dst)
+  case generatedSchema().arm("blockchain.balance_response#", v)
+  of 0:
+    r[] = BlockchainBalanceResponse(kind: BlockchainBalanceResponseKind.Not_found)
+    w.later(stepDecBlockchainBalanceResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainBalanceResponse(kind: BlockchainBalanceResponseKind.Unavailable)
+    w.later(stepDecBlockchainBalanceResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 2:
+    r[] = BlockchainBalanceResponse(kind: BlockchainBalanceResponseKind.Ok)
+    w.later(stepDecBlockchainBalanceResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBalanceResponse): CborValue =
+  runEnc(stepEncBlockchainBalanceResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBalanceResponse, v: CborValue): BlockchainBalanceResponse =
+  var r: BlockchainBalanceResponse
+  runDec(stepDecBlockchainBalanceResponse, v, addr r)
+  r
+
+proc stepEncBlockchainBlendActivity*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendActivity](src)
+  var n = 2
+  if x.activity_epoch.isSome:
+    inc n
+  if x.last_fee.isSome:
+    inc n
+  if x.proof_reason.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.activity_epoch.isSome:
+    node.entries[k].key = cbor("activity_epoch")
+    node.entries[k].value = cbor(uint64(x.activity_epoch.get))
+    inc k
+  node.entries[k].key = cbor("last_active_epoch")
+  node.entries[k].value = cbor(uint64(x.last_active_epoch))
+  inc k
+  if x.last_fee.isSome:
+    node.entries[k].key = cbor("last_fee")
+    node.entries[k].value = cbor(uint64(x.last_fee.get))
+    inc k
+  node.entries[k].key = cbor("proof")
+  w.later(stepEncBlockchainProofState, addr x.proof, addr node.entries[k].value)
+  inc k
+  if x.proof_reason.isSome:
+    node.entries[k].key = cbor("proof_reason")
+    w.later(stepEncBlockchainProofReason, addr x.proof_reason.get, addr node.entries[k].value)
+    inc k
+
+proc stepDecBlockchainBlendActivity*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendActivity](dst)
+  r[] = BlockchainBlendActivity()
+  let f2 = v.lookup("activity_epoch")
+  if f2.isSome:
+    r.activity_epoch = Opt.some(uint32(f2.get.uint))
+  r.last_active_epoch = uint32(v.lookup("last_active_epoch").get.uint)
+  let f3 = v.lookup("last_fee")
+  if f3.isSome:
+    r.last_fee = Opt.some(uint64(f3.get.uint))
+  let f4 = v.lookup("proof").get
+  w.later(stepDecBlockchainProofState, f4, addr r.proof)
+  let f5 = v.lookup("proof_reason")
+  if f5.isSome:
+    r.proof_reason = Opt.some(default(BlockchainProofReason))
+    w.later(stepDecBlockchainProofReason, f5.get, addr r.proof_reason.get)
+
+proc toCbor*(x: BlockchainBlendActivity): CborValue =
+  runEnc(stepEncBlockchainBlendActivity, addr x)
+
+proc fromChecked*(T: type BlockchainBlendActivity, v: CborValue): BlockchainBlendActivity =
+  var r: BlockchainBlendActivity
+  runDec(stepDecBlockchainBlendActivity, v, addr r)
+  r
+
+proc stepEncBlockchainBlendActivityProof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendActivityProof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("epoch")
+  node.entries[k].value = cbor(uint64(x.epoch))
+  inc k
+  node.entries[k].key = cbor("key_nullifier")
+  node.entries[k].value = encBlockchainHash(x.key_nullifier)
+  inc k
+  node.entries[k].key = cbor("quota_proof")
+  w.later(stepEncBlockchainGroth16Proof, addr x.quota_proof, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("selection_randomness")
+  node.entries[k].value = encBlockchainHash(x.selection_randomness)
+  inc k
+  node.entries[k].key = cbor("signing_key")
+  node.entries[k].value = encBlockchainKey(x.signing_key)
+  inc k
+
+proc stepDecBlockchainBlendActivityProof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendActivityProof](dst)
+  r[] = BlockchainBlendActivityProof()
+  r.epoch = uint32(v.lookup("epoch").get.uint)
+  r.key_nullifier = decBlockchainHash(v.lookup("key_nullifier").get)
+  let f6 = v.lookup("quota_proof").get
+  w.later(stepDecBlockchainGroth16Proof, f6, addr r.quota_proof)
+  r.selection_randomness = decBlockchainHash(v.lookup("selection_randomness").get)
+  r.signing_key = decBlockchainKey(v.lookup("signing_key").get)
+
+proc toCbor*(x: BlockchainBlendActivityProof): CborValue =
+  runEnc(stepEncBlockchainBlendActivityProof, addr x)
+
+proc fromChecked*(T: type BlockchainBlendActivityProof, v: CborValue): BlockchainBlendActivityProof =
+  var r: BlockchainBlendActivityProof
+  runDec(stepDecBlockchainBlendActivityProof, v, addr r)
+  r
+
+proc stepEncBlockchainBlendCore*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendCore](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("epoch_peers_healthy")
+  node.entries[k].value = cbor(uint64(x.epoch_peers_healthy))
+  inc k
+  node.entries[k].key = cbor("epoch_peers_total")
+  node.entries[k].value = cbor(uint64(x.epoch_peers_total))
+  inc k
+  node.entries[k].key = cbor("tokens_collected_in_current_epoch")
+  node.entries[k].value = cbor(uint64(x.tokens_collected_in_current_epoch))
+  inc k
+
+proc stepDecBlockchainBlendCore*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendCore](dst)
+  r[] = BlockchainBlendCore()
+  r.epoch_peers_healthy = uint64(v.lookup("epoch_peers_healthy").get.uint)
+  r.epoch_peers_total = uint64(v.lookup("epoch_peers_total").get.uint)
+  r.tokens_collected_in_current_epoch = uint64(v.lookup("tokens_collected_in_current_epoch").get.uint)
+
+proc toCbor*(x: BlockchainBlendCore): CborValue =
+  runEnc(stepEncBlockchainBlendCore, addr x)
+
+proc fromChecked*(T: type BlockchainBlendCore, v: CborValue): BlockchainBlendCore =
+  var r: BlockchainBlendCore
+  runDec(stepDecBlockchainBlendCore, v, addr r)
+  r
+
+proc stepEncBlockchainBlendCoreInfo*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendCoreInfo](src)
+  var n = 1
+  if x.old_epoch_peers.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("current_epoch_peers")
+  let a7 = newCborArray(x.current_epoch_peers.len)
+  node.entries[k].value = a7
+  for i8 in 0 ..< x.current_epoch_peers.len:
+    w.later(stepEncBlockchainBlendPeer, addr x.current_epoch_peers[i8], addr a7.items[i8])
+  inc k
+  if x.old_epoch_peers.isSome:
+    node.entries[k].key = cbor("old_epoch_peers")
+    let a11 = newCborArray(x.old_epoch_peers.get.len)
+    node.entries[k].value = a11
+    for i12 in 0 ..< x.old_epoch_peers.get.len:
+      a11.items[i12] = encBlockchainPeerId(x.old_epoch_peers.get[i12])
+    inc k
+
+proc stepDecBlockchainBlendCoreInfo*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendCoreInfo](dst)
+  r[] = BlockchainBlendCoreInfo()
+  let f9 = v.lookup("current_epoch_peers").get
+  r.current_epoch_peers.setLen(f9.items.len)
+  for i10 in 0 ..< f9.items.len:
+    w.later(stepDecBlockchainBlendPeer, f9.items[i10], addr r.current_epoch_peers[i10])
+  let f13 = v.lookup("old_epoch_peers")
+  if f13.isSome:
+    r.old_epoch_peers = Opt.some(default(seq[BlockchainPeerId]))
+    r.old_epoch_peers.get.setLen(f13.get.items.len)
+    for i14 in 0 ..< f13.get.items.len:
+      r.old_epoch_peers.get[i14] = decBlockchainPeerId(f13.get.items[i14])
+
+proc toCbor*(x: BlockchainBlendCoreInfo): CborValue =
+  runEnc(stepEncBlockchainBlendCoreInfo, addr x)
+
+proc fromChecked*(T: type BlockchainBlendCoreInfo, v: CborValue): BlockchainBlendCoreInfo =
+  var r: BlockchainBlendCoreInfo
+  runDec(stepDecBlockchainBlendCoreInfo, v, addr r)
+  r
+
+proc stepEncBlockchainBlendDeclaration*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendDeclaration](src)
+  var n = 7
+  if x.withdraw_at.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("created_epoch")
+  node.entries[k].value = cbor(uint64(x.created_epoch))
+  inc k
+  node.entries[k].key = cbor("first_epoch_in_snapshot")
+  node.entries[k].value = cbor(uint64(x.first_epoch_in_snapshot))
+  inc k
+  node.entries[k].key = cbor("id")
+  node.entries[k].value = encBlockchainHash(x.id)
+  inc k
+  node.entries[k].key = cbor("locators")
+  let a15 = newCborArray(x.locators.len)
+  node.entries[k].value = a15
+  for i16 in 0 ..< x.locators.len:
+    a15.items[i16] = cbor(x.locators[i16])
+  inc k
+  node.entries[k].key = cbor("locked_note_id")
+  node.entries[k].value = encBlockchainNoteId(x.locked_note_id)
+  inc k
+  node.entries[k].key = cbor("provider_id")
+  node.entries[k].value = encBlockchainKey(x.provider_id)
+  inc k
+  if x.withdraw_at.isSome:
+    node.entries[k].key = cbor("withdraw_at")
+    node.entries[k].value = cbor(uint64(x.withdraw_at.get))
+    inc k
+  node.entries[k].key = cbor("zk_id")
+  node.entries[k].value = encBlockchainKey(x.zk_id)
+  inc k
+
+proc stepDecBlockchainBlendDeclaration*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendDeclaration](dst)
+  r[] = BlockchainBlendDeclaration()
+  r.created_epoch = uint32(v.lookup("created_epoch").get.uint)
+  r.first_epoch_in_snapshot = uint32(v.lookup("first_epoch_in_snapshot").get.uint)
+  r.id = decBlockchainHash(v.lookup("id").get)
+  let f17 = v.lookup("locators").get
+  r.locators.setLen(f17.items.len)
+  for i18 in 0 ..< f17.items.len:
+    r.locators[i18] = f17.items[i18].text
+  r.locked_note_id = decBlockchainNoteId(v.lookup("locked_note_id").get)
+  r.provider_id = decBlockchainKey(v.lookup("provider_id").get)
+  let f19 = v.lookup("withdraw_at")
+  if f19.isSome:
+    r.withdraw_at = Opt.some(uint32(f19.get.uint))
+  r.zk_id = decBlockchainKey(v.lookup("zk_id").get)
+
+proc toCbor*(x: BlockchainBlendDeclaration): CborValue =
+  runEnc(stepEncBlockchainBlendDeclaration, addr x)
+
+proc fromChecked*(T: type BlockchainBlendDeclaration, v: CborValue): BlockchainBlendDeclaration =
+  var r: BlockchainBlendDeclaration
+  runDec(stepDecBlockchainBlendDeclaration, v, addr r)
+  r
+
+proc stepEncBlockchainBlendInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendInfoRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainBlendInfoRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendInfoRequest](dst)
+  r[] = BlockchainBlendInfoRequest()
+
+proc toCbor*(x: BlockchainBlendInfoRequest): CborValue =
+  runEnc(stepEncBlockchainBlendInfoRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBlendInfoRequest, v: CborValue): BlockchainBlendInfoRequest =
+  var r: BlockchainBlendInfoRequest
+  runDec(stepDecBlockchainBlendInfoRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBlendInfoResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendInfoResponseAROkMap](src)
+  var n = 2
+  if x.core.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.core.isSome:
+    node.entries[k].key = cbor("core")
+    w.later(stepEncBlockchainBlendCoreInfo, addr x.core.get, addr node.entries[k].value)
+    inc k
+  node.entries[k].key = cbor("node_id")
+  node.entries[k].value = encBlockchainPeerId(x.node_id)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainBlendInfoResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendInfoResponseAROkMap](dst)
+  r[] = BlockchainBlendInfoResponseAROkMap()
+  let f20 = v.lookup("core")
+  if f20.isSome:
+    r.core = Opt.some(default(BlockchainBlendCoreInfo))
+    w.later(stepDecBlockchainBlendCoreInfo, f20.get, addr r.core.get)
+  r.node_id = decBlockchainPeerId(v.lookup("node_id").get)
+
+proc toCbor*(x: BlockchainBlendInfoResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBlendInfoResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendInfoResponseAROkMap, v: CborValue): BlockchainBlendInfoResponseAROkMap =
+  var r: BlockchainBlendInfoResponseAROkMap
+  runDec(stepDecBlockchainBlendInfoResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendInfoResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendInfoResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBlendInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendInfoResponseARUnavailableMap](dst)
+  r[] = BlockchainBlendInfoResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBlendInfoResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBlendInfoResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendInfoResponseARUnavailableMap, v: CborValue): BlockchainBlendInfoResponseARUnavailableMap =
+  var r: BlockchainBlendInfoResponseARUnavailableMap
+  runDec(stepDecBlockchainBlendInfoResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendInfoResponse](src)
+  case x.kind
+  of BlockchainBlendInfoResponseKind.Ok:
+    w.later(stepEncBlockchainBlendInfoResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBlendInfoResponseKind.Unavailable:
+    w.later(stepEncBlockchainBlendInfoResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBlendInfoResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendInfoResponse](dst)
+  case generatedSchema().arm("blockchain.blend_info_response#", v)
+  of 0:
+    r[] = BlockchainBlendInfoResponse(kind: BlockchainBlendInfoResponseKind.Unavailable)
+    w.later(stepDecBlockchainBlendInfoResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainBlendInfoResponse(kind: BlockchainBlendInfoResponseKind.Ok)
+    w.later(stepDecBlockchainBlendInfoResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlendInfoResponse): CborValue =
+  runEnc(stepEncBlockchainBlendInfoResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBlendInfoResponse, v: CborValue): BlockchainBlendInfoResponse =
+  var r: BlockchainBlendInfoResponse
+  runDec(stepDecBlockchainBlendInfoResponse, v, addr r)
+  r
+
+proc stepEncBlockchainBlendParticipation*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendParticipation](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("declaration_id")
+  node.entries[k].value = encBlockchainHash(x.declaration_id)
+  inc k
+  node.entries[k].key = cbor("locators")
+  let a21 = newCborArray(x.locators.len)
+  node.entries[k].value = a21
+  for i22 in 0 ..< x.locators.len:
+    a21.items[i22] = cbor(x.locators[i22])
+  inc k
+  node.entries[k].key = cbor("provider_id")
+  node.entries[k].value = encBlockchainKey(x.provider_id)
+  inc k
+  node.entries[k].key = cbor("service_type")
+  node.entries[k].value = encBlockchainServiceType(x.service_type)
+  inc k
+  node.entries[k].key = cbor("zk_id")
+  node.entries[k].value = encBlockchainKey(x.zk_id)
+  inc k
+
+proc stepDecBlockchainBlendParticipation*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendParticipation](dst)
+  r[] = BlockchainBlendParticipation()
+  r.declaration_id = decBlockchainHash(v.lookup("declaration_id").get)
+  let f23 = v.lookup("locators").get
+  r.locators.setLen(f23.items.len)
+  for i24 in 0 ..< f23.items.len:
+    r.locators[i24] = f23.items[i24].text
+  r.provider_id = decBlockchainKey(v.lookup("provider_id").get)
+  r.zk_id = decBlockchainKey(v.lookup("zk_id").get)
+
+proc toCbor*(x: BlockchainBlendParticipation): CborValue =
+  runEnc(stepEncBlockchainBlendParticipation, addr x)
+
+proc fromChecked*(T: type BlockchainBlendParticipation, v: CborValue): BlockchainBlendParticipation =
+  var r: BlockchainBlendParticipation
+  runDec(stepDecBlockchainBlendParticipation, v, addr r)
+  r
+
+proc stepEncBlockchainBlendPeer*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendPeer](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("healthy")
+  node.entries[k].value = cbor(x.healthy)
+  inc k
+  node.entries[k].key = cbor("peer_id")
+  node.entries[k].value = encBlockchainPeerId(x.peer_id)
+  inc k
+
+proc stepDecBlockchainBlendPeer*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendPeer](dst)
+  r[] = BlockchainBlendPeer()
+  r.healthy = asBool(v.lookup("healthy").get)
+  r.peer_id = decBlockchainPeerId(v.lookup("peer_id").get)
+
+proc toCbor*(x: BlockchainBlendPeer): CborValue =
+  runEnc(stepEncBlockchainBlendPeer, addr x)
+
+proc fromChecked*(T: type BlockchainBlendPeer, v: CborValue): BlockchainBlendPeer =
+  var r: BlockchainBlendPeer
+  runDec(stepDecBlockchainBlendPeer, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRequirementsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRequirementsRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainBlendRequirementsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRequirementsRequest](dst)
+  r[] = BlockchainBlendRequirementsRequest()
+
+proc toCbor*(x: BlockchainBlendRequirementsRequest): CborValue =
+  runEnc(stepEncBlockchainBlendRequirementsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRequirementsRequest, v: CborValue): BlockchainBlendRequirementsRequest =
+  var r: BlockchainBlendRequirementsRequest
+  runDec(stepDecBlockchainBlendRequirementsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRequirementsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRequirementsResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](6))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("declaration_activation_delay_epochs")
+  node.entries[k].value = cbor(uint64(x.declaration_activation_delay_epochs))
+  inc k
+  node.entries[k].key = cbor("inactivity_timeout_epochs")
+  node.entries[k].value = cbor(uint64(x.inactivity_timeout_epochs))
+  inc k
+  node.entries[k].key = cbor("minimum_network_size_for_rewards")
+  node.entries[k].value = cbor(uint64(x.minimum_network_size_for_rewards))
+  inc k
+  node.entries[k].key = cbor("minimum_stake")
+  node.entries[k].value = cbor(uint64(x.minimum_stake))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("withdrawal_unlock_delay_epochs")
+  node.entries[k].value = cbor(uint64(x.withdrawal_unlock_delay_epochs))
+  inc k
+
+proc stepDecBlockchainBlendRequirementsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRequirementsResponseAROkMap](dst)
+  r[] = BlockchainBlendRequirementsResponseAROkMap()
+  r.declaration_activation_delay_epochs = uint32(v.lookup("declaration_activation_delay_epochs").get.uint)
+  r.inactivity_timeout_epochs = uint32(v.lookup("inactivity_timeout_epochs").get.uint)
+  r.minimum_network_size_for_rewards = uint64(v.lookup("minimum_network_size_for_rewards").get.uint)
+  r.minimum_stake = uint64(v.lookup("minimum_stake").get.uint)
+  r.withdrawal_unlock_delay_epochs = uint32(v.lookup("withdrawal_unlock_delay_epochs").get.uint)
+
+proc toCbor*(x: BlockchainBlendRequirementsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBlendRequirementsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRequirementsResponseAROkMap, v: CborValue): BlockchainBlendRequirementsResponseAROkMap =
+  var r: BlockchainBlendRequirementsResponseAROkMap
+  runDec(stepDecBlockchainBlendRequirementsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRequirementsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRequirementsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBlendRequirementsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRequirementsResponseARUnavailableMap](dst)
+  r[] = BlockchainBlendRequirementsResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBlendRequirementsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBlendRequirementsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRequirementsResponseARUnavailableMap, v: CborValue): BlockchainBlendRequirementsResponseARUnavailableMap =
+  var r: BlockchainBlendRequirementsResponseARUnavailableMap
+  runDec(stepDecBlockchainBlendRequirementsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRequirementsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRequirementsResponse](src)
+  case x.kind
+  of BlockchainBlendRequirementsResponseKind.Ok:
+    w.later(stepEncBlockchainBlendRequirementsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBlendRequirementsResponseKind.Unavailable:
+    w.later(stepEncBlockchainBlendRequirementsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBlendRequirementsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRequirementsResponse](dst)
+  case generatedSchema().arm("blockchain.blend_requirements_response#", v)
+  of 0:
+    r[] = BlockchainBlendRequirementsResponse(kind: BlockchainBlendRequirementsResponseKind.Unavailable)
+    w.later(stepDecBlockchainBlendRequirementsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainBlendRequirementsResponse(kind: BlockchainBlendRequirementsResponseKind.Ok)
+    w.later(stepDecBlockchainBlendRequirementsResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlendRequirementsResponse): CborValue =
+  runEnc(stepEncBlockchainBlendRequirementsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRequirementsResponse, v: CborValue): BlockchainBlendRequirementsResponse =
+  var r: BlockchainBlendRequirementsResponse
+  runDec(stepDecBlockchainBlendRequirementsResponse, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRewardEstimate*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRewardEstimate](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](8))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("activity_epoch")
+  node.entries[k].value = cbor(uint64(x.activity_epoch))
+  inc k
+  node.entries[k].key = cbor("did_submit_proof")
+  node.entries[k].value = cbor(x.did_submit_proof)
+  inc k
+  node.entries[k].key = cbor("estimated_reward")
+  node.entries[k].value = cbor(uint64(x.estimated_reward))
+  inc k
+  node.entries[k].key = cbor("in_activity_epoch")
+  node.entries[k].value = cbor(x.in_activity_epoch)
+  inc k
+  node.entries[k].key = cbor("is_premium")
+  node.entries[k].value = cbor(x.is_premium)
+  inc k
+  node.entries[k].key = cbor("network_proofs")
+  node.entries[k].value = cbor(uint64(x.network_proofs))
+  inc k
+  node.entries[k].key = cbor("network_size")
+  node.entries[k].value = cbor(uint64(x.network_size))
+  inc k
+  node.entries[k].key = cbor("pool")
+  node.entries[k].value = cbor(uint64(x.pool))
+  inc k
+
+proc stepDecBlockchainBlendRewardEstimate*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRewardEstimate](dst)
+  r[] = BlockchainBlendRewardEstimate()
+  r.activity_epoch = uint32(v.lookup("activity_epoch").get.uint)
+  r.did_submit_proof = asBool(v.lookup("did_submit_proof").get)
+  r.estimated_reward = uint64(v.lookup("estimated_reward").get.uint)
+  r.in_activity_epoch = asBool(v.lookup("in_activity_epoch").get)
+  r.is_premium = asBool(v.lookup("is_premium").get)
+  r.network_proofs = uint64(v.lookup("network_proofs").get.uint)
+  r.network_size = uint64(v.lookup("network_size").get.uint)
+  r.pool = uint64(v.lookup("pool").get.uint)
+
+proc toCbor*(x: BlockchainBlendRewardEstimate): CborValue =
+  runEnc(stepEncBlockchainBlendRewardEstimate, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRewardEstimate, v: CborValue): BlockchainBlendRewardEstimate =
+  var r: BlockchainBlendRewardEstimate
+  runDec(stepDecBlockchainBlendRewardEstimate, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRewardsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRewardsRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainBlendRewardsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRewardsRequest](dst)
+  r[] = BlockchainBlendRewardsRequest()
+
+proc toCbor*(x: BlockchainBlendRewardsRequest): CborValue =
+  runEnc(stepEncBlockchainBlendRewardsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRewardsRequest, v: CborValue): BlockchainBlendRewardsRequest =
+  var r: BlockchainBlendRewardsRequest
+  runDec(stepDecBlockchainBlendRewardsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRewardsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRewardsResponseAROkMap](src)
+  var n = 2
+  if x.estimate.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.estimate.isSome:
+    node.entries[k].key = cbor("estimate")
+    w.later(stepEncBlockchainBlendRewardEstimate, addr x.estimate.get, addr node.entries[k].value)
+    inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("zk_id")
+  node.entries[k].value = encBlockchainKey(x.zk_id)
+  inc k
+
+proc stepDecBlockchainBlendRewardsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRewardsResponseAROkMap](dst)
+  r[] = BlockchainBlendRewardsResponseAROkMap()
+  let f25 = v.lookup("estimate")
+  if f25.isSome:
+    r.estimate = Opt.some(default(BlockchainBlendRewardEstimate))
+    w.later(stepDecBlockchainBlendRewardEstimate, f25.get, addr r.estimate.get)
+  r.zk_id = decBlockchainKey(v.lookup("zk_id").get)
+
+proc toCbor*(x: BlockchainBlendRewardsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBlendRewardsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRewardsResponseAROkMap, v: CborValue): BlockchainBlendRewardsResponseAROkMap =
+  var r: BlockchainBlendRewardsResponseAROkMap
+  runDec(stepDecBlockchainBlendRewardsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRewardsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRewardsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBlendRewardsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRewardsResponseARUnavailableMap](dst)
+  r[] = BlockchainBlendRewardsResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBlendRewardsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBlendRewardsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRewardsResponseARUnavailableMap, v: CborValue): BlockchainBlendRewardsResponseARUnavailableMap =
+  var r: BlockchainBlendRewardsResponseARUnavailableMap
+  runDec(stepDecBlockchainBlendRewardsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendRewardsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendRewardsResponse](src)
+  case x.kind
+  of BlockchainBlendRewardsResponseKind.Ok:
+    w.later(stepEncBlockchainBlendRewardsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBlendRewardsResponseKind.Unavailable:
+    w.later(stepEncBlockchainBlendRewardsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBlendRewardsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendRewardsResponse](dst)
+  case generatedSchema().arm("blockchain.blend_rewards_response#", v)
+  of 0:
+    r[] = BlockchainBlendRewardsResponse(kind: BlockchainBlendRewardsResponseKind.Unavailable)
+    w.later(stepDecBlockchainBlendRewardsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainBlendRewardsResponse(kind: BlockchainBlendRewardsResponseKind.Ok)
+    w.later(stepDecBlockchainBlendRewardsResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlendRewardsResponse): CborValue =
+  runEnc(stepEncBlockchainBlendRewardsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBlendRewardsResponse, v: CborValue): BlockchainBlendRewardsResponse =
+  var r: BlockchainBlendRewardsResponse
+  runDec(stepDecBlockchainBlendRewardsResponse, v, addr r)
+  r
+
+proc stepEncBlockchainBlendStatusRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendStatusRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainBlendStatusRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendStatusRequest](dst)
+  r[] = BlockchainBlendStatusRequest()
+
+proc toCbor*(x: BlockchainBlendStatusRequest): CborValue =
+  runEnc(stepEncBlockchainBlendStatusRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBlendStatusRequest, v: CborValue): BlockchainBlendStatusRequest =
+  var r: BlockchainBlendStatusRequest
+  runDec(stepDecBlockchainBlendStatusRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBlendStatusResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendStatusResponseAROkMap](src)
+  var n = 3
+  if x.activity.isSome:
+    inc n
+  if x.core.isSome:
+    inc n
+  if x.declaration.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.activity.isSome:
+    node.entries[k].key = cbor("activity")
+    w.later(stepEncBlockchainBlendActivity, addr x.activity.get, addr node.entries[k].value)
+    inc k
+  if x.core.isSome:
+    node.entries[k].key = cbor("core")
+    w.later(stepEncBlockchainBlendCore, addr x.core.get, addr node.entries[k].value)
+    inc k
+  node.entries[k].key = cbor("current_epoch")
+  node.entries[k].value = cbor(uint64(x.current_epoch))
+  inc k
+  if x.declaration.isSome:
+    node.entries[k].key = cbor("declaration")
+    w.later(stepEncBlockchainBlendDeclaration, addr x.declaration.get, addr node.entries[k].value)
+    inc k
+  node.entries[k].key = cbor("declaration_state")
+  w.later(stepEncBlockchainDeclarationState, addr x.declaration_state, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainBlendStatusResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendStatusResponseAROkMap](dst)
+  r[] = BlockchainBlendStatusResponseAROkMap()
+  let f26 = v.lookup("activity")
+  if f26.isSome:
+    r.activity = Opt.some(default(BlockchainBlendActivity))
+    w.later(stepDecBlockchainBlendActivity, f26.get, addr r.activity.get)
+  let f27 = v.lookup("core")
+  if f27.isSome:
+    r.core = Opt.some(default(BlockchainBlendCore))
+    w.later(stepDecBlockchainBlendCore, f27.get, addr r.core.get)
+  r.current_epoch = uint32(v.lookup("current_epoch").get.uint)
+  let f28 = v.lookup("declaration")
+  if f28.isSome:
+    r.declaration = Opt.some(default(BlockchainBlendDeclaration))
+    w.later(stepDecBlockchainBlendDeclaration, f28.get, addr r.declaration.get)
+  let f29 = v.lookup("declaration_state").get
+  w.later(stepDecBlockchainDeclarationState, f29, addr r.declaration_state)
+
+proc toCbor*(x: BlockchainBlendStatusResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBlendStatusResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendStatusResponseAROkMap, v: CborValue): BlockchainBlendStatusResponseAROkMap =
+  var r: BlockchainBlendStatusResponseAROkMap
+  runDec(stepDecBlockchainBlendStatusResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendStatusResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendStatusResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBlendStatusResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendStatusResponseARUnavailableMap](dst)
+  r[] = BlockchainBlendStatusResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBlendStatusResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBlendStatusResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlendStatusResponseARUnavailableMap, v: CborValue): BlockchainBlendStatusResponseARUnavailableMap =
+  var r: BlockchainBlendStatusResponseARUnavailableMap
+  runDec(stepDecBlockchainBlendStatusResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlendStatusResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlendStatusResponse](src)
+  case x.kind
+  of BlockchainBlendStatusResponseKind.Ok:
+    w.later(stepEncBlockchainBlendStatusResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBlendStatusResponseKind.Unavailable:
+    w.later(stepEncBlockchainBlendStatusResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBlendStatusResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlendStatusResponse](dst)
+  case generatedSchema().arm("blockchain.blend_status_response#", v)
+  of 0:
+    r[] = BlockchainBlendStatusResponse(kind: BlockchainBlendStatusResponseKind.Unavailable)
+    w.later(stepDecBlockchainBlendStatusResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainBlendStatusResponse(kind: BlockchainBlendStatusResponseKind.Ok)
+    w.later(stepDecBlockchainBlendStatusResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlendStatusResponse): CborValue =
+  runEnc(stepEncBlockchainBlendStatusResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBlendStatusResponse, v: CborValue): BlockchainBlendStatusResponse =
+  var r: BlockchainBlendStatusResponse
+  runDec(stepDecBlockchainBlendStatusResponse, v, addr r)
+  r
+
+proc stepEncBlockchainBlockData*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockData](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("header")
+  w.later(stepEncBlockchainHeader, addr x.header, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("signature")
+  node.entries[k].value = encBlockchainSignature(x.signature)
+  inc k
+  node.entries[k].key = cbor("transactions")
+  let a31 = newCborArray(x.transactions.len)
+  node.entries[k].value = a31
+  for i32 in 0 ..< x.transactions.len:
+    w.later(stepEncBlockchainTransactionData, addr x.transactions[i32], addr a31.items[i32])
+  inc k
+  node.entries[k].key = cbor("uncles")
+  let a35 = newCborArray(x.uncles.len)
+  node.entries[k].value = a35
+  for i36 in 0 ..< x.uncles.len:
+    w.later(stepEncBlockchainUncle, addr x.uncles[i36], addr a35.items[i36])
+  inc k
+
+proc stepDecBlockchainBlockData*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockData](dst)
+  r[] = BlockchainBlockData()
+  let f30 = v.lookup("header").get
+  w.later(stepDecBlockchainHeader, f30, addr r.header)
+  r.signature = decBlockchainSignature(v.lookup("signature").get)
+  let f33 = v.lookup("transactions").get
+  r.transactions.setLen(f33.items.len)
+  for i34 in 0 ..< f33.items.len:
+    w.later(stepDecBlockchainTransactionData, f33.items[i34], addr r.transactions[i34])
+  let f37 = v.lookup("uncles").get
+  r.uncles.setLen(f37.items.len)
+  for i38 in 0 ..< f37.items.len:
+    w.later(stepDecBlockchainUncle, f37.items[i38], addr r.uncles[i38])
+
+proc toCbor*(x: BlockchainBlockData): CborValue =
+  runEnc(stepEncBlockchainBlockData, addr x)
+
+proc fromChecked*(T: type BlockchainBlockData, v: CborValue): BlockchainBlockData =
+  var r: BlockchainBlockData
+  runDec(stepDecBlockchainBlockData, v, addr r)
+  r
+
+proc stepEncBlockchainBlockEventItem*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockEventItem](src)
+  case x.kind
+  of BlockchainBlockEventItemKind.blockchain_Deposit:
+    w.later(stepEncBlockchainDeposit, addr x.arm_blockchain_Deposit, addr dst[])
+  of BlockchainBlockEventItemKind.blockchain_Leader_reward_claimed:
+    w.later(stepEncBlockchainLeaderRewardClaimed, addr x.arm_blockchain_Leader_reward_claimed, addr dst[])
+  of BlockchainBlockEventItemKind.blockchain_Pow_reward_claimed:
+    w.later(stepEncBlockchainPowRewardClaimed, addr x.arm_blockchain_Pow_reward_claimed, addr dst[])
+  of BlockchainBlockEventItemKind.blockchain_Sdp_note_unlocked:
+    w.later(stepEncBlockchainSdpNoteUnlocked, addr x.arm_blockchain_Sdp_note_unlocked, addr dst[])
+  of BlockchainBlockEventItemKind.blockchain_Sdp_reward_distributed:
+    w.later(stepEncBlockchainSdpRewardDistributed, addr x.arm_blockchain_Sdp_reward_distributed, addr dst[])
+
+proc stepDecBlockchainBlockEventItem*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockEventItem](dst)
+  case generatedSchema().arm("blockchain.block_event_item#", v)
+  of 0:
+    r[] = BlockchainBlockEventItem(kind: BlockchainBlockEventItemKind.blockchain_Deposit)
+    w.later(stepDecBlockchainDeposit, v, addr r.arm_blockchain_Deposit)
+  of 1:
+    r[] = BlockchainBlockEventItem(kind: BlockchainBlockEventItemKind.blockchain_Sdp_note_unlocked)
+    w.later(stepDecBlockchainSdpNoteUnlocked, v, addr r.arm_blockchain_Sdp_note_unlocked)
+  of 2:
+    r[] = BlockchainBlockEventItem(kind: BlockchainBlockEventItemKind.blockchain_Pow_reward_claimed)
+    w.later(stepDecBlockchainPowRewardClaimed, v, addr r.arm_blockchain_Pow_reward_claimed)
+  of 3:
+    r[] = BlockchainBlockEventItem(kind: BlockchainBlockEventItemKind.blockchain_Leader_reward_claimed)
+    w.later(stepDecBlockchainLeaderRewardClaimed, v, addr r.arm_blockchain_Leader_reward_claimed)
+  of 4:
+    r[] = BlockchainBlockEventItem(kind: BlockchainBlockEventItemKind.blockchain_Sdp_reward_distributed)
+    w.later(stepDecBlockchainSdpRewardDistributed, v, addr r.arm_blockchain_Sdp_reward_distributed)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlockEventItem): CborValue =
+  runEnc(stepEncBlockchainBlockEventItem, addr x)
+
+proc fromChecked*(T: type BlockchainBlockEventItem, v: CborValue): BlockchainBlockEventItem =
+  var r: BlockchainBlockEventItem
+  runDec(stepDecBlockchainBlockEventItem, v, addr r)
+  r
+
+proc stepEncBlockchainBlockEventsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockEventsRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("header_id")
+  node.entries[k].value = encBlockchainHeaderId(x.header_id)
+  inc k
+
+proc stepDecBlockchainBlockEventsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockEventsRequest](dst)
+  r[] = BlockchainBlockEventsRequest()
+  r.header_id = decBlockchainHeaderId(v.lookup("header_id").get)
+
+proc toCbor*(x: BlockchainBlockEventsRequest): CborValue =
+  runEnc(stepEncBlockchainBlockEventsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBlockEventsRequest, v: CborValue): BlockchainBlockEventsRequest =
+  var r: BlockchainBlockEventsRequest
+  runDec(stepDecBlockchainBlockEventsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBlockEventsResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockEventsResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainBlockEventsResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockEventsResponseARNotFoundMap](dst)
+  r[] = BlockchainBlockEventsResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainBlockEventsResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainBlockEventsResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlockEventsResponseARNotFoundMap, v: CborValue): BlockchainBlockEventsResponseARNotFoundMap =
+  var r: BlockchainBlockEventsResponseARNotFoundMap
+  runDec(stepDecBlockchainBlockEventsResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlockEventsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockEventsResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("events")
+  let a39 = newCborArray(x.events.len)
+  node.entries[k].value = a39
+  for i40 in 0 ..< x.events.len:
+    w.later(stepEncBlockchainBlockEventItem, addr x.events[i40], addr a39.items[i40])
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainBlockEventsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockEventsResponseAROkMap](dst)
+  r[] = BlockchainBlockEventsResponseAROkMap()
+  let f41 = v.lookup("events").get
+  r.events.setLen(f41.items.len)
+  for i42 in 0 ..< f41.items.len:
+    w.later(stepDecBlockchainBlockEventItem, f41.items[i42], addr r.events[i42])
+
+proc toCbor*(x: BlockchainBlockEventsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBlockEventsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlockEventsResponseAROkMap, v: CborValue): BlockchainBlockEventsResponseAROkMap =
+  var r: BlockchainBlockEventsResponseAROkMap
+  runDec(stepDecBlockchainBlockEventsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlockEventsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockEventsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBlockEventsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockEventsResponseARUnavailableMap](dst)
+  r[] = BlockchainBlockEventsResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBlockEventsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBlockEventsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlockEventsResponseARUnavailableMap, v: CborValue): BlockchainBlockEventsResponseARUnavailableMap =
+  var r: BlockchainBlockEventsResponseARUnavailableMap
+  runDec(stepDecBlockchainBlockEventsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlockEventsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockEventsResponse](src)
+  case x.kind
+  of BlockchainBlockEventsResponseKind.Not_found:
+    w.later(stepEncBlockchainBlockEventsResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainBlockEventsResponseKind.Ok:
+    w.later(stepEncBlockchainBlockEventsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBlockEventsResponseKind.Unavailable:
+    w.later(stepEncBlockchainBlockEventsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBlockEventsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockEventsResponse](dst)
+  case generatedSchema().arm("blockchain.block_events_response#", v)
+  of 0:
+    r[] = BlockchainBlockEventsResponse(kind: BlockchainBlockEventsResponseKind.Not_found)
+    w.later(stepDecBlockchainBlockEventsResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainBlockEventsResponse(kind: BlockchainBlockEventsResponseKind.Ok)
+    w.later(stepDecBlockchainBlockEventsResponseAROkMap, v, addr r.arm_Ok)
+  of 2:
+    r[] = BlockchainBlockEventsResponse(kind: BlockchainBlockEventsResponseKind.Unavailable)
+    w.later(stepDecBlockchainBlockEventsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlockEventsResponse): CborValue =
+  runEnc(stepEncBlockchainBlockEventsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBlockEventsResponse, v: CborValue): BlockchainBlockEventsResponse =
+  var r: BlockchainBlockEventsResponse
+  runDec(stepDecBlockchainBlockEventsResponse, v, addr r)
+  r
+
+proc stepEncBlockchainBlockRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("header_id")
+  node.entries[k].value = encBlockchainHeaderId(x.header_id)
+  inc k
+
+proc stepDecBlockchainBlockRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockRequest](dst)
+  r[] = BlockchainBlockRequest()
+  r.header_id = decBlockchainHeaderId(v.lookup("header_id").get)
+
+proc toCbor*(x: BlockchainBlockRequest): CborValue =
+  runEnc(stepEncBlockchainBlockRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBlockRequest, v: CborValue): BlockchainBlockRequest =
+  var r: BlockchainBlockRequest
+  runDec(stepDecBlockchainBlockRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBlockResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainBlockResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockResponseARNotFoundMap](dst)
+  r[] = BlockchainBlockResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainBlockResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainBlockResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlockResponseARNotFoundMap, v: CborValue): BlockchainBlockResponseARNotFoundMap =
+  var r: BlockchainBlockResponseARNotFoundMap
+  runDec(stepDecBlockchainBlockResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlockResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("block")
+  w.later(stepEncBlockchainBlockData, addr x.`block`, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainBlockResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockResponseAROkMap](dst)
+  r[] = BlockchainBlockResponseAROkMap()
+  let f43 = v.lookup("block").get
+  w.later(stepDecBlockchainBlockData, f43, addr r.`block`)
+
+proc toCbor*(x: BlockchainBlockResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBlockResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlockResponseAROkMap, v: CborValue): BlockchainBlockResponseAROkMap =
+  var r: BlockchainBlockResponseAROkMap
+  runDec(stepDecBlockchainBlockResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlockResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBlockResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockResponseARUnavailableMap](dst)
+  r[] = BlockchainBlockResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBlockResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBlockResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlockResponseARUnavailableMap, v: CborValue): BlockchainBlockResponseARUnavailableMap =
+  var r: BlockchainBlockResponseARUnavailableMap
+  runDec(stepDecBlockchainBlockResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlockResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlockResponse](src)
+  case x.kind
+  of BlockchainBlockResponseKind.Not_found:
+    w.later(stepEncBlockchainBlockResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainBlockResponseKind.Ok:
+    w.later(stepEncBlockchainBlockResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBlockResponseKind.Unavailable:
+    w.later(stepEncBlockchainBlockResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBlockResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlockResponse](dst)
+  case generatedSchema().arm("blockchain.block_response#", v)
+  of 0:
+    r[] = BlockchainBlockResponse(kind: BlockchainBlockResponseKind.Not_found)
+    w.later(stepDecBlockchainBlockResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainBlockResponse(kind: BlockchainBlockResponseKind.Ok)
+    w.later(stepDecBlockchainBlockResponseAROkMap, v, addr r.arm_Ok)
+  of 2:
+    r[] = BlockchainBlockResponse(kind: BlockchainBlockResponseKind.Unavailable)
+    w.later(stepDecBlockchainBlockResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlockResponse): CborValue =
+  runEnc(stepEncBlockchainBlockResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBlockResponse, v: CborValue): BlockchainBlockResponse =
+  var r: BlockchainBlockResponse
+  runDec(stepDecBlockchainBlockResponse, v, addr r)
+  r
+
+proc stepEncBlockchainBlocksEntryARBlockMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlocksEntryARBlockMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("block")
+  w.later(stepEncBlockchainBlockData, addr x.`block`, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("block")
+  inc k
+
+proc stepDecBlockchainBlocksEntryARBlockMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlocksEntryARBlockMap](dst)
+  r[] = BlockchainBlocksEntryARBlockMap()
+  let f44 = v.lookup("block").get
+  w.later(stepDecBlockchainBlockData, f44, addr r.`block`)
+
+proc toCbor*(x: BlockchainBlocksEntryARBlockMap): CborValue =
+  runEnc(stepEncBlockchainBlocksEntryARBlockMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlocksEntryARBlockMap, v: CborValue): BlockchainBlocksEntryARBlockMap =
+  var r: BlockchainBlocksEntryARBlockMap
+  runDec(stepDecBlockchainBlocksEntryARBlockMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlocksEntryARUnmappedMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlocksEntryARUnmappedMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("unmapped")
+  inc k
+  node.entries[k].key = cbor("slot")
+  node.entries[k].value = cbor(uint64(x.slot))
+  inc k
+
+proc stepDecBlockchainBlocksEntryARUnmappedMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlocksEntryARUnmappedMap](dst)
+  r[] = BlockchainBlocksEntryARUnmappedMap()
+  r.slot = uint64(v.lookup("slot").get.uint)
+
+proc toCbor*(x: BlockchainBlocksEntryARUnmappedMap): CborValue =
+  runEnc(stepEncBlockchainBlocksEntryARUnmappedMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlocksEntryARUnmappedMap, v: CborValue): BlockchainBlocksEntryARUnmappedMap =
+  var r: BlockchainBlocksEntryARUnmappedMap
+  runDec(stepDecBlockchainBlocksEntryARUnmappedMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlocksEntry*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlocksEntry](src)
+  case x.kind
+  of BlockchainBlocksEntryKind.Block:
+    w.later(stepEncBlockchainBlocksEntryARBlockMap, addr x.arm_Block, addr dst[])
+  of BlockchainBlocksEntryKind.Unmapped:
+    w.later(stepEncBlockchainBlocksEntryARUnmappedMap, addr x.arm_Unmapped, addr dst[])
+
+proc stepDecBlockchainBlocksEntry*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlocksEntry](dst)
+  case generatedSchema().arm("blockchain.blocks_entry#", v)
+  of 0:
+    r[] = BlockchainBlocksEntry(kind: BlockchainBlocksEntryKind.Unmapped)
+    w.later(stepDecBlockchainBlocksEntryARUnmappedMap, v, addr r.arm_Unmapped)
+  of 1:
+    r[] = BlockchainBlocksEntry(kind: BlockchainBlocksEntryKind.Block)
+    w.later(stepDecBlockchainBlocksEntryARBlockMap, v, addr r.arm_Block)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlocksEntry): CborValue =
+  runEnc(stepEncBlockchainBlocksEntry, addr x)
+
+proc fromChecked*(T: type BlockchainBlocksEntry, v: CborValue): BlockchainBlocksEntry =
+  var r: BlockchainBlocksEntry
+  runDec(stepDecBlockchainBlocksEntry, v, addr r)
+  r
+
+proc stepEncBlockchainBlocksRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlocksRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("from_slot")
+  node.entries[k].value = cbor(uint64(x.from_slot))
+  inc k
+  node.entries[k].key = cbor("to_slot")
+  node.entries[k].value = cbor(uint64(x.to_slot))
+  inc k
+
+proc stepDecBlockchainBlocksRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlocksRequest](dst)
+  r[] = BlockchainBlocksRequest()
+  r.from_slot = uint64(v.lookup("from_slot").get.uint)
+  r.to_slot = uint64(v.lookup("to_slot").get.uint)
+
+proc toCbor*(x: BlockchainBlocksRequest): CborValue =
+  runEnc(stepEncBlockchainBlocksRequest, addr x)
+
+proc fromChecked*(T: type BlockchainBlocksRequest, v: CborValue): BlockchainBlocksRequest =
+  var r: BlockchainBlocksRequest
+  runDec(stepDecBlockchainBlocksRequest, v, addr r)
+  r
+
+proc stepEncBlockchainBlocksResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlocksResponseAROkMap](src)
+  var n = 3
+  if x.next_slot.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("blocks")
+  let a45 = newCborArray(x.blocks.len)
+  node.entries[k].value = a45
+  for i46 in 0 ..< x.blocks.len:
+    w.later(stepEncBlockchainBlocksEntry, addr x.blocks[i46], addr a45.items[i46])
+  inc k
+  node.entries[k].key = cbor("lib_slot")
+  node.entries[k].value = cbor(uint64(x.lib_slot))
+  inc k
+  if x.next_slot.isSome:
+    node.entries[k].key = cbor("next_slot")
+    node.entries[k].value = cbor(uint64(x.next_slot.get))
+    inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainBlocksResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlocksResponseAROkMap](dst)
+  r[] = BlockchainBlocksResponseAROkMap()
+  let f47 = v.lookup("blocks").get
+  r.blocks.setLen(f47.items.len)
+  for i48 in 0 ..< f47.items.len:
+    w.later(stepDecBlockchainBlocksEntry, f47.items[i48], addr r.blocks[i48])
+  r.lib_slot = uint64(v.lookup("lib_slot").get.uint)
+  let f49 = v.lookup("next_slot")
+  if f49.isSome:
+    r.next_slot = Opt.some(uint64(f49.get.uint))
+
+proc toCbor*(x: BlockchainBlocksResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainBlocksResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlocksResponseAROkMap, v: CborValue): BlockchainBlocksResponseAROkMap =
+  var r: BlockchainBlocksResponseAROkMap
+  runDec(stepDecBlockchainBlocksResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlocksResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlocksResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainBlocksResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlocksResponseARUnavailableMap](dst)
+  r[] = BlockchainBlocksResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainBlocksResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainBlocksResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainBlocksResponseARUnavailableMap, v: CborValue): BlockchainBlocksResponseARUnavailableMap =
+  var r: BlockchainBlocksResponseARUnavailableMap
+  runDec(stepDecBlockchainBlocksResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainBlocksResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainBlocksResponse](src)
+  case x.kind
+  of BlockchainBlocksResponseKind.Ok:
+    w.later(stepEncBlockchainBlocksResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainBlocksResponseKind.Unavailable:
+    w.later(stepEncBlockchainBlocksResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainBlocksResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainBlocksResponse](dst)
+  case generatedSchema().arm("blockchain.blocks_response#", v)
+  of 0:
+    r[] = BlockchainBlocksResponse(kind: BlockchainBlocksResponseKind.Unavailable)
+    w.later(stepDecBlockchainBlocksResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainBlocksResponse(kind: BlockchainBlocksResponseKind.Ok)
+    w.later(stepDecBlockchainBlocksResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainBlocksResponse): CborValue =
+  runEnc(stepEncBlockchainBlocksResponse, addr x)
+
+proc fromChecked*(T: type BlockchainBlocksResponse, v: CborValue): BlockchainBlocksResponse =
+  var r: BlockchainBlocksResponse
+  runDec(stepDecBlockchainBlocksResponse, v, addr r)
+  r
 
 proc stepEncBlockchainChainProgressEvent*(w: var EncWork, src: pointer, dst: ptr CborValue) =
   let x {.used.} = cast[ptr BlockchainChainProgressEvent](src)
@@ -239,6 +3405,600 @@ proc toCbor*(x: BlockchainChainProgressEvent): CborValue =
 proc fromChecked*(T: type BlockchainChainProgressEvent, v: CborValue): BlockchainChainProgressEvent =
   var r: BlockchainChainProgressEvent
   runDec(stepDecBlockchainChainProgressEvent, v, addr r)
+  r
+
+proc stepEncBlockchainChannelConfigOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelConfigOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](8))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainHash(x.channel_id)
+  inc k
+  node.entries[k].key = cbor("configuration_threshold")
+  node.entries[k].value = cbor(uint64(x.configuration_threshold))
+  inc k
+  node.entries[k].key = cbor("keys")
+  let a50 = newCborArray(x.keys.len)
+  node.entries[k].value = a50
+  for i51 in 0 ..< x.keys.len:
+    a50.items[i51] = encBlockchainKey(x.keys[i51])
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("channel-config")
+  inc k
+  node.entries[k].key = cbor("parent")
+  node.entries[k].value = encBlockchainHash(x.parent)
+  inc k
+  node.entries[k].key = cbor("posting_timeframe")
+  node.entries[k].value = cbor(uint64(x.posting_timeframe))
+  inc k
+  node.entries[k].key = cbor("posting_timeout")
+  node.entries[k].value = cbor(uint64(x.posting_timeout))
+  inc k
+  node.entries[k].key = cbor("transfer_threshold")
+  node.entries[k].value = cbor(uint64(x.transfer_threshold))
+  inc k
+
+proc stepDecBlockchainChannelConfigOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelConfigOp](dst)
+  r[] = BlockchainChannelConfigOp()
+  r.channel_id = decBlockchainHash(v.lookup("channel_id").get)
+  r.configuration_threshold = uint16(v.lookup("configuration_threshold").get.uint)
+  let f52 = v.lookup("keys").get
+  r.keys.setLen(f52.items.len)
+  for i53 in 0 ..< f52.items.len:
+    r.keys[i53] = decBlockchainKey(f52.items[i53])
+  r.parent = decBlockchainHash(v.lookup("parent").get)
+  r.posting_timeframe = uint32(v.lookup("posting_timeframe").get.uint)
+  r.posting_timeout = uint32(v.lookup("posting_timeout").get.uint)
+  r.transfer_threshold = uint16(v.lookup("transfer_threshold").get.uint)
+
+proc toCbor*(x: BlockchainChannelConfigOp): CborValue =
+  runEnc(stepEncBlockchainChannelConfigOp, addr x)
+
+proc fromChecked*(T: type BlockchainChannelConfigOp, v: CborValue): BlockchainChannelConfigOp =
+  var r: BlockchainChannelConfigOp
+  runDec(stepDecBlockchainChannelConfigOp, v, addr r)
+  r
+
+proc stepEncBlockchainChannelDepositOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelDepositOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainHash(x.channel_id)
+  inc k
+  node.entries[k].key = cbor("inputs")
+  let a54 = newCborArray(x.inputs.len)
+  node.entries[k].value = a54
+  for i55 in 0 ..< x.inputs.len:
+    a54.items[i55] = encBlockchainNoteId(x.inputs[i55])
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("channel-deposit")
+  inc k
+  node.entries[k].key = cbor("metadata")
+  node.entries[k].value = cbor(x.metadata)
+  inc k
+
+proc stepDecBlockchainChannelDepositOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelDepositOp](dst)
+  r[] = BlockchainChannelDepositOp()
+  r.channel_id = decBlockchainHash(v.lookup("channel_id").get)
+  let f56 = v.lookup("inputs").get
+  r.inputs.setLen(f56.items.len)
+  for i57 in 0 ..< f56.items.len:
+    r.inputs[i57] = decBlockchainNoteId(f56.items[i57])
+  r.metadata = v.lookup("metadata").get.bytes
+
+proc toCbor*(x: BlockchainChannelDepositOp): CborValue =
+  runEnc(stepEncBlockchainChannelDepositOp, addr x)
+
+proc fromChecked*(T: type BlockchainChannelDepositOp, v: CborValue): BlockchainChannelDepositOp =
+  var r: BlockchainChannelDepositOp
+  runDec(stepDecBlockchainChannelDepositOp, v, addr r)
+  r
+
+proc stepEncBlockchainChannelInscribeOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelInscribeOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainHash(x.channel_id)
+  inc k
+  node.entries[k].key = cbor("inscription")
+  node.entries[k].value = cbor(x.inscription)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("channel-inscribe")
+  inc k
+  node.entries[k].key = cbor("parent")
+  node.entries[k].value = encBlockchainHash(x.parent)
+  inc k
+  node.entries[k].key = cbor("signer")
+  node.entries[k].value = encBlockchainKey(x.signer)
+  inc k
+
+proc stepDecBlockchainChannelInscribeOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelInscribeOp](dst)
+  r[] = BlockchainChannelInscribeOp()
+  r.channel_id = decBlockchainHash(v.lookup("channel_id").get)
+  r.inscription = v.lookup("inscription").get.bytes
+  r.parent = decBlockchainHash(v.lookup("parent").get)
+  r.signer = decBlockchainKey(v.lookup("signer").get)
+
+proc toCbor*(x: BlockchainChannelInscribeOp): CborValue =
+  runEnc(stepEncBlockchainChannelInscribeOp, addr x)
+
+proc fromChecked*(T: type BlockchainChannelInscribeOp, v: CborValue): BlockchainChannelInscribeOp =
+  var r: BlockchainChannelInscribeOp
+  runDec(stepDecBlockchainChannelInscribeOp, v, addr r)
+  r
+
+proc stepEncBlockchainChannelMultiSigProof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelMultiSigProof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("channel-multi-sig")
+  inc k
+  node.entries[k].key = cbor("signatures")
+  let a58 = newCborArray(x.signatures.len)
+  node.entries[k].value = a58
+  for i59 in 0 ..< x.signatures.len:
+    w.later(stepEncBlockchainChannelSignature, addr x.signatures[i59], addr a58.items[i59])
+  inc k
+
+proc stepDecBlockchainChannelMultiSigProof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelMultiSigProof](dst)
+  r[] = BlockchainChannelMultiSigProof()
+  let f60 = v.lookup("signatures").get
+  r.signatures.setLen(f60.items.len)
+  for i61 in 0 ..< f60.items.len:
+    w.later(stepDecBlockchainChannelSignature, f60.items[i61], addr r.signatures[i61])
+
+proc toCbor*(x: BlockchainChannelMultiSigProof): CborValue =
+  runEnc(stepEncBlockchainChannelMultiSigProof, addr x)
+
+proc fromChecked*(T: type BlockchainChannelMultiSigProof, v: CborValue): BlockchainChannelMultiSigProof =
+  var r: BlockchainChannelMultiSigProof
+  runDec(stepDecBlockchainChannelMultiSigProof, v, addr r)
+  r
+
+proc stepEncBlockchainChannelSignature*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelSignature](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("key_index")
+  node.entries[k].value = cbor(uint64(x.key_index))
+  inc k
+  node.entries[k].key = cbor("signature")
+  node.entries[k].value = encBlockchainSignature(x.signature)
+  inc k
+
+proc stepDecBlockchainChannelSignature*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelSignature](dst)
+  r[] = BlockchainChannelSignature()
+  r.key_index = uint16(v.lookup("key_index").get.uint)
+  r.signature = decBlockchainSignature(v.lookup("signature").get)
+
+proc toCbor*(x: BlockchainChannelSignature): CborValue =
+  runEnc(stepEncBlockchainChannelSignature, addr x)
+
+proc fromChecked*(T: type BlockchainChannelSignature, v: CborValue): BlockchainChannelSignature =
+  var r: BlockchainChannelSignature
+  runDec(stepDecBlockchainChannelSignature, v, addr r)
+  r
+
+proc stepEncBlockchainChannelStateRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelStateRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainHash(x.channel_id)
+  inc k
+
+proc stepDecBlockchainChannelStateRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelStateRequest](dst)
+  r[] = BlockchainChannelStateRequest()
+  r.channel_id = decBlockchainHash(v.lookup("channel_id").get)
+
+proc toCbor*(x: BlockchainChannelStateRequest): CborValue =
+  runEnc(stepEncBlockchainChannelStateRequest, addr x)
+
+proc fromChecked*(T: type BlockchainChannelStateRequest, v: CborValue): BlockchainChannelStateRequest =
+  var r: BlockchainChannelStateRequest
+  runDec(stepDecBlockchainChannelStateRequest, v, addr r)
+  r
+
+proc stepEncBlockchainChannelStateResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelStateResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainChannelStateResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelStateResponseARNotFoundMap](dst)
+  r[] = BlockchainChannelStateResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainChannelStateResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainChannelStateResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainChannelStateResponseARNotFoundMap, v: CborValue): BlockchainChannelStateResponseARNotFoundMap =
+  var r: BlockchainChannelStateResponseARNotFoundMap
+  runDec(stepDecBlockchainChannelStateResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainChannelStateResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelStateResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](11))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("accredited_keys")
+  let a62 = newCborArray(x.accredited_keys.len)
+  node.entries[k].value = a62
+  for i63 in 0 ..< x.accredited_keys.len:
+    a62.items[i63] = encBlockchainKey(x.accredited_keys[i63])
+  inc k
+  node.entries[k].key = cbor("config_tip_hash")
+  node.entries[k].value = encBlockchainHash(x.config_tip_hash)
+  inc k
+  node.entries[k].key = cbor("configuration_threshold")
+  node.entries[k].value = cbor(uint64(x.configuration_threshold))
+  inc k
+  node.entries[k].key = cbor("posting_timeframe")
+  node.entries[k].value = cbor(uint64(x.posting_timeframe))
+  inc k
+  node.entries[k].key = cbor("posting_timeout")
+  node.entries[k].value = cbor(uint64(x.posting_timeout))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("tip_message")
+  node.entries[k].value = encBlockchainHash(x.tip_message)
+  inc k
+  node.entries[k].key = cbor("tip_sequencer")
+  node.entries[k].value = cbor(uint64(x.tip_sequencer))
+  inc k
+  node.entries[k].key = cbor("tip_sequencer_starting_slot")
+  node.entries[k].value = cbor(uint64(x.tip_sequencer_starting_slot))
+  inc k
+  node.entries[k].key = cbor("tip_slot")
+  node.entries[k].value = cbor(uint64(x.tip_slot))
+  inc k
+  node.entries[k].key = cbor("transfer_threshold")
+  node.entries[k].value = cbor(uint64(x.transfer_threshold))
+  inc k
+
+proc stepDecBlockchainChannelStateResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelStateResponseAROkMap](dst)
+  r[] = BlockchainChannelStateResponseAROkMap()
+  let f64 = v.lookup("accredited_keys").get
+  r.accredited_keys.setLen(f64.items.len)
+  for i65 in 0 ..< f64.items.len:
+    r.accredited_keys[i65] = decBlockchainKey(f64.items[i65])
+  r.config_tip_hash = decBlockchainHash(v.lookup("config_tip_hash").get)
+  r.configuration_threshold = uint16(v.lookup("configuration_threshold").get.uint)
+  r.posting_timeframe = uint32(v.lookup("posting_timeframe").get.uint)
+  r.posting_timeout = uint32(v.lookup("posting_timeout").get.uint)
+  r.tip_message = decBlockchainHash(v.lookup("tip_message").get)
+  r.tip_sequencer = uint16(v.lookup("tip_sequencer").get.uint)
+  r.tip_sequencer_starting_slot = uint64(v.lookup("tip_sequencer_starting_slot").get.uint)
+  r.tip_slot = uint64(v.lookup("tip_slot").get.uint)
+  r.transfer_threshold = uint16(v.lookup("transfer_threshold").get.uint)
+
+proc toCbor*(x: BlockchainChannelStateResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainChannelStateResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainChannelStateResponseAROkMap, v: CborValue): BlockchainChannelStateResponseAROkMap =
+  var r: BlockchainChannelStateResponseAROkMap
+  runDec(stepDecBlockchainChannelStateResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainChannelStateResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelStateResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainChannelStateResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelStateResponseARUnavailableMap](dst)
+  r[] = BlockchainChannelStateResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainChannelStateResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainChannelStateResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainChannelStateResponseARUnavailableMap, v: CborValue): BlockchainChannelStateResponseARUnavailableMap =
+  var r: BlockchainChannelStateResponseARUnavailableMap
+  runDec(stepDecBlockchainChannelStateResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainChannelStateResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelStateResponse](src)
+  case x.kind
+  of BlockchainChannelStateResponseKind.Not_found:
+    w.later(stepEncBlockchainChannelStateResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainChannelStateResponseKind.Ok:
+    w.later(stepEncBlockchainChannelStateResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainChannelStateResponseKind.Unavailable:
+    w.later(stepEncBlockchainChannelStateResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainChannelStateResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelStateResponse](dst)
+  case generatedSchema().arm("blockchain.channel_state_response#", v)
+  of 0:
+    r[] = BlockchainChannelStateResponse(kind: BlockchainChannelStateResponseKind.Not_found)
+    w.later(stepDecBlockchainChannelStateResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainChannelStateResponse(kind: BlockchainChannelStateResponseKind.Unavailable)
+    w.later(stepDecBlockchainChannelStateResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 2:
+    r[] = BlockchainChannelStateResponse(kind: BlockchainChannelStateResponseKind.Ok)
+    w.later(stepDecBlockchainChannelStateResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainChannelStateResponse): CborValue =
+  runEnc(stepEncBlockchainChannelStateResponse, addr x)
+
+proc fromChecked*(T: type BlockchainChannelStateResponse, v: CborValue): BlockchainChannelStateResponse =
+  var r: BlockchainChannelStateResponse
+  runDec(stepDecBlockchainChannelStateResponse, v, addr r)
+  r
+
+proc stepEncBlockchainChannelTransferOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelTransferOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainHash(x.channel_id)
+  inc k
+  node.entries[k].key = cbor("inputs")
+  let a66 = newCborArray(x.inputs.len)
+  node.entries[k].value = a66
+  for i67 in 0 ..< x.inputs.len:
+    a66.items[i67] = encBlockchainNoteId(x.inputs[i67])
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("channel-transfer")
+  inc k
+  node.entries[k].key = cbor("outputs")
+  let a70 = newCborArray(x.outputs.len)
+  node.entries[k].value = a70
+  for i71 in 0 ..< x.outputs.len:
+    w.later(stepEncBlockchainNote, addr x.outputs[i71], addr a70.items[i71])
+  inc k
+
+proc stepDecBlockchainChannelTransferOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelTransferOp](dst)
+  r[] = BlockchainChannelTransferOp()
+  r.channel_id = decBlockchainHash(v.lookup("channel_id").get)
+  let f68 = v.lookup("inputs").get
+  r.inputs.setLen(f68.items.len)
+  for i69 in 0 ..< f68.items.len:
+    r.inputs[i69] = decBlockchainNoteId(f68.items[i69])
+  let f72 = v.lookup("outputs").get
+  r.outputs.setLen(f72.items.len)
+  for i73 in 0 ..< f72.items.len:
+    w.later(stepDecBlockchainNote, f72.items[i73], addr r.outputs[i73])
+
+proc toCbor*(x: BlockchainChannelTransferOp): CborValue =
+  runEnc(stepEncBlockchainChannelTransferOp, addr x)
+
+proc fromChecked*(T: type BlockchainChannelTransferOp, v: CborValue): BlockchainChannelTransferOp =
+  var r: BlockchainChannelTransferOp
+  runDec(stepDecBlockchainChannelTransferOp, v, addr r)
+  r
+
+proc stepEncBlockchainChannelWithdrawOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainChannelWithdrawOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainHash(x.channel_id)
+  inc k
+  node.entries[k].key = cbor("inputs")
+  let a74 = newCborArray(x.inputs.len)
+  node.entries[k].value = a74
+  for i75 in 0 ..< x.inputs.len:
+    a74.items[i75] = encBlockchainNoteId(x.inputs[i75])
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("channel-withdraw")
+  inc k
+
+proc stepDecBlockchainChannelWithdrawOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainChannelWithdrawOp](dst)
+  r[] = BlockchainChannelWithdrawOp()
+  r.channel_id = decBlockchainHash(v.lookup("channel_id").get)
+  let f76 = v.lookup("inputs").get
+  r.inputs.setLen(f76.items.len)
+  for i77 in 0 ..< f76.items.len:
+    r.inputs[i77] = decBlockchainNoteId(f76.items[i77])
+
+proc toCbor*(x: BlockchainChannelWithdrawOp): CborValue =
+  runEnc(stepEncBlockchainChannelWithdrawOp, addr x)
+
+proc fromChecked*(T: type BlockchainChannelWithdrawOp, v: CborValue): BlockchainChannelWithdrawOp =
+  var r: BlockchainChannelWithdrawOp
+  runDec(stepDecBlockchainChannelWithdrawOp, v, addr r)
+  r
+
+proc stepEncBlockchainClaimableVoucher*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainClaimableVoucher](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("commitment")
+  node.entries[k].value = encBlockchainHash(x.commitment)
+  inc k
+  node.entries[k].key = cbor("nullifier")
+  node.entries[k].value = encBlockchainHash(x.nullifier)
+  inc k
+
+proc stepDecBlockchainClaimableVoucher*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainClaimableVoucher](dst)
+  r[] = BlockchainClaimableVoucher()
+  r.commitment = decBlockchainHash(v.lookup("commitment").get)
+  r.nullifier = decBlockchainHash(v.lookup("nullifier").get)
+
+proc toCbor*(x: BlockchainClaimableVoucher): CborValue =
+  runEnc(stepEncBlockchainClaimableVoucher, addr x)
+
+proc fromChecked*(T: type BlockchainClaimableVoucher, v: CborValue): BlockchainClaimableVoucher =
+  var r: BlockchainClaimableVoucher
+  runDec(stepDecBlockchainClaimableVoucher, v, addr r)
+  r
+
+proc stepEncBlockchainClaimableVouchersRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainClaimableVouchersRequest](src)
+  var n = 0
+  if x.tip.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.tip.isSome:
+    node.entries[k].key = cbor("tip")
+    node.entries[k].value = encBlockchainHeaderId(x.tip.get)
+    inc k
+
+proc stepDecBlockchainClaimableVouchersRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainClaimableVouchersRequest](dst)
+  r[] = BlockchainClaimableVouchersRequest()
+  let f78 = v.lookup("tip")
+  if f78.isSome:
+    r.tip = Opt.some(decBlockchainHeaderId(f78.get))
+
+proc toCbor*(x: BlockchainClaimableVouchersRequest): CborValue =
+  runEnc(stepEncBlockchainClaimableVouchersRequest, addr x)
+
+proc fromChecked*(T: type BlockchainClaimableVouchersRequest, v: CborValue): BlockchainClaimableVouchersRequest =
+  var r: BlockchainClaimableVouchersRequest
+  runDec(stepDecBlockchainClaimableVouchersRequest, v, addr r)
+  r
+
+proc stepEncBlockchainClaimableVouchersResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainClaimableVouchersResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("reward_amount")
+  node.entries[k].value = cbor(uint64(x.reward_amount))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainHeaderId(x.tip)
+  inc k
+  node.entries[k].key = cbor("total_claimable")
+  node.entries[k].value = cbor(uint64(x.total_claimable))
+  inc k
+  node.entries[k].key = cbor("vouchers")
+  let a79 = newCborArray(x.vouchers.len)
+  node.entries[k].value = a79
+  for i80 in 0 ..< x.vouchers.len:
+    w.later(stepEncBlockchainClaimableVoucher, addr x.vouchers[i80], addr a79.items[i80])
+  inc k
+
+proc stepDecBlockchainClaimableVouchersResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainClaimableVouchersResponseAROkMap](dst)
+  r[] = BlockchainClaimableVouchersResponseAROkMap()
+  r.reward_amount = uint64(v.lookup("reward_amount").get.uint)
+  r.tip = decBlockchainHeaderId(v.lookup("tip").get)
+  r.total_claimable = uint64(v.lookup("total_claimable").get.uint)
+  let f81 = v.lookup("vouchers").get
+  r.vouchers.setLen(f81.items.len)
+  for i82 in 0 ..< f81.items.len:
+    w.later(stepDecBlockchainClaimableVoucher, f81.items[i82], addr r.vouchers[i82])
+
+proc toCbor*(x: BlockchainClaimableVouchersResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainClaimableVouchersResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainClaimableVouchersResponseAROkMap, v: CborValue): BlockchainClaimableVouchersResponseAROkMap =
+  var r: BlockchainClaimableVouchersResponseAROkMap
+  runDec(stepDecBlockchainClaimableVouchersResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainClaimableVouchersResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainClaimableVouchersResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainClaimableVouchersResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainClaimableVouchersResponseARUnavailableMap](dst)
+  r[] = BlockchainClaimableVouchersResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainClaimableVouchersResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainClaimableVouchersResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainClaimableVouchersResponseARUnavailableMap, v: CborValue): BlockchainClaimableVouchersResponseARUnavailableMap =
+  var r: BlockchainClaimableVouchersResponseARUnavailableMap
+  runDec(stepDecBlockchainClaimableVouchersResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainClaimableVouchersResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainClaimableVouchersResponse](src)
+  case x.kind
+  of BlockchainClaimableVouchersResponseKind.Ok:
+    w.later(stepEncBlockchainClaimableVouchersResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainClaimableVouchersResponseKind.Unavailable:
+    w.later(stepEncBlockchainClaimableVouchersResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainClaimableVouchersResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainClaimableVouchersResponse](dst)
+  case generatedSchema().arm("blockchain.claimable_vouchers_response#", v)
+  of 0:
+    r[] = BlockchainClaimableVouchersResponse(kind: BlockchainClaimableVouchersResponseKind.Unavailable)
+    w.later(stepDecBlockchainClaimableVouchersResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainClaimableVouchersResponse(kind: BlockchainClaimableVouchersResponseKind.Ok)
+    w.later(stepDecBlockchainClaimableVouchersResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainClaimableVouchersResponse): CborValue =
+  runEnc(stepEncBlockchainClaimableVouchersResponse, addr x)
+
+proc fromChecked*(T: type BlockchainClaimableVouchersResponse, v: CborValue): BlockchainClaimableVouchersResponse =
+  var r: BlockchainClaimableVouchersResponse
+  runDec(stepDecBlockchainClaimableVouchersResponse, v, addr r)
   r
 
 proc encBlockchainCode*(x: BlockchainCode): CborValue =
@@ -323,8 +4083,8 @@ proc stepDecBlockchainCryptarchiaInfoResponseAROkMap*(w: var DecWork, v: CborVal
   r[] = BlockchainCryptarchiaInfoResponseAROkMap()
   r.height = uint64(v.lookup("height").get.uint)
   r.lib = decBlockchainHeaderId(v.lookup("lib").get)
-  let f1 = v.lookup("mode").get
-  w.later(stepDecBlockchainCryptarchiaInfoResponseAROkModeChoice, f1, addr r.mode)
+  let f83 = v.lookup("mode").get
+  w.later(stepDecBlockchainCryptarchiaInfoResponseAROkModeChoice, f83, addr r.mode)
   r.slot = uint64(v.lookup("slot").get.uint)
   r.tip = decBlockchainHeaderId(v.lookup("tip").get)
 
@@ -393,11 +4153,892 @@ proc fromChecked*(T: type BlockchainCryptarchiaInfoResponse, v: CborValue): Bloc
   runDec(stepDecBlockchainCryptarchiaInfoResponse, v, addr r)
   r
 
+proc stepEncBlockchainDeclarationState*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainDeclarationState](src)
+  case x.kind
+  of BlockchainDeclarationStateKind.Activating:
+    dst[] = cbor("activating")
+  of BlockchainDeclarationStateKind.Active:
+    dst[] = cbor("active")
+  of BlockchainDeclarationStateKind.Inactive:
+    dst[] = cbor("inactive")
+  of BlockchainDeclarationStateKind.Not_declared:
+    dst[] = cbor("not-declared")
+  of BlockchainDeclarationStateKind.Pending:
+    dst[] = cbor("pending")
+  of BlockchainDeclarationStateKind.Withdrawn:
+    dst[] = cbor("withdrawn")
+
+proc stepDecBlockchainDeclarationState*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainDeclarationState](dst)
+  case generatedSchema().arm("blockchain.declaration_state#", v)
+  of 0:
+    r[] = BlockchainDeclarationState(kind: BlockchainDeclarationStateKind.Active)
+  of 1:
+    r[] = BlockchainDeclarationState(kind: BlockchainDeclarationStateKind.Pending)
+  of 2:
+    r[] = BlockchainDeclarationState(kind: BlockchainDeclarationStateKind.Inactive)
+  of 3:
+    r[] = BlockchainDeclarationState(kind: BlockchainDeclarationStateKind.Withdrawn)
+  of 4:
+    r[] = BlockchainDeclarationState(kind: BlockchainDeclarationStateKind.Activating)
+  of 5:
+    r[] = BlockchainDeclarationState(kind: BlockchainDeclarationStateKind.Not_declared)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainDeclarationState): CborValue =
+  runEnc(stepEncBlockchainDeclarationState, addr x)
+
+proc fromChecked*(T: type BlockchainDeclarationState, v: CborValue): BlockchainDeclarationState =
+  var r: BlockchainDeclarationState
+  runDec(stepDecBlockchainDeclarationState, v, addr r)
+  r
+
+proc stepEncBlockchainDeploymentInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainDeploymentInfoRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainDeploymentInfoRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainDeploymentInfoRequest](dst)
+  r[] = BlockchainDeploymentInfoRequest()
+
+proc toCbor*(x: BlockchainDeploymentInfoRequest): CborValue =
+  runEnc(stepEncBlockchainDeploymentInfoRequest, addr x)
+
+proc fromChecked*(T: type BlockchainDeploymentInfoRequest, v: CborValue): BlockchainDeploymentInfoRequest =
+  var r: BlockchainDeploymentInfoRequest
+  runDec(stepDecBlockchainDeploymentInfoRequest, v, addr r)
+  r
+
+proc stepEncBlockchainDeploymentInfoResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainDeploymentInfoResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("chain_id")
+  node.entries[k].value = cbor(x.chain_id)
+  inc k
+  node.entries[k].key = cbor("genesis_time")
+  node.entries[k].value = cbor(uint64(x.genesis_time))
+  inc k
+  node.entries[k].key = cbor("node_version")
+  node.entries[k].value = cbor(x.node_version)
+  inc k
+  node.entries[k].key = cbor("protocol_names")
+  w.later(stepEncBlockchainProtocolNames, addr x.protocol_names, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainDeploymentInfoResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainDeploymentInfoResponseAROkMap](dst)
+  r[] = BlockchainDeploymentInfoResponseAROkMap()
+  r.chain_id = v.lookup("chain_id").get.text
+  r.genesis_time = uint32(v.lookup("genesis_time").get.uint)
+  r.node_version = v.lookup("node_version").get.text
+  let f84 = v.lookup("protocol_names").get
+  w.later(stepDecBlockchainProtocolNames, f84, addr r.protocol_names)
+
+proc toCbor*(x: BlockchainDeploymentInfoResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainDeploymentInfoResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainDeploymentInfoResponseAROkMap, v: CborValue): BlockchainDeploymentInfoResponseAROkMap =
+  var r: BlockchainDeploymentInfoResponseAROkMap
+  runDec(stepDecBlockchainDeploymentInfoResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainDeploymentInfoResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainDeploymentInfoResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainDeploymentInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainDeploymentInfoResponseARUnavailableMap](dst)
+  r[] = BlockchainDeploymentInfoResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainDeploymentInfoResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainDeploymentInfoResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainDeploymentInfoResponseARUnavailableMap, v: CborValue): BlockchainDeploymentInfoResponseARUnavailableMap =
+  var r: BlockchainDeploymentInfoResponseARUnavailableMap
+  runDec(stepDecBlockchainDeploymentInfoResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainDeploymentInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainDeploymentInfoResponse](src)
+  case x.kind
+  of BlockchainDeploymentInfoResponseKind.Ok:
+    w.later(stepEncBlockchainDeploymentInfoResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainDeploymentInfoResponseKind.Unavailable:
+    w.later(stepEncBlockchainDeploymentInfoResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainDeploymentInfoResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainDeploymentInfoResponse](dst)
+  case generatedSchema().arm("blockchain.deployment_info_response#", v)
+  of 0:
+    r[] = BlockchainDeploymentInfoResponse(kind: BlockchainDeploymentInfoResponseKind.Unavailable)
+    w.later(stepDecBlockchainDeploymentInfoResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainDeploymentInfoResponse(kind: BlockchainDeploymentInfoResponseKind.Ok)
+    w.later(stepDecBlockchainDeploymentInfoResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainDeploymentInfoResponse): CborValue =
+  runEnc(stepEncBlockchainDeploymentInfoResponse, addr x)
+
+proc fromChecked*(T: type BlockchainDeploymentInfoResponse, v: CborValue): BlockchainDeploymentInfoResponse =
+  var r: BlockchainDeploymentInfoResponse
+  runDec(stepDecBlockchainDeploymentInfoResponse, v, addr r)
+  r
+
+proc stepEncBlockchainDeposit*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainDeposit](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](7))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("amount")
+  node.entries[k].value = cbor(uint64(x.amount))
+  inc k
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainHash(x.channel_id)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("deposit")
+  inc k
+  node.entries[k].key = cbor("metadata")
+  node.entries[k].value = cbor(x.metadata)
+  inc k
+  node.entries[k].key = cbor("notes")
+  let a85 = newCborArray(x.notes.len)
+  node.entries[k].value = a85
+  for i86 in 0 ..< x.notes.len:
+    w.later(stepEncBlockchainDepositNote, addr x.notes[i86], addr a85.items[i86])
+  inc k
+  node.entries[k].key = cbor("op_id")
+  node.entries[k].value = encBlockchainHash(x.op_id)
+  inc k
+  node.entries[k].key = cbor("tx_hash")
+  node.entries[k].value = encBlockchainHash(x.tx_hash)
+  inc k
+
+proc stepDecBlockchainDeposit*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainDeposit](dst)
+  r[] = BlockchainDeposit()
+  r.amount = uint64(v.lookup("amount").get.uint)
+  r.channel_id = decBlockchainHash(v.lookup("channel_id").get)
+  r.metadata = v.lookup("metadata").get.bytes
+  let f87 = v.lookup("notes").get
+  r.notes.setLen(f87.items.len)
+  for i88 in 0 ..< f87.items.len:
+    w.later(stepDecBlockchainDepositNote, f87.items[i88], addr r.notes[i88])
+  r.op_id = decBlockchainHash(v.lookup("op_id").get)
+  r.tx_hash = decBlockchainHash(v.lookup("tx_hash").get)
+
+proc toCbor*(x: BlockchainDeposit): CborValue =
+  runEnc(stepEncBlockchainDeposit, addr x)
+
+proc fromChecked*(T: type BlockchainDeposit, v: CborValue): BlockchainDeposit =
+  var r: BlockchainDeposit
+  runDec(stepDecBlockchainDeposit, v, addr r)
+  r
+
+proc stepEncBlockchainDepositNote*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainDepositNote](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("note_id")
+  node.entries[k].value = encBlockchainNoteId(x.note_id)
+  inc k
+  node.entries[k].key = cbor("public_key")
+  node.entries[k].value = encBlockchainKey(x.public_key)
+  inc k
+  node.entries[k].key = cbor("value")
+  node.entries[k].value = cbor(uint64(x.value))
+  inc k
+
+proc stepDecBlockchainDepositNote*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainDepositNote](dst)
+  r[] = BlockchainDepositNote()
+  r.note_id = decBlockchainNoteId(v.lookup("note_id").get)
+  r.public_key = decBlockchainKey(v.lookup("public_key").get)
+  r.value = uint64(v.lookup("value").get.uint)
+
+proc toCbor*(x: BlockchainDepositNote): CborValue =
+  runEnc(stepEncBlockchainDepositNote, addr x)
+
+proc fromChecked*(T: type BlockchainDepositNote, v: CborValue): BlockchainDepositNote =
+  var r: BlockchainDepositNote
+  runDec(stepDecBlockchainDepositNote, v, addr r)
+  r
+
+proc stepEncBlockchainEd25519Proof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainEd25519Proof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("ed25519")
+  inc k
+  node.entries[k].key = cbor("signature")
+  node.entries[k].value = encBlockchainSignature(x.signature)
+  inc k
+
+proc stepDecBlockchainEd25519Proof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainEd25519Proof](dst)
+  r[] = BlockchainEd25519Proof()
+  r.signature = decBlockchainSignature(v.lookup("signature").get)
+
+proc toCbor*(x: BlockchainEd25519Proof): CborValue =
+  runEnc(stepEncBlockchainEd25519Proof, addr x)
+
+proc fromChecked*(T: type BlockchainEd25519Proof, v: CborValue): BlockchainEd25519Proof =
+  var r: BlockchainEd25519Proof
+  runDec(stepDecBlockchainEd25519Proof, v, addr r)
+  r
+
+proc stepEncBlockchainEraTiming*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainEraTiming](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("first_epoch")
+  node.entries[k].value = cbor(uint64(x.first_epoch))
+  inc k
+  node.entries[k].key = cbor("slot_duration_ms")
+  node.entries[k].value = cbor(uint64(x.slot_duration_ms))
+  inc k
+  node.entries[k].key = cbor("slots_per_epoch")
+  node.entries[k].value = cbor(uint64(x.slots_per_epoch))
+  inc k
+
+proc stepDecBlockchainEraTiming*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainEraTiming](dst)
+  r[] = BlockchainEraTiming()
+  r.first_epoch = uint32(v.lookup("first_epoch").get.uint)
+  r.slot_duration_ms = uint64(v.lookup("slot_duration_ms").get.uint)
+  r.slots_per_epoch = uint64(v.lookup("slots_per_epoch").get.uint)
+
+proc toCbor*(x: BlockchainEraTiming): CborValue =
+  runEnc(stepEncBlockchainEraTiming, addr x)
+
+proc fromChecked*(T: type BlockchainEraTiming, v: CborValue): BlockchainEraTiming =
+  var r: BlockchainEraTiming
+  runDec(stepDecBlockchainEraTiming, v, addr r)
+  r
+
+proc stepEncBlockchainForkDigestRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainForkDigestRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainForkDigestRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainForkDigestRequest](dst)
+  r[] = BlockchainForkDigestRequest()
+
+proc toCbor*(x: BlockchainForkDigestRequest): CborValue =
+  runEnc(stepEncBlockchainForkDigestRequest, addr x)
+
+proc fromChecked*(T: type BlockchainForkDigestRequest, v: CborValue): BlockchainForkDigestRequest =
+  var r: BlockchainForkDigestRequest
+  runDec(stepDecBlockchainForkDigestRequest, v, addr r)
+  r
+
+proc stepEncBlockchainForkDigestResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainForkDigestResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("fork_digest")
+  node.entries[k].value = cbor(x.fork_digest)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainForkDigestResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainForkDigestResponseAROkMap](dst)
+  r[] = BlockchainForkDigestResponseAROkMap()
+  r.fork_digest = v.lookup("fork_digest").get.bytes
+
+proc toCbor*(x: BlockchainForkDigestResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainForkDigestResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainForkDigestResponseAROkMap, v: CborValue): BlockchainForkDigestResponseAROkMap =
+  var r: BlockchainForkDigestResponseAROkMap
+  runDec(stepDecBlockchainForkDigestResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainForkDigestResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainForkDigestResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainForkDigestResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainForkDigestResponseARUnavailableMap](dst)
+  r[] = BlockchainForkDigestResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainForkDigestResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainForkDigestResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainForkDigestResponseARUnavailableMap, v: CborValue): BlockchainForkDigestResponseARUnavailableMap =
+  var r: BlockchainForkDigestResponseARUnavailableMap
+  runDec(stepDecBlockchainForkDigestResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainForkDigestResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainForkDigestResponse](src)
+  case x.kind
+  of BlockchainForkDigestResponseKind.Ok:
+    w.later(stepEncBlockchainForkDigestResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainForkDigestResponseKind.Unavailable:
+    w.later(stepEncBlockchainForkDigestResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainForkDigestResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainForkDigestResponse](dst)
+  case generatedSchema().arm("blockchain.fork_digest_response#", v)
+  of 0:
+    r[] = BlockchainForkDigestResponse(kind: BlockchainForkDigestResponseKind.Ok)
+    w.later(stepDecBlockchainForkDigestResponseAROkMap, v, addr r.arm_Ok)
+  of 1:
+    r[] = BlockchainForkDigestResponse(kind: BlockchainForkDigestResponseKind.Unavailable)
+    w.later(stepDecBlockchainForkDigestResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainForkDigestResponse): CborValue =
+  runEnc(stepEncBlockchainForkDigestResponse, addr x)
+
+proc fromChecked*(T: type BlockchainForkDigestResponse, v: CborValue): BlockchainForkDigestResponse =
+  var r: BlockchainForkDigestResponse
+  runDec(stepDecBlockchainForkDigestResponse, v, addr r)
+  r
+
+proc stepEncBlockchainGroth16Proof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainGroth16Proof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("pi_a")
+  node.entries[k].value = cbor(x.pi_a)
+  inc k
+  node.entries[k].key = cbor("pi_b")
+  node.entries[k].value = cbor(x.pi_b)
+  inc k
+  node.entries[k].key = cbor("pi_c")
+  node.entries[k].value = cbor(x.pi_c)
+  inc k
+
+proc stepDecBlockchainGroth16Proof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainGroth16Proof](dst)
+  r[] = BlockchainGroth16Proof()
+  r.pi_a = v.lookup("pi_a").get.bytes
+  r.pi_b = v.lookup("pi_b").get.bytes
+  r.pi_c = v.lookup("pi_c").get.bytes
+
+proc toCbor*(x: BlockchainGroth16Proof): CborValue =
+  runEnc(stepEncBlockchainGroth16Proof, addr x)
+
+proc fromChecked*(T: type BlockchainGroth16Proof, v: CborValue): BlockchainGroth16Proof =
+  var r: BlockchainGroth16Proof
+  runDec(stepDecBlockchainGroth16Proof, v, addr r)
+  r
+
+proc encBlockchainHash*(x: BlockchainHash): CborValue =
+  cbor(x)
+
+proc decBlockchainHash*(v: CborValue): BlockchainHash =
+  v.bytes
+
+proc stepEncBlockchainHeader*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainHeader](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("body_root")
+  node.entries[k].value = encBlockchainHash(x.body_root)
+  inc k
+  node.entries[k].key = cbor("leader_proof")
+  w.later(stepEncBlockchainLeaderProof, addr x.leader_proof, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("parent")
+  node.entries[k].value = encBlockchainHeaderId(x.parent)
+  inc k
+  node.entries[k].key = cbor("slot")
+  node.entries[k].value = cbor(uint64(x.slot))
+  inc k
+
+proc stepDecBlockchainHeader*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainHeader](dst)
+  r[] = BlockchainHeader()
+  r.body_root = decBlockchainHash(v.lookup("body_root").get)
+  let f89 = v.lookup("leader_proof").get
+  w.later(stepDecBlockchainLeaderProof, f89, addr r.leader_proof)
+  r.parent = decBlockchainHeaderId(v.lookup("parent").get)
+  r.slot = uint64(v.lookup("slot").get.uint)
+
+proc toCbor*(x: BlockchainHeader): CborValue =
+  runEnc(stepEncBlockchainHeader, addr x)
+
+proc fromChecked*(T: type BlockchainHeader, v: CborValue): BlockchainHeader =
+  var r: BlockchainHeader
+  runDec(stepDecBlockchainHeader, v, addr r)
+  r
+
 proc encBlockchainHeaderId*(x: BlockchainHeaderId): CborValue =
   cbor(x)
 
 proc decBlockchainHeaderId*(v: CborValue): BlockchainHeaderId =
   v.bytes
+
+proc encBlockchainKey*(x: BlockchainKey): CborValue =
+  cbor(x)
+
+proc decBlockchainKey*(v: CborValue): BlockchainKey =
+  v.bytes
+
+proc stepEncBlockchainKnownAddressesRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainKnownAddressesRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainKnownAddressesRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainKnownAddressesRequest](dst)
+  r[] = BlockchainKnownAddressesRequest()
+
+proc toCbor*(x: BlockchainKnownAddressesRequest): CborValue =
+  runEnc(stepEncBlockchainKnownAddressesRequest, addr x)
+
+proc fromChecked*(T: type BlockchainKnownAddressesRequest, v: CborValue): BlockchainKnownAddressesRequest =
+  var r: BlockchainKnownAddressesRequest
+  runDec(stepDecBlockchainKnownAddressesRequest, v, addr r)
+  r
+
+proc stepEncBlockchainKnownAddressesResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainKnownAddressesResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("addresses")
+  let a90 = newCborArray(x.addresses.len)
+  node.entries[k].value = a90
+  for i91 in 0 ..< x.addresses.len:
+    a90.items[i91] = encBlockchainKey(x.addresses[i91])
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainKnownAddressesResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainKnownAddressesResponseAROkMap](dst)
+  r[] = BlockchainKnownAddressesResponseAROkMap()
+  let f92 = v.lookup("addresses").get
+  r.addresses.setLen(f92.items.len)
+  for i93 in 0 ..< f92.items.len:
+    r.addresses[i93] = decBlockchainKey(f92.items[i93])
+
+proc toCbor*(x: BlockchainKnownAddressesResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainKnownAddressesResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainKnownAddressesResponseAROkMap, v: CborValue): BlockchainKnownAddressesResponseAROkMap =
+  var r: BlockchainKnownAddressesResponseAROkMap
+  runDec(stepDecBlockchainKnownAddressesResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainKnownAddressesResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainKnownAddressesResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainKnownAddressesResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainKnownAddressesResponseARUnavailableMap](dst)
+  r[] = BlockchainKnownAddressesResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainKnownAddressesResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainKnownAddressesResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainKnownAddressesResponseARUnavailableMap, v: CborValue): BlockchainKnownAddressesResponseARUnavailableMap =
+  var r: BlockchainKnownAddressesResponseARUnavailableMap
+  runDec(stepDecBlockchainKnownAddressesResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainKnownAddressesResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainKnownAddressesResponse](src)
+  case x.kind
+  of BlockchainKnownAddressesResponseKind.Ok:
+    w.later(stepEncBlockchainKnownAddressesResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainKnownAddressesResponseKind.Unavailable:
+    w.later(stepEncBlockchainKnownAddressesResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainKnownAddressesResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainKnownAddressesResponse](dst)
+  case generatedSchema().arm("blockchain.known_addresses_response#", v)
+  of 0:
+    r[] = BlockchainKnownAddressesResponse(kind: BlockchainKnownAddressesResponseKind.Ok)
+    w.later(stepDecBlockchainKnownAddressesResponseAROkMap, v, addr r.arm_Ok)
+  of 1:
+    r[] = BlockchainKnownAddressesResponse(kind: BlockchainKnownAddressesResponseKind.Unavailable)
+    w.later(stepDecBlockchainKnownAddressesResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainKnownAddressesResponse): CborValue =
+  runEnc(stepEncBlockchainKnownAddressesResponse, addr x)
+
+proc fromChecked*(T: type BlockchainKnownAddressesResponse, v: CborValue): BlockchainKnownAddressesResponse =
+  var r: BlockchainKnownAddressesResponse
+  runDec(stepDecBlockchainKnownAddressesResponse, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderAgedNote*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderAgedNote](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("id")
+  node.entries[k].value = encBlockchainNoteId(x.id)
+  inc k
+  node.entries[k].key = cbor("public_key")
+  node.entries[k].value = encBlockchainKey(x.public_key)
+  inc k
+  node.entries[k].key = cbor("value")
+  node.entries[k].value = cbor(uint64(x.value))
+  inc k
+
+proc stepDecBlockchainLeaderAgedNote*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderAgedNote](dst)
+  r[] = BlockchainLeaderAgedNote()
+  r.id = decBlockchainNoteId(v.lookup("id").get)
+  r.public_key = decBlockchainKey(v.lookup("public_key").get)
+  r.value = uint64(v.lookup("value").get.uint)
+
+proc toCbor*(x: BlockchainLeaderAgedNote): CborValue =
+  runEnc(stepEncBlockchainLeaderAgedNote, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderAgedNote, v: CborValue): BlockchainLeaderAgedNote =
+  var r: BlockchainLeaderAgedNote
+  runDec(stepDecBlockchainLeaderAgedNote, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderAgedNotesRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderAgedNotesRequest](src)
+  var n = 0
+  if x.tip.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.tip.isSome:
+    node.entries[k].key = cbor("tip")
+    node.entries[k].value = encBlockchainHeaderId(x.tip.get)
+    inc k
+
+proc stepDecBlockchainLeaderAgedNotesRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderAgedNotesRequest](dst)
+  r[] = BlockchainLeaderAgedNotesRequest()
+  let f94 = v.lookup("tip")
+  if f94.isSome:
+    r.tip = Opt.some(decBlockchainHeaderId(f94.get))
+
+proc toCbor*(x: BlockchainLeaderAgedNotesRequest): CborValue =
+  runEnc(stepEncBlockchainLeaderAgedNotesRequest, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderAgedNotesRequest, v: CborValue): BlockchainLeaderAgedNotesRequest =
+  var r: BlockchainLeaderAgedNotesRequest
+  runDec(stepDecBlockchainLeaderAgedNotesRequest, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderAgedNotesResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderAgedNotesResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("notes")
+  let a95 = newCborArray(x.notes.len)
+  node.entries[k].value = a95
+  for i96 in 0 ..< x.notes.len:
+    w.later(stepEncBlockchainLeaderAgedNote, addr x.notes[i96], addr a95.items[i96])
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainHeaderId(x.tip)
+  inc k
+  node.entries[k].key = cbor("total_value")
+  node.entries[k].value = cbor(uint64(x.total_value))
+  inc k
+
+proc stepDecBlockchainLeaderAgedNotesResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderAgedNotesResponseAROkMap](dst)
+  r[] = BlockchainLeaderAgedNotesResponseAROkMap()
+  let f97 = v.lookup("notes").get
+  r.notes.setLen(f97.items.len)
+  for i98 in 0 ..< f97.items.len:
+    w.later(stepDecBlockchainLeaderAgedNote, f97.items[i98], addr r.notes[i98])
+  r.tip = decBlockchainHeaderId(v.lookup("tip").get)
+  r.total_value = uint64(v.lookup("total_value").get.uint)
+
+proc toCbor*(x: BlockchainLeaderAgedNotesResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainLeaderAgedNotesResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderAgedNotesResponseAROkMap, v: CborValue): BlockchainLeaderAgedNotesResponseAROkMap =
+  var r: BlockchainLeaderAgedNotesResponseAROkMap
+  runDec(stepDecBlockchainLeaderAgedNotesResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderAgedNotesResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderAgedNotesResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainLeaderAgedNotesResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderAgedNotesResponseARUnavailableMap](dst)
+  r[] = BlockchainLeaderAgedNotesResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainLeaderAgedNotesResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainLeaderAgedNotesResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderAgedNotesResponseARUnavailableMap, v: CborValue): BlockchainLeaderAgedNotesResponseARUnavailableMap =
+  var r: BlockchainLeaderAgedNotesResponseARUnavailableMap
+  runDec(stepDecBlockchainLeaderAgedNotesResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderAgedNotesResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderAgedNotesResponse](src)
+  case x.kind
+  of BlockchainLeaderAgedNotesResponseKind.Ok:
+    w.later(stepEncBlockchainLeaderAgedNotesResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainLeaderAgedNotesResponseKind.Unavailable:
+    w.later(stepEncBlockchainLeaderAgedNotesResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainLeaderAgedNotesResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderAgedNotesResponse](dst)
+  case generatedSchema().arm("blockchain.leader_aged_notes_response#", v)
+  of 0:
+    r[] = BlockchainLeaderAgedNotesResponse(kind: BlockchainLeaderAgedNotesResponseKind.Unavailable)
+    w.later(stepDecBlockchainLeaderAgedNotesResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainLeaderAgedNotesResponse(kind: BlockchainLeaderAgedNotesResponseKind.Ok)
+    w.later(stepDecBlockchainLeaderAgedNotesResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainLeaderAgedNotesResponse): CborValue =
+  runEnc(stepEncBlockchainLeaderAgedNotesResponse, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderAgedNotesResponse, v: CborValue): BlockchainLeaderAgedNotesResponse =
+  var r: BlockchainLeaderAgedNotesResponse
+  runDec(stepDecBlockchainLeaderAgedNotesResponse, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderClaimOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderClaimOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("leader-claim")
+  inc k
+  node.entries[k].key = cbor("public_key")
+  node.entries[k].value = encBlockchainKey(x.public_key)
+  inc k
+  node.entries[k].key = cbor("rewards_root")
+  node.entries[k].value = encBlockchainHash(x.rewards_root)
+  inc k
+  node.entries[k].key = cbor("voucher_nullifier")
+  node.entries[k].value = encBlockchainHash(x.voucher_nullifier)
+  inc k
+
+proc stepDecBlockchainLeaderClaimOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderClaimOp](dst)
+  r[] = BlockchainLeaderClaimOp()
+  r.public_key = decBlockchainKey(v.lookup("public_key").get)
+  r.rewards_root = decBlockchainHash(v.lookup("rewards_root").get)
+  r.voucher_nullifier = decBlockchainHash(v.lookup("voucher_nullifier").get)
+
+proc toCbor*(x: BlockchainLeaderClaimOp): CborValue =
+  runEnc(stepEncBlockchainLeaderClaimOp, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderClaimOp, v: CborValue): BlockchainLeaderClaimOp =
+  var r: BlockchainLeaderClaimOp
+  runDec(stepDecBlockchainLeaderClaimOp, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderClaimProof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderClaimProof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("leader-claim")
+  inc k
+  node.entries[k].key = cbor("proof")
+  node.entries[k].value = cbor(x.proof)
+  inc k
+
+proc stepDecBlockchainLeaderClaimProof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderClaimProof](dst)
+  r[] = BlockchainLeaderClaimProof()
+  r.proof = v.lookup("proof").get.bytes
+
+proc toCbor*(x: BlockchainLeaderClaimProof): CborValue =
+  runEnc(stepEncBlockchainLeaderClaimProof, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderClaimProof, v: CborValue): BlockchainLeaderClaimProof =
+  var r: BlockchainLeaderClaimProof
+  runDec(stepDecBlockchainLeaderClaimProof, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderProof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderProof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("entropy_contribution")
+  node.entries[k].value = encBlockchainHash(x.entropy_contribution)
+  inc k
+  node.entries[k].key = cbor("leader_key")
+  node.entries[k].value = encBlockchainKey(x.leader_key)
+  inc k
+  node.entries[k].key = cbor("proof")
+  node.entries[k].value = cbor(x.proof)
+  inc k
+  node.entries[k].key = cbor("voucher_cm")
+  node.entries[k].value = encBlockchainHash(x.voucher_cm)
+  inc k
+
+proc stepDecBlockchainLeaderProof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderProof](dst)
+  r[] = BlockchainLeaderProof()
+  r.entropy_contribution = decBlockchainHash(v.lookup("entropy_contribution").get)
+  r.leader_key = decBlockchainKey(v.lookup("leader_key").get)
+  r.proof = v.lookup("proof").get.bytes
+  r.voucher_cm = decBlockchainHash(v.lookup("voucher_cm").get)
+
+proc toCbor*(x: BlockchainLeaderProof): CborValue =
+  runEnc(stepEncBlockchainLeaderProof, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderProof, v: CborValue): BlockchainLeaderProof =
+  var r: BlockchainLeaderProof
+  runDec(stepDecBlockchainLeaderProof, v, addr r)
+  r
+
+proc stepEncBlockchainLeaderRewardClaimed*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLeaderRewardClaimed](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("leader-reward-claimed")
+  inc k
+  node.entries[k].key = cbor("op_id")
+  node.entries[k].value = encBlockchainHash(x.op_id)
+  inc k
+  node.entries[k].key = cbor("tx_hash")
+  node.entries[k].value = encBlockchainHash(x.tx_hash)
+  inc k
+  node.entries[k].key = cbor("utxo")
+  w.later(stepEncBlockchainUtxo, addr x.utxo, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("voucher_nullifier")
+  node.entries[k].value = encBlockchainHash(x.voucher_nullifier)
+  inc k
+
+proc stepDecBlockchainLeaderRewardClaimed*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLeaderRewardClaimed](dst)
+  r[] = BlockchainLeaderRewardClaimed()
+  r.op_id = decBlockchainHash(v.lookup("op_id").get)
+  r.tx_hash = decBlockchainHash(v.lookup("tx_hash").get)
+  let f99 = v.lookup("utxo").get
+  w.later(stepDecBlockchainUtxo, f99, addr r.utxo)
+  r.voucher_nullifier = decBlockchainHash(v.lookup("voucher_nullifier").get)
+
+proc toCbor*(x: BlockchainLeaderRewardClaimed): CborValue =
+  runEnc(stepEncBlockchainLeaderRewardClaimed, addr x)
+
+proc fromChecked*(T: type BlockchainLeaderRewardClaimed, v: CborValue): BlockchainLeaderRewardClaimed =
+  var r: BlockchainLeaderRewardClaimed
+  runDec(stepDecBlockchainLeaderRewardClaimed, v, addr r)
+  r
+
+proc stepEncBlockchainLibEvent*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainLibEvent](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("header_id")
+  node.entries[k].value = encBlockchainHeaderId(x.header_id)
+  inc k
+  node.entries[k].key = cbor("height")
+  node.entries[k].value = cbor(uint64(x.height))
+  inc k
+
+proc stepDecBlockchainLibEvent*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainLibEvent](dst)
+  r[] = BlockchainLibEvent()
+  r.header_id = decBlockchainHeaderId(v.lookup("header_id").get)
+  r.height = uint64(v.lookup("height").get.uint)
+
+proc toCbor*(x: BlockchainLibEvent): CborValue =
+  runEnc(stepEncBlockchainLibEvent, addr x)
+
+proc fromChecked*(T: type BlockchainLibEvent, v: CborValue): BlockchainLibEvent =
+  var r: BlockchainLibEvent
+  runDec(stepDecBlockchainLibEvent, v, addr r)
+  r
 
 proc stepEncBlockchainNetworkInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
   let x {.used.} = cast[ptr BlockchainNetworkInfoRequest](src)
@@ -508,6 +5149,67 @@ proc toCbor*(x: BlockchainNetworkInfoResponse): CborValue =
 proc fromChecked*(T: type BlockchainNetworkInfoResponse, v: CborValue): BlockchainNetworkInfoResponse =
   var r: BlockchainNetworkInfoResponse
   runDec(stepDecBlockchainNetworkInfoResponse, v, addr r)
+  r
+
+proc stepEncBlockchainNewBlockEvent*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainNewBlockEvent](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("header_id")
+  node.entries[k].value = encBlockchainHeaderId(x.header_id)
+  inc k
+  node.entries[k].key = cbor("parent_id")
+  node.entries[k].value = encBlockchainHeaderId(x.parent_id)
+  inc k
+  node.entries[k].key = cbor("slot")
+  node.entries[k].value = cbor(uint64(x.slot))
+  inc k
+  node.entries[k].key = cbor("transactions")
+  let a100 = newCborArray(x.transactions.len)
+  node.entries[k].value = a100
+  for i101 in 0 ..< x.transactions.len:
+    a100.items[i101] = encBlockchainHash(x.transactions[i101])
+  inc k
+
+proc stepDecBlockchainNewBlockEvent*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainNewBlockEvent](dst)
+  r[] = BlockchainNewBlockEvent()
+  r.header_id = decBlockchainHeaderId(v.lookup("header_id").get)
+  r.parent_id = decBlockchainHeaderId(v.lookup("parent_id").get)
+  r.slot = uint64(v.lookup("slot").get.uint)
+  let f102 = v.lookup("transactions").get
+  r.transactions.setLen(f102.items.len)
+  for i103 in 0 ..< f102.items.len:
+    r.transactions[i103] = decBlockchainHash(f102.items[i103])
+
+proc toCbor*(x: BlockchainNewBlockEvent): CborValue =
+  runEnc(stepEncBlockchainNewBlockEvent, addr x)
+
+proc fromChecked*(T: type BlockchainNewBlockEvent, v: CborValue): BlockchainNewBlockEvent =
+  var r: BlockchainNewBlockEvent
+  runDec(stepDecBlockchainNewBlockEvent, v, addr r)
+  r
+
+proc stepEncBlockchainNoProof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainNoProof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("none")
+  inc k
+
+proc stepDecBlockchainNoProof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainNoProof](dst)
+  r[] = BlockchainNoProof()
+
+proc toCbor*(x: BlockchainNoProof): CborValue =
+  runEnc(stepEncBlockchainNoProof, addr x)
+
+proc fromChecked*(T: type BlockchainNoProof, v: CborValue): BlockchainNoProof =
+  var r: BlockchainNoProof
+  runDec(stepDecBlockchainNoProof, v, addr r)
   r
 
 proc stepEncBlockchainNodeInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
@@ -621,11 +5323,2103 @@ proc fromChecked*(T: type BlockchainNodeInfoResponse, v: CborValue): BlockchainN
   runDec(stepDecBlockchainNodeInfoResponse, v, addr r)
   r
 
+proc stepEncBlockchainNote*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainNote](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("public_key")
+  node.entries[k].value = encBlockchainKey(x.public_key)
+  inc k
+  node.entries[k].key = cbor("value")
+  node.entries[k].value = cbor(uint64(x.value))
+  inc k
+
+proc stepDecBlockchainNote*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainNote](dst)
+  r[] = BlockchainNote()
+  r.public_key = decBlockchainKey(v.lookup("public_key").get)
+  r.value = uint64(v.lookup("value").get.uint)
+
+proc toCbor*(x: BlockchainNote): CborValue =
+  runEnc(stepEncBlockchainNote, addr x)
+
+proc fromChecked*(T: type BlockchainNote, v: CborValue): BlockchainNote =
+  var r: BlockchainNote
+  runDec(stepDecBlockchainNote, v, addr r)
+  r
+
+proc encBlockchainNoteId*(x: BlockchainNoteId): CborValue =
+  cbor(x)
+
+proc decBlockchainNoteId*(v: CborValue): BlockchainNoteId =
+  v.bytes
+
+proc stepEncBlockchainOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainOp](src)
+  case x.kind
+  of BlockchainOpKind.blockchain_Channel_config_op:
+    w.later(stepEncBlockchainChannelConfigOp, addr x.arm_blockchain_Channel_config_op, addr dst[])
+  of BlockchainOpKind.blockchain_Channel_deposit_op:
+    w.later(stepEncBlockchainChannelDepositOp, addr x.arm_blockchain_Channel_deposit_op, addr dst[])
+  of BlockchainOpKind.blockchain_Channel_inscribe_op:
+    w.later(stepEncBlockchainChannelInscribeOp, addr x.arm_blockchain_Channel_inscribe_op, addr dst[])
+  of BlockchainOpKind.blockchain_Channel_transfer_op:
+    w.later(stepEncBlockchainChannelTransferOp, addr x.arm_blockchain_Channel_transfer_op, addr dst[])
+  of BlockchainOpKind.blockchain_Channel_withdraw_op:
+    w.later(stepEncBlockchainChannelWithdrawOp, addr x.arm_blockchain_Channel_withdraw_op, addr dst[])
+  of BlockchainOpKind.blockchain_Leader_claim_op:
+    w.later(stepEncBlockchainLeaderClaimOp, addr x.arm_blockchain_Leader_claim_op, addr dst[])
+  of BlockchainOpKind.blockchain_Pow_claim_op:
+    w.later(stepEncBlockchainPowClaimOp, addr x.arm_blockchain_Pow_claim_op, addr dst[])
+  of BlockchainOpKind.blockchain_Sdp_active_op:
+    w.later(stepEncBlockchainSdpActiveOp, addr x.arm_blockchain_Sdp_active_op, addr dst[])
+  of BlockchainOpKind.blockchain_Sdp_declare_op:
+    w.later(stepEncBlockchainSdpDeclareOp, addr x.arm_blockchain_Sdp_declare_op, addr dst[])
+  of BlockchainOpKind.blockchain_Sdp_withdraw_op:
+    w.later(stepEncBlockchainSdpWithdrawOp, addr x.arm_blockchain_Sdp_withdraw_op, addr dst[])
+  of BlockchainOpKind.blockchain_Transfer_op:
+    w.later(stepEncBlockchainTransferOp, addr x.arm_blockchain_Transfer_op, addr dst[])
+
+proc stepDecBlockchainOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainOp](dst)
+  case generatedSchema().arm("blockchain.op#", v)
+  of 0:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Transfer_op)
+    w.later(stepDecBlockchainTransferOp, v, addr r.arm_blockchain_Transfer_op)
+  of 1:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Pow_claim_op)
+    w.later(stepDecBlockchainPowClaimOp, v, addr r.arm_blockchain_Pow_claim_op)
+  of 2:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Sdp_active_op)
+    w.later(stepDecBlockchainSdpActiveOp, v, addr r.arm_blockchain_Sdp_active_op)
+  of 3:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Sdp_declare_op)
+    w.later(stepDecBlockchainSdpDeclareOp, v, addr r.arm_blockchain_Sdp_declare_op)
+  of 4:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Leader_claim_op)
+    w.later(stepDecBlockchainLeaderClaimOp, v, addr r.arm_blockchain_Leader_claim_op)
+  of 5:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Sdp_withdraw_op)
+    w.later(stepDecBlockchainSdpWithdrawOp, v, addr r.arm_blockchain_Sdp_withdraw_op)
+  of 6:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Channel_config_op)
+    w.later(stepDecBlockchainChannelConfigOp, v, addr r.arm_blockchain_Channel_config_op)
+  of 7:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Channel_deposit_op)
+    w.later(stepDecBlockchainChannelDepositOp, v, addr r.arm_blockchain_Channel_deposit_op)
+  of 8:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Channel_inscribe_op)
+    w.later(stepDecBlockchainChannelInscribeOp, v, addr r.arm_blockchain_Channel_inscribe_op)
+  of 9:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Channel_transfer_op)
+    w.later(stepDecBlockchainChannelTransferOp, v, addr r.arm_blockchain_Channel_transfer_op)
+  of 10:
+    r[] = BlockchainOp(kind: BlockchainOpKind.blockchain_Channel_withdraw_op)
+    w.later(stepDecBlockchainChannelWithdrawOp, v, addr r.arm_blockchain_Channel_withdraw_op)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainOp): CborValue =
+  runEnc(stepEncBlockchainOp, addr x)
+
+proc fromChecked*(T: type BlockchainOp, v: CborValue): BlockchainOp =
+  var r: BlockchainOp
+  runDec(stepDecBlockchainOp, v, addr r)
+  r
+
+proc stepEncBlockchainOpProof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainOpProof](src)
+  case x.kind
+  of BlockchainOpProofKind.blockchain_Channel_multi_sig_proof:
+    w.later(stepEncBlockchainChannelMultiSigProof, addr x.arm_blockchain_Channel_multi_sig_proof, addr dst[])
+  of BlockchainOpProofKind.blockchain_Ed25519_proof:
+    w.later(stepEncBlockchainEd25519Proof, addr x.arm_blockchain_Ed25519_proof, addr dst[])
+  of BlockchainOpProofKind.blockchain_Leader_claim_proof:
+    w.later(stepEncBlockchainLeaderClaimProof, addr x.arm_blockchain_Leader_claim_proof, addr dst[])
+  of BlockchainOpProofKind.blockchain_No_proof:
+    w.later(stepEncBlockchainNoProof, addr x.arm_blockchain_No_proof, addr dst[])
+  of BlockchainOpProofKind.blockchain_Zk_and_ed25519_proof:
+    w.later(stepEncBlockchainZkAndEd25519Proof, addr x.arm_blockchain_Zk_and_ed25519_proof, addr dst[])
+  of BlockchainOpProofKind.blockchain_Zk_proof:
+    w.later(stepEncBlockchainZkProof, addr x.arm_blockchain_Zk_proof, addr dst[])
+
+proc stepDecBlockchainOpProof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainOpProof](dst)
+  case generatedSchema().arm("blockchain.op_proof#", v)
+  of 0:
+    r[] = BlockchainOpProof(kind: BlockchainOpProofKind.blockchain_No_proof)
+    w.later(stepDecBlockchainNoProof, v, addr r.arm_blockchain_No_proof)
+  of 1:
+    r[] = BlockchainOpProof(kind: BlockchainOpProofKind.blockchain_Zk_proof)
+    w.later(stepDecBlockchainZkProof, v, addr r.arm_blockchain_Zk_proof)
+  of 2:
+    r[] = BlockchainOpProof(kind: BlockchainOpProofKind.blockchain_Ed25519_proof)
+    w.later(stepDecBlockchainEd25519Proof, v, addr r.arm_blockchain_Ed25519_proof)
+  of 3:
+    r[] = BlockchainOpProof(kind: BlockchainOpProofKind.blockchain_Leader_claim_proof)
+    w.later(stepDecBlockchainLeaderClaimProof, v, addr r.arm_blockchain_Leader_claim_proof)
+  of 4:
+    r[] = BlockchainOpProof(kind: BlockchainOpProofKind.blockchain_Zk_and_ed25519_proof)
+    w.later(stepDecBlockchainZkAndEd25519Proof, v, addr r.arm_blockchain_Zk_and_ed25519_proof)
+  of 5:
+    r[] = BlockchainOpProof(kind: BlockchainOpProofKind.blockchain_Channel_multi_sig_proof)
+    w.later(stepDecBlockchainChannelMultiSigProof, v, addr r.arm_blockchain_Channel_multi_sig_proof)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainOpProof): CborValue =
+  runEnc(stepEncBlockchainOpProof, addr x)
+
+proc fromChecked*(T: type BlockchainOpProof, v: CborValue): BlockchainOpProof =
+  var r: BlockchainOpProof
+  runDec(stepDecBlockchainOpProof, v, addr r)
+  r
+
+proc stepEncBlockchainOpenMetricsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainOpenMetricsRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainOpenMetricsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainOpenMetricsRequest](dst)
+  r[] = BlockchainOpenMetricsRequest()
+
+proc toCbor*(x: BlockchainOpenMetricsRequest): CborValue =
+  runEnc(stepEncBlockchainOpenMetricsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainOpenMetricsRequest, v: CborValue): BlockchainOpenMetricsRequest =
+  var r: BlockchainOpenMetricsRequest
+  runDec(stepDecBlockchainOpenMetricsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainOpenMetricsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainOpenMetricsResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("text")
+  node.entries[k].value = cbor(x.text)
+  inc k
+
+proc stepDecBlockchainOpenMetricsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainOpenMetricsResponseAROkMap](dst)
+  r[] = BlockchainOpenMetricsResponseAROkMap()
+  r.text = v.lookup("text").get.text
+
+proc toCbor*(x: BlockchainOpenMetricsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainOpenMetricsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainOpenMetricsResponseAROkMap, v: CborValue): BlockchainOpenMetricsResponseAROkMap =
+  var r: BlockchainOpenMetricsResponseAROkMap
+  runDec(stepDecBlockchainOpenMetricsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainOpenMetricsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainOpenMetricsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainOpenMetricsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainOpenMetricsResponseARUnavailableMap](dst)
+  r[] = BlockchainOpenMetricsResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainOpenMetricsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainOpenMetricsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainOpenMetricsResponseARUnavailableMap, v: CborValue): BlockchainOpenMetricsResponseARUnavailableMap =
+  var r: BlockchainOpenMetricsResponseARUnavailableMap
+  runDec(stepDecBlockchainOpenMetricsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainOpenMetricsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainOpenMetricsResponse](src)
+  case x.kind
+  of BlockchainOpenMetricsResponseKind.Ok:
+    w.later(stepEncBlockchainOpenMetricsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainOpenMetricsResponseKind.Unavailable:
+    w.later(stepEncBlockchainOpenMetricsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainOpenMetricsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainOpenMetricsResponse](dst)
+  case generatedSchema().arm("blockchain.open_metrics_response#", v)
+  of 0:
+    r[] = BlockchainOpenMetricsResponse(kind: BlockchainOpenMetricsResponseKind.Ok)
+    w.later(stepDecBlockchainOpenMetricsResponseAROkMap, v, addr r.arm_Ok)
+  of 1:
+    r[] = BlockchainOpenMetricsResponse(kind: BlockchainOpenMetricsResponseKind.Unavailable)
+    w.later(stepDecBlockchainOpenMetricsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainOpenMetricsResponse): CborValue =
+  runEnc(stepEncBlockchainOpenMetricsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainOpenMetricsResponse, v: CborValue): BlockchainOpenMetricsResponse =
+  var r: BlockchainOpenMetricsResponse
+  runDec(stepDecBlockchainOpenMetricsResponse, v, addr r)
+  r
+
+proc stepEncBlockchainParticipationDataRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainParticipationDataRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainParticipationDataRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainParticipationDataRequest](dst)
+  r[] = BlockchainParticipationDataRequest()
+
+proc toCbor*(x: BlockchainParticipationDataRequest): CborValue =
+  runEnc(stepEncBlockchainParticipationDataRequest, addr x)
+
+proc fromChecked*(T: type BlockchainParticipationDataRequest, v: CborValue): BlockchainParticipationDataRequest =
+  var r: BlockchainParticipationDataRequest
+  runDec(stepDecBlockchainParticipationDataRequest, v, addr r)
+  r
+
+proc stepEncBlockchainParticipationDataResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainParticipationDataResponseAROkMap](src)
+  var n = 4
+  if x.blend.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.blend.isSome:
+    node.entries[k].key = cbor("blend")
+    w.later(stepEncBlockchainBlendParticipation, addr x.blend.get, addr node.entries[k].value)
+    inc k
+  node.entries[k].key = cbor("leader_funding_key")
+  node.entries[k].value = encBlockchainKey(x.leader_funding_key)
+  inc k
+  node.entries[k].key = cbor("sdp_funding_key")
+  node.entries[k].value = encBlockchainKey(x.sdp_funding_key)
+  inc k
+  node.entries[k].key = cbor("stake_key")
+  node.entries[k].value = encBlockchainKey(x.stake_key)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainParticipationDataResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainParticipationDataResponseAROkMap](dst)
+  r[] = BlockchainParticipationDataResponseAROkMap()
+  let f104 = v.lookup("blend")
+  if f104.isSome:
+    r.blend = Opt.some(default(BlockchainBlendParticipation))
+    w.later(stepDecBlockchainBlendParticipation, f104.get, addr r.blend.get)
+  r.leader_funding_key = decBlockchainKey(v.lookup("leader_funding_key").get)
+  r.sdp_funding_key = decBlockchainKey(v.lookup("sdp_funding_key").get)
+  r.stake_key = decBlockchainKey(v.lookup("stake_key").get)
+
+proc toCbor*(x: BlockchainParticipationDataResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainParticipationDataResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainParticipationDataResponseAROkMap, v: CborValue): BlockchainParticipationDataResponseAROkMap =
+  var r: BlockchainParticipationDataResponseAROkMap
+  runDec(stepDecBlockchainParticipationDataResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainParticipationDataResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainParticipationDataResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainParticipationDataResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainParticipationDataResponseARUnavailableMap](dst)
+  r[] = BlockchainParticipationDataResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainParticipationDataResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainParticipationDataResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainParticipationDataResponseARUnavailableMap, v: CborValue): BlockchainParticipationDataResponseARUnavailableMap =
+  var r: BlockchainParticipationDataResponseARUnavailableMap
+  runDec(stepDecBlockchainParticipationDataResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainParticipationDataResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainParticipationDataResponse](src)
+  case x.kind
+  of BlockchainParticipationDataResponseKind.Ok:
+    w.later(stepEncBlockchainParticipationDataResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainParticipationDataResponseKind.Unavailable:
+    w.later(stepEncBlockchainParticipationDataResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainParticipationDataResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainParticipationDataResponse](dst)
+  case generatedSchema().arm("blockchain.participation_data_response#", v)
+  of 0:
+    r[] = BlockchainParticipationDataResponse(kind: BlockchainParticipationDataResponseKind.Unavailable)
+    w.later(stepDecBlockchainParticipationDataResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainParticipationDataResponse(kind: BlockchainParticipationDataResponseKind.Ok)
+    w.later(stepDecBlockchainParticipationDataResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainParticipationDataResponse): CborValue =
+  runEnc(stepEncBlockchainParticipationDataResponse, addr x)
+
+proc fromChecked*(T: type BlockchainParticipationDataResponse, v: CborValue): BlockchainParticipationDataResponse =
+  var r: BlockchainParticipationDataResponse
+  runDec(stepDecBlockchainParticipationDataResponse, v, addr r)
+  r
+
+proc encBlockchainPeerId*(x: BlockchainPeerId): CborValue =
+  cbor(x)
+
+proc decBlockchainPeerId*(v: CborValue): BlockchainPeerId =
+  v.text
+
+proc stepEncBlockchainPowAutoClaim*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowAutoClaim](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("armed")
+  node.entries[k].value = cbor(x.armed)
+  inc k
+  node.entries[k].key = cbor("targets")
+  let a105 = newCborArray(x.targets.len)
+  node.entries[k].value = a105
+  for i106 in 0 ..< x.targets.len:
+    w.later(stepEncBlockchainPowClaimTarget, addr x.targets[i106], addr a105.items[i106])
+  inc k
+  node.entries[k].key = cbor("tick")
+  node.entries[k].value = cbor(uint64(x.tick))
+  inc k
+  node.entries[k].key = cbor("tick_unit")
+  w.later(stepEncBlockchainTickUnit, addr x.tick_unit, addr node.entries[k].value)
+  inc k
+
+proc stepDecBlockchainPowAutoClaim*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowAutoClaim](dst)
+  r[] = BlockchainPowAutoClaim()
+  r.armed = asBool(v.lookup("armed").get)
+  let f107 = v.lookup("targets").get
+  r.targets.setLen(f107.items.len)
+  for i108 in 0 ..< f107.items.len:
+    w.later(stepDecBlockchainPowClaimTarget, f107.items[i108], addr r.targets[i108])
+  r.tick = uint64(v.lookup("tick").get.uint)
+  let f109 = v.lookup("tick_unit").get
+  w.later(stepDecBlockchainTickUnit, f109, addr r.tick_unit)
+
+proc toCbor*(x: BlockchainPowAutoClaim): CborValue =
+  runEnc(stepEncBlockchainPowAutoClaim, addr x)
+
+proc fromChecked*(T: type BlockchainPowAutoClaim, v: CborValue): BlockchainPowAutoClaim =
+  var r: BlockchainPowAutoClaim
+  runDec(stepDecBlockchainPowAutoClaim, v, addr r)
+  r
+
+proc stepEncBlockchainPowClaimOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowClaimOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("block_hash")
+  node.entries[k].value = encBlockchainHash(x.block_hash)
+  inc k
+  node.entries[k].key = cbor("epoch_nonce")
+  node.entries[k].value = encBlockchainHash(x.epoch_nonce)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("pow-claim")
+  inc k
+  node.entries[k].key = cbor("public_key")
+  node.entries[k].value = encBlockchainKey(x.public_key)
+  inc k
+
+proc stepDecBlockchainPowClaimOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowClaimOp](dst)
+  r[] = BlockchainPowClaimOp()
+  r.block_hash = decBlockchainHash(v.lookup("block_hash").get)
+  r.epoch_nonce = decBlockchainHash(v.lookup("epoch_nonce").get)
+  r.public_key = decBlockchainKey(v.lookup("public_key").get)
+
+proc toCbor*(x: BlockchainPowClaimOp): CborValue =
+  runEnc(stepEncBlockchainPowClaimOp, addr x)
+
+proc fromChecked*(T: type BlockchainPowClaimOp, v: CborValue): BlockchainPowClaimOp =
+  var r: BlockchainPowClaimOp
+  runDec(stepDecBlockchainPowClaimOp, v, addr r)
+  r
+
+proc stepEncBlockchainPowClaimTarget*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowClaimTarget](src)
+  var n = 2
+  if x.balance.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.balance.isSome:
+    node.entries[k].key = cbor("balance")
+    node.entries[k].value = cbor(uint64(x.balance.get))
+    inc k
+  node.entries[k].key = cbor("public_key")
+  node.entries[k].value = encBlockchainKey(x.public_key)
+  inc k
+  node.entries[k].key = cbor("threshold")
+  node.entries[k].value = cbor(uint64(x.threshold))
+  inc k
+
+proc stepDecBlockchainPowClaimTarget*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowClaimTarget](dst)
+  r[] = BlockchainPowClaimTarget()
+  let f110 = v.lookup("balance")
+  if f110.isSome:
+    r.balance = Opt.some(uint64(f110.get.uint))
+  r.public_key = decBlockchainKey(v.lookup("public_key").get)
+  r.threshold = uint64(v.lookup("threshold").get.uint)
+
+proc toCbor*(x: BlockchainPowClaimTarget): CborValue =
+  runEnc(stepEncBlockchainPowClaimTarget, addr x)
+
+proc fromChecked*(T: type BlockchainPowClaimTarget, v: CborValue): BlockchainPowClaimTarget =
+  var r: BlockchainPowClaimTarget
+  runDec(stepDecBlockchainPowClaimTarget, v, addr r)
+  r
+
+proc stepEncBlockchainPowClaimableRewardsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowClaimableRewardsRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainPowClaimableRewardsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowClaimableRewardsRequest](dst)
+  r[] = BlockchainPowClaimableRewardsRequest()
+
+proc toCbor*(x: BlockchainPowClaimableRewardsRequest): CborValue =
+  runEnc(stepEncBlockchainPowClaimableRewardsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPowClaimableRewardsRequest, v: CborValue): BlockchainPowClaimableRewardsRequest =
+  var r: BlockchainPowClaimableRewardsRequest
+  runDec(stepDecBlockchainPowClaimableRewardsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPowClaimableRewardsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowClaimableRewardsResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("claimable_tickets")
+  node.entries[k].value = cbor(uint64(x.claimable_tickets))
+  inc k
+  node.entries[k].key = cbor("slots_until_expiry")
+  let a111 = newCborArray(x.slots_until_expiry.len)
+  node.entries[k].value = a111
+  for i112 in 0 ..< x.slots_until_expiry.len:
+    a111.items[i112] = cbor(uint64(x.slots_until_expiry[i112]))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainPowClaimableRewardsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowClaimableRewardsResponseAROkMap](dst)
+  r[] = BlockchainPowClaimableRewardsResponseAROkMap()
+  r.claimable_tickets = uint64(v.lookup("claimable_tickets").get.uint)
+  let f113 = v.lookup("slots_until_expiry").get
+  r.slots_until_expiry.setLen(f113.items.len)
+  for i114 in 0 ..< f113.items.len:
+    r.slots_until_expiry[i114] = uint64(f113.items[i114].uint)
+
+proc toCbor*(x: BlockchainPowClaimableRewardsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainPowClaimableRewardsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainPowClaimableRewardsResponseAROkMap, v: CborValue): BlockchainPowClaimableRewardsResponseAROkMap =
+  var r: BlockchainPowClaimableRewardsResponseAROkMap
+  runDec(stepDecBlockchainPowClaimableRewardsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainPowClaimableRewardsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowClaimableRewardsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPowClaimableRewardsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowClaimableRewardsResponseARUnavailableMap](dst)
+  r[] = BlockchainPowClaimableRewardsResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPowClaimableRewardsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPowClaimableRewardsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPowClaimableRewardsResponseARUnavailableMap, v: CborValue): BlockchainPowClaimableRewardsResponseARUnavailableMap =
+  var r: BlockchainPowClaimableRewardsResponseARUnavailableMap
+  runDec(stepDecBlockchainPowClaimableRewardsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPowClaimableRewardsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowClaimableRewardsResponse](src)
+  case x.kind
+  of BlockchainPowClaimableRewardsResponseKind.Ok:
+    w.later(stepEncBlockchainPowClaimableRewardsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainPowClaimableRewardsResponseKind.Unavailable:
+    w.later(stepEncBlockchainPowClaimableRewardsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPowClaimableRewardsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowClaimableRewardsResponse](dst)
+  case generatedSchema().arm("blockchain.pow_claimable_rewards_response#", v)
+  of 0:
+    r[] = BlockchainPowClaimableRewardsResponse(kind: BlockchainPowClaimableRewardsResponseKind.Unavailable)
+    w.later(stepDecBlockchainPowClaimableRewardsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainPowClaimableRewardsResponse(kind: BlockchainPowClaimableRewardsResponseKind.Ok)
+    w.later(stepDecBlockchainPowClaimableRewardsResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPowClaimableRewardsResponse): CborValue =
+  runEnc(stepEncBlockchainPowClaimableRewardsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPowClaimableRewardsResponse, v: CborValue): BlockchainPowClaimableRewardsResponse =
+  var r: BlockchainPowClaimableRewardsResponse
+  runDec(stepDecBlockchainPowClaimableRewardsResponse, v, addr r)
+  r
+
+proc stepEncBlockchainPowRewardClaimed*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowRewardClaimed](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("pow-reward-claimed")
+  inc k
+  node.entries[k].key = cbor("op_id")
+  node.entries[k].value = encBlockchainHash(x.op_id)
+  inc k
+  node.entries[k].key = cbor("pow_nullifier")
+  node.entries[k].value = encBlockchainHash(x.pow_nullifier)
+  inc k
+  node.entries[k].key = cbor("tx_hash")
+  node.entries[k].value = encBlockchainHash(x.tx_hash)
+  inc k
+  node.entries[k].key = cbor("utxo")
+  w.later(stepEncBlockchainUtxo, addr x.utxo, addr node.entries[k].value)
+  inc k
+
+proc stepDecBlockchainPowRewardClaimed*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowRewardClaimed](dst)
+  r[] = BlockchainPowRewardClaimed()
+  r.op_id = decBlockchainHash(v.lookup("op_id").get)
+  r.pow_nullifier = decBlockchainHash(v.lookup("pow_nullifier").get)
+  r.tx_hash = decBlockchainHash(v.lookup("tx_hash").get)
+  let f115 = v.lookup("utxo").get
+  w.later(stepDecBlockchainUtxo, f115, addr r.utxo)
+
+proc toCbor*(x: BlockchainPowRewardClaimed): CborValue =
+  runEnc(stepEncBlockchainPowRewardClaimed, addr x)
+
+proc fromChecked*(T: type BlockchainPowRewardClaimed, v: CborValue): BlockchainPowRewardClaimed =
+  var r: BlockchainPowRewardClaimed
+  runDec(stepDecBlockchainPowRewardClaimed, v, addr r)
+  r
+
+proc stepEncBlockchainPowStatusRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowStatusRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainPowStatusRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowStatusRequest](dst)
+  r[] = BlockchainPowStatusRequest()
+
+proc toCbor*(x: BlockchainPowStatusRequest): CborValue =
+  runEnc(stepEncBlockchainPowStatusRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPowStatusRequest, v: CborValue): BlockchainPowStatusRequest =
+  var r: BlockchainPowStatusRequest
+  runDec(stepDecBlockchainPowStatusRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPowStatusResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowStatusResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("auto_claim")
+  w.later(stepEncBlockchainPowAutoClaim, addr x.auto_claim, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("mining")
+  node.entries[k].value = cbor(x.mining)
+  inc k
+  node.entries[k].key = cbor("rewards_enabled")
+  node.entries[k].value = cbor(x.rewards_enabled)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainPowStatusResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowStatusResponseAROkMap](dst)
+  r[] = BlockchainPowStatusResponseAROkMap()
+  let f116 = v.lookup("auto_claim").get
+  w.later(stepDecBlockchainPowAutoClaim, f116, addr r.auto_claim)
+  r.mining = asBool(v.lookup("mining").get)
+  r.rewards_enabled = asBool(v.lookup("rewards_enabled").get)
+
+proc toCbor*(x: BlockchainPowStatusResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainPowStatusResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainPowStatusResponseAROkMap, v: CborValue): BlockchainPowStatusResponseAROkMap =
+  var r: BlockchainPowStatusResponseAROkMap
+  runDec(stepDecBlockchainPowStatusResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainPowStatusResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowStatusResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPowStatusResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowStatusResponseARUnavailableMap](dst)
+  r[] = BlockchainPowStatusResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPowStatusResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPowStatusResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPowStatusResponseARUnavailableMap, v: CborValue): BlockchainPowStatusResponseARUnavailableMap =
+  var r: BlockchainPowStatusResponseARUnavailableMap
+  runDec(stepDecBlockchainPowStatusResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPowStatusResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPowStatusResponse](src)
+  case x.kind
+  of BlockchainPowStatusResponseKind.Ok:
+    w.later(stepEncBlockchainPowStatusResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainPowStatusResponseKind.Unavailable:
+    w.later(stepEncBlockchainPowStatusResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPowStatusResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPowStatusResponse](dst)
+  case generatedSchema().arm("blockchain.pow_status_response#", v)
+  of 0:
+    r[] = BlockchainPowStatusResponse(kind: BlockchainPowStatusResponseKind.Unavailable)
+    w.later(stepDecBlockchainPowStatusResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainPowStatusResponse(kind: BlockchainPowStatusResponseKind.Ok)
+    w.later(stepDecBlockchainPowStatusResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPowStatusResponse): CborValue =
+  runEnc(stepEncBlockchainPowStatusResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPowStatusResponse, v: CborValue): BlockchainPowStatusResponse =
+  var r: BlockchainPowStatusResponse
+  runDec(stepDecBlockchainPowStatusResponse, v, addr r)
+  r
+
+proc stepEncBlockchainProofReason*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainProofReason](src)
+  case x.kind
+  of BlockchainProofReasonKind.Declaration_not_found:
+    dst[] = cbor("declaration-not-found")
+  of BlockchainProofReasonKind.First_epoch:
+    dst[] = cbor("first-epoch")
+  of BlockchainProofReasonKind.Funding_failed:
+    dst[] = cbor("funding-failed")
+  of BlockchainProofReasonKind.Mempool_rejected:
+    dst[] = cbor("mempool-rejected")
+  of BlockchainProofReasonKind.Network_below_minimum:
+    dst[] = cbor("network-below-minimum")
+  of BlockchainProofReasonKind.No_proof:
+    dst[] = cbor("no-proof")
+  of BlockchainProofReasonKind.Not_in_activity_epoch:
+    dst[] = cbor("not-in-activity-epoch")
+  of BlockchainProofReasonKind.Transaction_build_failed:
+    dst[] = cbor("transaction-build-failed")
+
+proc stepDecBlockchainProofReason*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainProofReason](dst)
+  case generatedSchema().arm("blockchain.proof_reason#", v)
+  of 0:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.No_proof)
+  of 1:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.First_epoch)
+  of 2:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.Funding_failed)
+  of 3:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.Mempool_rejected)
+  of 4:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.Declaration_not_found)
+  of 5:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.Network_below_minimum)
+  of 6:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.Not_in_activity_epoch)
+  of 7:
+    r[] = BlockchainProofReason(kind: BlockchainProofReasonKind.Transaction_build_failed)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainProofReason): CborValue =
+  runEnc(stepEncBlockchainProofReason, addr x)
+
+proc fromChecked*(T: type BlockchainProofReason, v: CborValue): BlockchainProofReason =
+  var r: BlockchainProofReason
+  runDec(stepDecBlockchainProofReason, v, addr r)
+  r
+
+proc stepEncBlockchainProofState*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainProofState](src)
+  case x.kind
+  of BlockchainProofStateKind.Accepted:
+    dst[] = cbor("accepted")
+  of BlockchainProofStateKind.Failed:
+    dst[] = cbor("failed")
+  of BlockchainProofStateKind.Not_required:
+    dst[] = cbor("not-required")
+  of BlockchainProofStateKind.Pending:
+    dst[] = cbor("pending")
+
+proc stepDecBlockchainProofState*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainProofState](dst)
+  case generatedSchema().arm("blockchain.proof_state#", v)
+  of 0:
+    r[] = BlockchainProofState(kind: BlockchainProofStateKind.Failed)
+  of 1:
+    r[] = BlockchainProofState(kind: BlockchainProofStateKind.Pending)
+  of 2:
+    r[] = BlockchainProofState(kind: BlockchainProofStateKind.Accepted)
+  of 3:
+    r[] = BlockchainProofState(kind: BlockchainProofStateKind.Not_required)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainProofState): CborValue =
+  runEnc(stepEncBlockchainProofState, addr x)
+
+proc fromChecked*(T: type BlockchainProofState, v: CborValue): BlockchainProofState =
+  var r: BlockchainProofState
+  runDec(stepDecBlockchainProofState, v, addr r)
+  r
+
+proc stepEncBlockchainProtocolNames*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainProtocolNames](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](6))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("blend")
+  node.entries[k].value = cbor(x.blend)
+  inc k
+  node.entries[k].key = cbor("chain_sync")
+  node.entries[k].value = cbor(x.chain_sync)
+  inc k
+  node.entries[k].key = cbor("cryptarchia")
+  node.entries[k].value = cbor(x.cryptarchia)
+  inc k
+  node.entries[k].key = cbor("identify")
+  node.entries[k].value = cbor(x.identify)
+  inc k
+  node.entries[k].key = cbor("kademlia")
+  node.entries[k].value = cbor(x.kademlia)
+  inc k
+  node.entries[k].key = cbor("mempool")
+  node.entries[k].value = cbor(x.mempool)
+  inc k
+
+proc stepDecBlockchainProtocolNames*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainProtocolNames](dst)
+  r[] = BlockchainProtocolNames()
+  r.blend = v.lookup("blend").get.text
+  r.chain_sync = v.lookup("chain_sync").get.text
+  r.cryptarchia = v.lookup("cryptarchia").get.text
+  r.identify = v.lookup("identify").get.text
+  r.kademlia = v.lookup("kademlia").get.text
+  r.mempool = v.lookup("mempool").get.text
+
+proc toCbor*(x: BlockchainProtocolNames): CborValue =
+  runEnc(stepEncBlockchainProtocolNames, addr x)
+
+proc fromChecked*(T: type BlockchainProtocolNames, v: CborValue): BlockchainProtocolNames =
+  var r: BlockchainProtocolNames
+  runDec(stepDecBlockchainProtocolNames, v, addr r)
+  r
+
 proc encBlockchainReason*(x: BlockchainReason): CborValue =
   cbor(x)
 
 proc decBlockchainReason*(v: CborValue): BlockchainReason =
   v.text
+
+proc stepEncBlockchainSdpActiveOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainSdpActiveOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("activity")
+  w.later(stepEncBlockchainBlendActivityProof, addr x.activity, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("declaration_id")
+  node.entries[k].value = encBlockchainHash(x.declaration_id)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("sdp-active")
+  inc k
+  node.entries[k].key = cbor("nonce")
+  node.entries[k].value = cbor(uint64(x.nonce))
+  inc k
+
+proc stepDecBlockchainSdpActiveOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainSdpActiveOp](dst)
+  r[] = BlockchainSdpActiveOp()
+  let f117 = v.lookup("activity").get
+  w.later(stepDecBlockchainBlendActivityProof, f117, addr r.activity)
+  r.declaration_id = decBlockchainHash(v.lookup("declaration_id").get)
+  r.nonce = uint64(v.lookup("nonce").get.uint)
+
+proc toCbor*(x: BlockchainSdpActiveOp): CborValue =
+  runEnc(stepEncBlockchainSdpActiveOp, addr x)
+
+proc fromChecked*(T: type BlockchainSdpActiveOp, v: CborValue): BlockchainSdpActiveOp =
+  var r: BlockchainSdpActiveOp
+  runDec(stepDecBlockchainSdpActiveOp, v, addr r)
+  r
+
+proc stepEncBlockchainSdpDeclareOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainSdpDeclareOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](6))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("sdp-declare")
+  inc k
+  node.entries[k].key = cbor("locators")
+  let a118 = newCborArray(x.locators.len)
+  node.entries[k].value = a118
+  for i119 in 0 ..< x.locators.len:
+    a118.items[i119] = cbor(x.locators[i119])
+  inc k
+  node.entries[k].key = cbor("provider_id")
+  node.entries[k].value = encBlockchainKey(x.provider_id)
+  inc k
+  node.entries[k].key = cbor("service_note_id")
+  node.entries[k].value = encBlockchainNoteId(x.service_note_id)
+  inc k
+  node.entries[k].key = cbor("service_type")
+  node.entries[k].value = encBlockchainServiceType(x.service_type)
+  inc k
+  node.entries[k].key = cbor("zk_id")
+  node.entries[k].value = encBlockchainKey(x.zk_id)
+  inc k
+
+proc stepDecBlockchainSdpDeclareOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainSdpDeclareOp](dst)
+  r[] = BlockchainSdpDeclareOp()
+  let f120 = v.lookup("locators").get
+  r.locators.setLen(f120.items.len)
+  for i121 in 0 ..< f120.items.len:
+    r.locators[i121] = f120.items[i121].text
+  r.provider_id = decBlockchainKey(v.lookup("provider_id").get)
+  r.service_note_id = decBlockchainNoteId(v.lookup("service_note_id").get)
+  r.zk_id = decBlockchainKey(v.lookup("zk_id").get)
+
+proc toCbor*(x: BlockchainSdpDeclareOp): CborValue =
+  runEnc(stepEncBlockchainSdpDeclareOp, addr x)
+
+proc fromChecked*(T: type BlockchainSdpDeclareOp, v: CborValue): BlockchainSdpDeclareOp =
+  var r: BlockchainSdpDeclareOp
+  runDec(stepDecBlockchainSdpDeclareOp, v, addr r)
+  r
+
+proc stepEncBlockchainSdpNoteUnlocked*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainSdpNoteUnlocked](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("declaration_id")
+  node.entries[k].value = encBlockchainHash(x.declaration_id)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("sdp-note-unlocked")
+  inc k
+  node.entries[k].key = cbor("note_id")
+  node.entries[k].value = encBlockchainNoteId(x.note_id)
+  inc k
+  node.entries[k].key = cbor("service_type")
+  node.entries[k].value = encBlockchainServiceType(x.service_type)
+  inc k
+
+proc stepDecBlockchainSdpNoteUnlocked*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainSdpNoteUnlocked](dst)
+  r[] = BlockchainSdpNoteUnlocked()
+  r.declaration_id = decBlockchainHash(v.lookup("declaration_id").get)
+  r.note_id = decBlockchainNoteId(v.lookup("note_id").get)
+
+proc toCbor*(x: BlockchainSdpNoteUnlocked): CborValue =
+  runEnc(stepEncBlockchainSdpNoteUnlocked, addr x)
+
+proc fromChecked*(T: type BlockchainSdpNoteUnlocked, v: CborValue): BlockchainSdpNoteUnlocked =
+  var r: BlockchainSdpNoteUnlocked
+  runDec(stepDecBlockchainSdpNoteUnlocked, v, addr r)
+  r
+
+proc stepEncBlockchainSdpRewardDistributed*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainSdpRewardDistributed](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("sdp-reward-distributed")
+  inc k
+  node.entries[k].key = cbor("service_type")
+  node.entries[k].value = encBlockchainServiceType(x.service_type)
+  inc k
+  node.entries[k].key = cbor("utxo")
+  w.later(stepEncBlockchainUtxo, addr x.utxo, addr node.entries[k].value)
+  inc k
+
+proc stepDecBlockchainSdpRewardDistributed*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainSdpRewardDistributed](dst)
+  r[] = BlockchainSdpRewardDistributed()
+  let f122 = v.lookup("utxo").get
+  w.later(stepDecBlockchainUtxo, f122, addr r.utxo)
+
+proc toCbor*(x: BlockchainSdpRewardDistributed): CborValue =
+  runEnc(stepEncBlockchainSdpRewardDistributed, addr x)
+
+proc fromChecked*(T: type BlockchainSdpRewardDistributed, v: CborValue): BlockchainSdpRewardDistributed =
+  var r: BlockchainSdpRewardDistributed
+  runDec(stepDecBlockchainSdpRewardDistributed, v, addr r)
+  r
+
+proc stepEncBlockchainSdpWithdrawOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainSdpWithdrawOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("declaration_id")
+  node.entries[k].value = encBlockchainHash(x.declaration_id)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("sdp-withdraw")
+  inc k
+  node.entries[k].key = cbor("nonce")
+  node.entries[k].value = cbor(uint64(x.nonce))
+  inc k
+
+proc stepDecBlockchainSdpWithdrawOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainSdpWithdrawOp](dst)
+  r[] = BlockchainSdpWithdrawOp()
+  r.declaration_id = decBlockchainHash(v.lookup("declaration_id").get)
+  r.nonce = uint64(v.lookup("nonce").get.uint)
+
+proc toCbor*(x: BlockchainSdpWithdrawOp): CborValue =
+  runEnc(stepEncBlockchainSdpWithdrawOp, addr x)
+
+proc fromChecked*(T: type BlockchainSdpWithdrawOp, v: CborValue): BlockchainSdpWithdrawOp =
+  var r: BlockchainSdpWithdrawOp
+  runDec(stepDecBlockchainSdpWithdrawOp, v, addr r)
+  r
+
+proc encBlockchainServiceType*(x: BlockchainServiceType): CborValue =
+  cbor("blend")
+
+proc decBlockchainServiceType*(v: CborValue): BlockchainServiceType =
+  "blend"
+
+proc encBlockchainSignature*(x: BlockchainSignature): CborValue =
+  cbor(x)
+
+proc decBlockchainSignature*(v: CborValue): BlockchainSignature =
+  v.bytes
+
+proc stepEncBlockchainSignedOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainSignedOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("op")
+  w.later(stepEncBlockchainOp, addr x.op, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("proof")
+  w.later(stepEncBlockchainOpProof, addr x.proof, addr node.entries[k].value)
+  inc k
+
+proc stepDecBlockchainSignedOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainSignedOp](dst)
+  r[] = BlockchainSignedOp()
+  let f123 = v.lookup("op").get
+  w.later(stepDecBlockchainOp, f123, addr r.op)
+  let f124 = v.lookup("proof").get
+  w.later(stepDecBlockchainOpProof, f124, addr r.proof)
+
+proc toCbor*(x: BlockchainSignedOp): CborValue =
+  runEnc(stepEncBlockchainSignedOp, addr x)
+
+proc fromChecked*(T: type BlockchainSignedOp, v: CborValue): BlockchainSignedOp =
+  var r: BlockchainSignedOp
+  runDec(stepDecBlockchainSignedOp, v, addr r)
+  r
+
+proc stepEncBlockchainTickUnit*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTickUnit](src)
+  case x.kind
+  of BlockchainTickUnitKind.Seconds:
+    dst[] = cbor("seconds")
+  of BlockchainTickUnitKind.Slots:
+    dst[] = cbor("slots")
+
+proc stepDecBlockchainTickUnit*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTickUnit](dst)
+  case generatedSchema().arm("blockchain.tick_unit#", v)
+  of 0:
+    r[] = BlockchainTickUnit(kind: BlockchainTickUnitKind.Slots)
+  of 1:
+    r[] = BlockchainTickUnit(kind: BlockchainTickUnitKind.Seconds)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainTickUnit): CborValue =
+  runEnc(stepEncBlockchainTickUnit, addr x)
+
+proc fromChecked*(T: type BlockchainTickUnit, v: CborValue): BlockchainTickUnit =
+  var r: BlockchainTickUnit
+  runDec(stepDecBlockchainTickUnit, v, addr r)
+  r
+
+proc stepEncBlockchainTimeInfoRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTimeInfoRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainTimeInfoRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTimeInfoRequest](dst)
+  r[] = BlockchainTimeInfoRequest()
+
+proc toCbor*(x: BlockchainTimeInfoRequest): CborValue =
+  runEnc(stepEncBlockchainTimeInfoRequest, addr x)
+
+proc fromChecked*(T: type BlockchainTimeInfoRequest, v: CborValue): BlockchainTimeInfoRequest =
+  var r: BlockchainTimeInfoRequest
+  runDec(stepDecBlockchainTimeInfoRequest, v, addr r)
+  r
+
+proc stepEncBlockchainTimeInfoResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTimeInfoResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("current_epoch")
+  node.entries[k].value = cbor(uint64(x.current_epoch))
+  inc k
+  node.entries[k].key = cbor("current_slot")
+  node.entries[k].value = cbor(uint64(x.current_slot))
+  inc k
+  node.entries[k].key = cbor("eras")
+  let a125 = newCborArray(x.eras.len)
+  node.entries[k].value = a125
+  for i126 in 0 ..< x.eras.len:
+    w.later(stepEncBlockchainEraTiming, addr x.eras[i126], addr a125.items[i126])
+  inc k
+  node.entries[k].key = cbor("genesis_time")
+  node.entries[k].value = cbor(int64(x.genesis_time))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainTimeInfoResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTimeInfoResponseAROkMap](dst)
+  r[] = BlockchainTimeInfoResponseAROkMap()
+  r.current_epoch = uint32(v.lookup("current_epoch").get.uint)
+  r.current_slot = uint64(v.lookup("current_slot").get.uint)
+  let f127 = v.lookup("eras").get
+  r.eras.setLen(f127.items.len)
+  for i128 in 0 ..< f127.items.len:
+    w.later(stepDecBlockchainEraTiming, f127.items[i128], addr r.eras[i128])
+  r.genesis_time = int64(asInt64(v.lookup("genesis_time").get))
+
+proc toCbor*(x: BlockchainTimeInfoResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainTimeInfoResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainTimeInfoResponseAROkMap, v: CborValue): BlockchainTimeInfoResponseAROkMap =
+  var r: BlockchainTimeInfoResponseAROkMap
+  runDec(stepDecBlockchainTimeInfoResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainTimeInfoResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTimeInfoResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainTimeInfoResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTimeInfoResponseARUnavailableMap](dst)
+  r[] = BlockchainTimeInfoResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainTimeInfoResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainTimeInfoResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainTimeInfoResponseARUnavailableMap, v: CborValue): BlockchainTimeInfoResponseARUnavailableMap =
+  var r: BlockchainTimeInfoResponseARUnavailableMap
+  runDec(stepDecBlockchainTimeInfoResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainTimeInfoResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTimeInfoResponse](src)
+  case x.kind
+  of BlockchainTimeInfoResponseKind.Ok:
+    w.later(stepEncBlockchainTimeInfoResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainTimeInfoResponseKind.Unavailable:
+    w.later(stepEncBlockchainTimeInfoResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainTimeInfoResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTimeInfoResponse](dst)
+  case generatedSchema().arm("blockchain.time_info_response#", v)
+  of 0:
+    r[] = BlockchainTimeInfoResponse(kind: BlockchainTimeInfoResponseKind.Unavailable)
+    w.later(stepDecBlockchainTimeInfoResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainTimeInfoResponse(kind: BlockchainTimeInfoResponseKind.Ok)
+    w.later(stepDecBlockchainTimeInfoResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainTimeInfoResponse): CborValue =
+  runEnc(stepEncBlockchainTimeInfoResponse, addr x)
+
+proc fromChecked*(T: type BlockchainTimeInfoResponse, v: CborValue): BlockchainTimeInfoResponse =
+  var r: BlockchainTimeInfoResponse
+  runDec(stepDecBlockchainTimeInfoResponse, v, addr r)
+  r
+
+proc stepEncBlockchainTransactionData*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTransactionData](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("fork_digest")
+  node.entries[k].value = cbor(x.fork_digest)
+  inc k
+  node.entries[k].key = cbor("ops")
+  let a129 = newCborArray(x.ops.len)
+  node.entries[k].value = a129
+  for i130 in 0 ..< x.ops.len:
+    w.later(stepEncBlockchainSignedOp, addr x.ops[i130], addr a129.items[i130])
+  inc k
+
+proc stepDecBlockchainTransactionData*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTransactionData](dst)
+  r[] = BlockchainTransactionData()
+  r.fork_digest = v.lookup("fork_digest").get.bytes
+  let f131 = v.lookup("ops").get
+  r.ops.setLen(f131.items.len)
+  for i132 in 0 ..< f131.items.len:
+    w.later(stepDecBlockchainSignedOp, f131.items[i132], addr r.ops[i132])
+
+proc toCbor*(x: BlockchainTransactionData): CborValue =
+  runEnc(stepEncBlockchainTransactionData, addr x)
+
+proc fromChecked*(T: type BlockchainTransactionData, v: CborValue): BlockchainTransactionData =
+  var r: BlockchainTransactionData
+  runDec(stepDecBlockchainTransactionData, v, addr r)
+  r
+
+proc stepEncBlockchainTransactionRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTransactionRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("hash")
+  node.entries[k].value = encBlockchainHash(x.hash)
+  inc k
+
+proc stepDecBlockchainTransactionRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTransactionRequest](dst)
+  r[] = BlockchainTransactionRequest()
+  r.hash = decBlockchainHash(v.lookup("hash").get)
+
+proc toCbor*(x: BlockchainTransactionRequest): CborValue =
+  runEnc(stepEncBlockchainTransactionRequest, addr x)
+
+proc fromChecked*(T: type BlockchainTransactionRequest, v: CborValue): BlockchainTransactionRequest =
+  var r: BlockchainTransactionRequest
+  runDec(stepDecBlockchainTransactionRequest, v, addr r)
+  r
+
+proc stepEncBlockchainTransactionResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTransactionResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainTransactionResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTransactionResponseARNotFoundMap](dst)
+  r[] = BlockchainTransactionResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainTransactionResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainTransactionResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainTransactionResponseARNotFoundMap, v: CborValue): BlockchainTransactionResponseARNotFoundMap =
+  var r: BlockchainTransactionResponseARNotFoundMap
+  runDec(stepDecBlockchainTransactionResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainTransactionResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTransactionResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("transaction")
+  w.later(stepEncBlockchainTransactionData, addr x.transaction, addr node.entries[k].value)
+  inc k
+
+proc stepDecBlockchainTransactionResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTransactionResponseAROkMap](dst)
+  r[] = BlockchainTransactionResponseAROkMap()
+  let f133 = v.lookup("transaction").get
+  w.later(stepDecBlockchainTransactionData, f133, addr r.transaction)
+
+proc toCbor*(x: BlockchainTransactionResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainTransactionResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainTransactionResponseAROkMap, v: CborValue): BlockchainTransactionResponseAROkMap =
+  var r: BlockchainTransactionResponseAROkMap
+  runDec(stepDecBlockchainTransactionResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainTransactionResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTransactionResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainTransactionResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTransactionResponseARUnavailableMap](dst)
+  r[] = BlockchainTransactionResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainTransactionResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainTransactionResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainTransactionResponseARUnavailableMap, v: CborValue): BlockchainTransactionResponseARUnavailableMap =
+  var r: BlockchainTransactionResponseARUnavailableMap
+  runDec(stepDecBlockchainTransactionResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainTransactionResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTransactionResponse](src)
+  case x.kind
+  of BlockchainTransactionResponseKind.Not_found:
+    w.later(stepEncBlockchainTransactionResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainTransactionResponseKind.Ok:
+    w.later(stepEncBlockchainTransactionResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainTransactionResponseKind.Unavailable:
+    w.later(stepEncBlockchainTransactionResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainTransactionResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTransactionResponse](dst)
+  case generatedSchema().arm("blockchain.transaction_response#", v)
+  of 0:
+    r[] = BlockchainTransactionResponse(kind: BlockchainTransactionResponseKind.Not_found)
+    w.later(stepDecBlockchainTransactionResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainTransactionResponse(kind: BlockchainTransactionResponseKind.Ok)
+    w.later(stepDecBlockchainTransactionResponseAROkMap, v, addr r.arm_Ok)
+  of 2:
+    r[] = BlockchainTransactionResponse(kind: BlockchainTransactionResponseKind.Unavailable)
+    w.later(stepDecBlockchainTransactionResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainTransactionResponse): CborValue =
+  runEnc(stepEncBlockchainTransactionResponse, addr x)
+
+proc fromChecked*(T: type BlockchainTransactionResponse, v: CborValue): BlockchainTransactionResponse =
+  var r: BlockchainTransactionResponse
+  runDec(stepDecBlockchainTransactionResponse, v, addr r)
+  r
+
+proc stepEncBlockchainTransferOp*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainTransferOp](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("inputs")
+  let a134 = newCborArray(x.inputs.len)
+  node.entries[k].value = a134
+  for i135 in 0 ..< x.inputs.len:
+    a134.items[i135] = encBlockchainNoteId(x.inputs[i135])
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("transfer")
+  inc k
+  node.entries[k].key = cbor("outputs")
+  let a138 = newCborArray(x.outputs.len)
+  node.entries[k].value = a138
+  for i139 in 0 ..< x.outputs.len:
+    w.later(stepEncBlockchainNote, addr x.outputs[i139], addr a138.items[i139])
+  inc k
+
+proc stepDecBlockchainTransferOp*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainTransferOp](dst)
+  r[] = BlockchainTransferOp()
+  let f136 = v.lookup("inputs").get
+  r.inputs.setLen(f136.items.len)
+  for i137 in 0 ..< f136.items.len:
+    r.inputs[i137] = decBlockchainNoteId(f136.items[i137])
+  let f140 = v.lookup("outputs").get
+  r.outputs.setLen(f140.items.len)
+  for i141 in 0 ..< f140.items.len:
+    w.later(stepDecBlockchainNote, f140.items[i141], addr r.outputs[i141])
+
+proc toCbor*(x: BlockchainTransferOp): CborValue =
+  runEnc(stepEncBlockchainTransferOp, addr x)
+
+proc fromChecked*(T: type BlockchainTransferOp, v: CborValue): BlockchainTransferOp =
+  var r: BlockchainTransferOp
+  runDec(stepDecBlockchainTransferOp, v, addr r)
+  r
+
+proc stepEncBlockchainUncle*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainUncle](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("header")
+  w.later(stepEncBlockchainHeader, addr x.header, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("signature")
+  node.entries[k].value = encBlockchainSignature(x.signature)
+  inc k
+
+proc stepDecBlockchainUncle*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainUncle](dst)
+  r[] = BlockchainUncle()
+  let f142 = v.lookup("header").get
+  w.later(stepDecBlockchainHeader, f142, addr r.header)
+  r.signature = decBlockchainSignature(v.lookup("signature").get)
+
+proc toCbor*(x: BlockchainUncle): CborValue =
+  runEnc(stepEncBlockchainUncle, addr x)
+
+proc fromChecked*(T: type BlockchainUncle, v: CborValue): BlockchainUncle =
+  var r: BlockchainUncle
+  runDec(stepDecBlockchainUncle, v, addr r)
+  r
+
+proc stepEncBlockchainUtxo*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainUtxo](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("note")
+  w.later(stepEncBlockchainNote, addr x.note, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("op_id")
+  node.entries[k].value = encBlockchainHash(x.op_id)
+  inc k
+  node.entries[k].key = cbor("output_index")
+  node.entries[k].value = cbor(uint64(x.output_index))
+  inc k
+
+proc stepDecBlockchainUtxo*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainUtxo](dst)
+  r[] = BlockchainUtxo()
+  let f143 = v.lookup("note").get
+  w.later(stepDecBlockchainNote, f143, addr r.note)
+  r.op_id = decBlockchainHash(v.lookup("op_id").get)
+  r.output_index = uint64(v.lookup("output_index").get.uint)
+
+proc toCbor*(x: BlockchainUtxo): CborValue =
+  runEnc(stepEncBlockchainUtxo, addr x)
+
+proc fromChecked*(T: type BlockchainUtxo, v: CborValue): BlockchainUtxo =
+  var r: BlockchainUtxo
+  runDec(stepDecBlockchainUtxo, v, addr r)
+  r
+
+proc stepEncBlockchainWalletNote*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainWalletNote](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("id")
+  node.entries[k].value = encBlockchainNoteId(x.id)
+  inc k
+  node.entries[k].key = cbor("value")
+  node.entries[k].value = cbor(uint64(x.value))
+  inc k
+
+proc stepDecBlockchainWalletNote*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainWalletNote](dst)
+  r[] = BlockchainWalletNote()
+  r.id = decBlockchainNoteId(v.lookup("id").get)
+  r.value = uint64(v.lookup("value").get.uint)
+
+proc toCbor*(x: BlockchainWalletNote): CborValue =
+  runEnc(stepEncBlockchainWalletNote, addr x)
+
+proc fromChecked*(T: type BlockchainWalletNote, v: CborValue): BlockchainWalletNote =
+  var r: BlockchainWalletNote
+  runDec(stepDecBlockchainWalletNote, v, addr r)
+  r
+
+proc stepEncBlockchainWalletNotesRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainWalletNotesRequest](src)
+  var n = 1
+  if x.tip.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("address")
+  node.entries[k].value = encBlockchainKey(x.address)
+  inc k
+  if x.tip.isSome:
+    node.entries[k].key = cbor("tip")
+    node.entries[k].value = encBlockchainHeaderId(x.tip.get)
+    inc k
+
+proc stepDecBlockchainWalletNotesRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainWalletNotesRequest](dst)
+  r[] = BlockchainWalletNotesRequest()
+  r.address = decBlockchainKey(v.lookup("address").get)
+  let f144 = v.lookup("tip")
+  if f144.isSome:
+    r.tip = Opt.some(decBlockchainHeaderId(f144.get))
+
+proc toCbor*(x: BlockchainWalletNotesRequest): CborValue =
+  runEnc(stepEncBlockchainWalletNotesRequest, addr x)
+
+proc fromChecked*(T: type BlockchainWalletNotesRequest, v: CborValue): BlockchainWalletNotesRequest =
+  var r: BlockchainWalletNotesRequest
+  runDec(stepDecBlockchainWalletNotesRequest, v, addr r)
+  r
+
+proc stepEncBlockchainWalletNotesResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainWalletNotesResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainWalletNotesResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainWalletNotesResponseARNotFoundMap](dst)
+  r[] = BlockchainWalletNotesResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainWalletNotesResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainWalletNotesResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainWalletNotesResponseARNotFoundMap, v: CborValue): BlockchainWalletNotesResponseARNotFoundMap =
+  var r: BlockchainWalletNotesResponseARNotFoundMap
+  runDec(stepDecBlockchainWalletNotesResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainWalletNotesResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainWalletNotesResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("notes")
+  let a145 = newCborArray(x.notes.len)
+  node.entries[k].value = a145
+  for i146 in 0 ..< x.notes.len:
+    w.later(stepEncBlockchainWalletNote, addr x.notes[i146], addr a145.items[i146])
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainHeaderId(x.tip)
+  inc k
+
+proc stepDecBlockchainWalletNotesResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainWalletNotesResponseAROkMap](dst)
+  r[] = BlockchainWalletNotesResponseAROkMap()
+  let f147 = v.lookup("notes").get
+  r.notes.setLen(f147.items.len)
+  for i148 in 0 ..< f147.items.len:
+    w.later(stepDecBlockchainWalletNote, f147.items[i148], addr r.notes[i148])
+  r.tip = decBlockchainHeaderId(v.lookup("tip").get)
+
+proc toCbor*(x: BlockchainWalletNotesResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainWalletNotesResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainWalletNotesResponseAROkMap, v: CborValue): BlockchainWalletNotesResponseAROkMap =
+  var r: BlockchainWalletNotesResponseAROkMap
+  runDec(stepDecBlockchainWalletNotesResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainWalletNotesResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainWalletNotesResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainWalletNotesResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainWalletNotesResponseARUnavailableMap](dst)
+  r[] = BlockchainWalletNotesResponseARUnavailableMap()
+  r.code = decBlockchainCode(v.lookup("code").get)
+  r.reason = decBlockchainReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainWalletNotesResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainWalletNotesResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainWalletNotesResponseARUnavailableMap, v: CborValue): BlockchainWalletNotesResponseARUnavailableMap =
+  var r: BlockchainWalletNotesResponseARUnavailableMap
+  runDec(stepDecBlockchainWalletNotesResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainWalletNotesResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainWalletNotesResponse](src)
+  case x.kind
+  of BlockchainWalletNotesResponseKind.Not_found:
+    w.later(stepEncBlockchainWalletNotesResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainWalletNotesResponseKind.Ok:
+    w.later(stepEncBlockchainWalletNotesResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainWalletNotesResponseKind.Unavailable:
+    w.later(stepEncBlockchainWalletNotesResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainWalletNotesResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainWalletNotesResponse](dst)
+  case generatedSchema().arm("blockchain.wallet_notes_response#", v)
+  of 0:
+    r[] = BlockchainWalletNotesResponse(kind: BlockchainWalletNotesResponseKind.Not_found)
+    w.later(stepDecBlockchainWalletNotesResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainWalletNotesResponse(kind: BlockchainWalletNotesResponseKind.Unavailable)
+    w.later(stepDecBlockchainWalletNotesResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 2:
+    r[] = BlockchainWalletNotesResponse(kind: BlockchainWalletNotesResponseKind.Ok)
+    w.later(stepDecBlockchainWalletNotesResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainWalletNotesResponse): CborValue =
+  runEnc(stepEncBlockchainWalletNotesResponse, addr x)
+
+proc fromChecked*(T: type BlockchainWalletNotesResponse, v: CborValue): BlockchainWalletNotesResponse =
+  var r: BlockchainWalletNotesResponse
+  runDec(stepDecBlockchainWalletNotesResponse, v, addr r)
+  r
+
+proc stepEncBlockchainZkAndEd25519Proof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainZkAndEd25519Proof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("ed25519_signature")
+  node.entries[k].value = encBlockchainSignature(x.ed25519_signature)
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("zk-and-ed25519")
+  inc k
+  node.entries[k].key = cbor("zk_signature")
+  w.later(stepEncBlockchainGroth16Proof, addr x.zk_signature, addr node.entries[k].value)
+  inc k
+
+proc stepDecBlockchainZkAndEd25519Proof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainZkAndEd25519Proof](dst)
+  r[] = BlockchainZkAndEd25519Proof()
+  r.ed25519_signature = decBlockchainSignature(v.lookup("ed25519_signature").get)
+  let f149 = v.lookup("zk_signature").get
+  w.later(stepDecBlockchainGroth16Proof, f149, addr r.zk_signature)
+
+proc toCbor*(x: BlockchainZkAndEd25519Proof): CborValue =
+  runEnc(stepEncBlockchainZkAndEd25519Proof, addr x)
+
+proc fromChecked*(T: type BlockchainZkAndEd25519Proof, v: CborValue): BlockchainZkAndEd25519Proof =
+  var r: BlockchainZkAndEd25519Proof
+  runDec(stepDecBlockchainZkAndEd25519Proof, v, addr r)
+  r
+
+proc stepEncBlockchainZkProof*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainZkProof](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = cbor("zk")
+  inc k
+  node.entries[k].key = cbor("signature")
+  w.later(stepEncBlockchainGroth16Proof, addr x.signature, addr node.entries[k].value)
+  inc k
+
+proc stepDecBlockchainZkProof*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainZkProof](dst)
+  r[] = BlockchainZkProof()
+  let f150 = v.lookup("signature").get
+  w.later(stepDecBlockchainGroth16Proof, f150, addr r.signature)
+
+proc toCbor*(x: BlockchainZkProof): CborValue =
+  runEnc(stepEncBlockchainZkProof, addr x)
+
+proc fromChecked*(T: type BlockchainZkProof, v: CborValue): BlockchainZkProof =
+  var r: BlockchainZkProof
+  runDec(stepDecBlockchainZkProof, v, addr r)
+  r
+
+proc fromCbor*(T: type BlockchainBalanceRequest, v: CborValue): Result[BlockchainBalanceRequest, string] =
+  ## A value checked against `blockchain.balance_request`.
+  ?generatedSchema().check("blockchain.balance_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBalanceRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.balance_request`.
+  generatedSchema().encodeChecked("blockchain.balance_request", toCbor(x))
+
+proc decode*(T: type BlockchainBalanceRequest, data: openArray[byte]): Result[BlockchainBalanceRequest, string] =
+  ## One deterministic-CBOR `blockchain.balance_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.balance_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBalanceResponse, v: CborValue): Result[BlockchainBalanceResponse, string] =
+  ## A value checked against `blockchain.balance_response`.
+  ?generatedSchema().check("blockchain.balance_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBalanceResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.balance_response`.
+  generatedSchema().encodeChecked("blockchain.balance_response", toCbor(x))
+
+proc decode*(T: type BlockchainBalanceResponse, data: openArray[byte]): Result[BlockchainBalanceResponse, string] =
+  ## One deterministic-CBOR `blockchain.balance_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.balance_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendActivity, v: CborValue): Result[BlockchainBlendActivity, string] =
+  ## A value checked against `blockchain.blend_activity`.
+  ?generatedSchema().check("blockchain.blend_activity", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendActivity): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_activity`.
+  generatedSchema().encodeChecked("blockchain.blend_activity", toCbor(x))
+
+proc decode*(T: type BlockchainBlendActivity, data: openArray[byte]): Result[BlockchainBlendActivity, string] =
+  ## One deterministic-CBOR `blockchain.blend_activity` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_activity", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendActivityProof, v: CborValue): Result[BlockchainBlendActivityProof, string] =
+  ## A value checked against `blockchain.blend_activity_proof`.
+  ?generatedSchema().check("blockchain.blend_activity_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendActivityProof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_activity_proof`.
+  generatedSchema().encodeChecked("blockchain.blend_activity_proof", toCbor(x))
+
+proc decode*(T: type BlockchainBlendActivityProof, data: openArray[byte]): Result[BlockchainBlendActivityProof, string] =
+  ## One deterministic-CBOR `blockchain.blend_activity_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_activity_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendCore, v: CborValue): Result[BlockchainBlendCore, string] =
+  ## A value checked against `blockchain.blend_core`.
+  ?generatedSchema().check("blockchain.blend_core", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendCore): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_core`.
+  generatedSchema().encodeChecked("blockchain.blend_core", toCbor(x))
+
+proc decode*(T: type BlockchainBlendCore, data: openArray[byte]): Result[BlockchainBlendCore, string] =
+  ## One deterministic-CBOR `blockchain.blend_core` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_core", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendCoreInfo, v: CborValue): Result[BlockchainBlendCoreInfo, string] =
+  ## A value checked against `blockchain.blend_core_info`.
+  ?generatedSchema().check("blockchain.blend_core_info", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendCoreInfo): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_core_info`.
+  generatedSchema().encodeChecked("blockchain.blend_core_info", toCbor(x))
+
+proc decode*(T: type BlockchainBlendCoreInfo, data: openArray[byte]): Result[BlockchainBlendCoreInfo, string] =
+  ## One deterministic-CBOR `blockchain.blend_core_info` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_core_info", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendDeclaration, v: CborValue): Result[BlockchainBlendDeclaration, string] =
+  ## A value checked against `blockchain.blend_declaration`.
+  ?generatedSchema().check("blockchain.blend_declaration", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendDeclaration): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_declaration`.
+  generatedSchema().encodeChecked("blockchain.blend_declaration", toCbor(x))
+
+proc decode*(T: type BlockchainBlendDeclaration, data: openArray[byte]): Result[BlockchainBlendDeclaration, string] =
+  ## One deterministic-CBOR `blockchain.blend_declaration` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_declaration", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendInfoRequest, v: CborValue): Result[BlockchainBlendInfoRequest, string] =
+  ## A value checked against `blockchain.blend_info_request`.
+  ?generatedSchema().check("blockchain.blend_info_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendInfoRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_info_request`.
+  generatedSchema().encodeChecked("blockchain.blend_info_request", toCbor(x))
+
+proc decode*(T: type BlockchainBlendInfoRequest, data: openArray[byte]): Result[BlockchainBlendInfoRequest, string] =
+  ## One deterministic-CBOR `blockchain.blend_info_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_info_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendInfoResponse, v: CborValue): Result[BlockchainBlendInfoResponse, string] =
+  ## A value checked against `blockchain.blend_info_response`.
+  ?generatedSchema().check("blockchain.blend_info_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendInfoResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_info_response`.
+  generatedSchema().encodeChecked("blockchain.blend_info_response", toCbor(x))
+
+proc decode*(T: type BlockchainBlendInfoResponse, data: openArray[byte]): Result[BlockchainBlendInfoResponse, string] =
+  ## One deterministic-CBOR `blockchain.blend_info_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_info_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendParticipation, v: CborValue): Result[BlockchainBlendParticipation, string] =
+  ## A value checked against `blockchain.blend_participation`.
+  ?generatedSchema().check("blockchain.blend_participation", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendParticipation): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_participation`.
+  generatedSchema().encodeChecked("blockchain.blend_participation", toCbor(x))
+
+proc decode*(T: type BlockchainBlendParticipation, data: openArray[byte]): Result[BlockchainBlendParticipation, string] =
+  ## One deterministic-CBOR `blockchain.blend_participation` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_participation", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendPeer, v: CborValue): Result[BlockchainBlendPeer, string] =
+  ## A value checked against `blockchain.blend_peer`.
+  ?generatedSchema().check("blockchain.blend_peer", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendPeer): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_peer`.
+  generatedSchema().encodeChecked("blockchain.blend_peer", toCbor(x))
+
+proc decode*(T: type BlockchainBlendPeer, data: openArray[byte]): Result[BlockchainBlendPeer, string] =
+  ## One deterministic-CBOR `blockchain.blend_peer` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_peer", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendRequirementsRequest, v: CborValue): Result[BlockchainBlendRequirementsRequest, string] =
+  ## A value checked against `blockchain.blend_requirements_request`.
+  ?generatedSchema().check("blockchain.blend_requirements_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendRequirementsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_requirements_request`.
+  generatedSchema().encodeChecked("blockchain.blend_requirements_request", toCbor(x))
+
+proc decode*(T: type BlockchainBlendRequirementsRequest, data: openArray[byte]): Result[BlockchainBlendRequirementsRequest, string] =
+  ## One deterministic-CBOR `blockchain.blend_requirements_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_requirements_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendRequirementsResponse, v: CborValue): Result[BlockchainBlendRequirementsResponse, string] =
+  ## A value checked against `blockchain.blend_requirements_response`.
+  ?generatedSchema().check("blockchain.blend_requirements_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendRequirementsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_requirements_response`.
+  generatedSchema().encodeChecked("blockchain.blend_requirements_response", toCbor(x))
+
+proc decode*(T: type BlockchainBlendRequirementsResponse, data: openArray[byte]): Result[BlockchainBlendRequirementsResponse, string] =
+  ## One deterministic-CBOR `blockchain.blend_requirements_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_requirements_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendRewardEstimate, v: CborValue): Result[BlockchainBlendRewardEstimate, string] =
+  ## A value checked against `blockchain.blend_reward_estimate`.
+  ?generatedSchema().check("blockchain.blend_reward_estimate", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendRewardEstimate): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_reward_estimate`.
+  generatedSchema().encodeChecked("blockchain.blend_reward_estimate", toCbor(x))
+
+proc decode*(T: type BlockchainBlendRewardEstimate, data: openArray[byte]): Result[BlockchainBlendRewardEstimate, string] =
+  ## One deterministic-CBOR `blockchain.blend_reward_estimate` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_reward_estimate", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendRewardsRequest, v: CborValue): Result[BlockchainBlendRewardsRequest, string] =
+  ## A value checked against `blockchain.blend_rewards_request`.
+  ?generatedSchema().check("blockchain.blend_rewards_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendRewardsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_rewards_request`.
+  generatedSchema().encodeChecked("blockchain.blend_rewards_request", toCbor(x))
+
+proc decode*(T: type BlockchainBlendRewardsRequest, data: openArray[byte]): Result[BlockchainBlendRewardsRequest, string] =
+  ## One deterministic-CBOR `blockchain.blend_rewards_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_rewards_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendRewardsResponse, v: CborValue): Result[BlockchainBlendRewardsResponse, string] =
+  ## A value checked against `blockchain.blend_rewards_response`.
+  ?generatedSchema().check("blockchain.blend_rewards_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendRewardsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_rewards_response`.
+  generatedSchema().encodeChecked("blockchain.blend_rewards_response", toCbor(x))
+
+proc decode*(T: type BlockchainBlendRewardsResponse, data: openArray[byte]): Result[BlockchainBlendRewardsResponse, string] =
+  ## One deterministic-CBOR `blockchain.blend_rewards_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_rewards_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendStatusRequest, v: CborValue): Result[BlockchainBlendStatusRequest, string] =
+  ## A value checked against `blockchain.blend_status_request`.
+  ?generatedSchema().check("blockchain.blend_status_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendStatusRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_status_request`.
+  generatedSchema().encodeChecked("blockchain.blend_status_request", toCbor(x))
+
+proc decode*(T: type BlockchainBlendStatusRequest, data: openArray[byte]): Result[BlockchainBlendStatusRequest, string] =
+  ## One deterministic-CBOR `blockchain.blend_status_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_status_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlendStatusResponse, v: CborValue): Result[BlockchainBlendStatusResponse, string] =
+  ## A value checked against `blockchain.blend_status_response`.
+  ?generatedSchema().check("blockchain.blend_status_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlendStatusResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blend_status_response`.
+  generatedSchema().encodeChecked("blockchain.blend_status_response", toCbor(x))
+
+proc decode*(T: type BlockchainBlendStatusResponse, data: openArray[byte]): Result[BlockchainBlendStatusResponse, string] =
+  ## One deterministic-CBOR `blockchain.blend_status_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blend_status_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlockData, v: CborValue): Result[BlockchainBlockData, string] =
+  ## A value checked against `blockchain.block_data`.
+  ?generatedSchema().check("blockchain.block_data", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlockData): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.block_data`.
+  generatedSchema().encodeChecked("blockchain.block_data", toCbor(x))
+
+proc decode*(T: type BlockchainBlockData, data: openArray[byte]): Result[BlockchainBlockData, string] =
+  ## One deterministic-CBOR `blockchain.block_data` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.block_data", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlockEventItem, v: CborValue): Result[BlockchainBlockEventItem, string] =
+  ## A value checked against `blockchain.block_event_item`.
+  ?generatedSchema().check("blockchain.block_event_item", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlockEventItem): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.block_event_item`.
+  generatedSchema().encodeChecked("blockchain.block_event_item", toCbor(x))
+
+proc decode*(T: type BlockchainBlockEventItem, data: openArray[byte]): Result[BlockchainBlockEventItem, string] =
+  ## One deterministic-CBOR `blockchain.block_event_item` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.block_event_item", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlockEventsRequest, v: CborValue): Result[BlockchainBlockEventsRequest, string] =
+  ## A value checked against `blockchain.block_events_request`.
+  ?generatedSchema().check("blockchain.block_events_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlockEventsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.block_events_request`.
+  generatedSchema().encodeChecked("blockchain.block_events_request", toCbor(x))
+
+proc decode*(T: type BlockchainBlockEventsRequest, data: openArray[byte]): Result[BlockchainBlockEventsRequest, string] =
+  ## One deterministic-CBOR `blockchain.block_events_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.block_events_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlockEventsResponse, v: CborValue): Result[BlockchainBlockEventsResponse, string] =
+  ## A value checked against `blockchain.block_events_response`.
+  ?generatedSchema().check("blockchain.block_events_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlockEventsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.block_events_response`.
+  generatedSchema().encodeChecked("blockchain.block_events_response", toCbor(x))
+
+proc decode*(T: type BlockchainBlockEventsResponse, data: openArray[byte]): Result[BlockchainBlockEventsResponse, string] =
+  ## One deterministic-CBOR `blockchain.block_events_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.block_events_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlockRequest, v: CborValue): Result[BlockchainBlockRequest, string] =
+  ## A value checked against `blockchain.block_request`.
+  ?generatedSchema().check("blockchain.block_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlockRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.block_request`.
+  generatedSchema().encodeChecked("blockchain.block_request", toCbor(x))
+
+proc decode*(T: type BlockchainBlockRequest, data: openArray[byte]): Result[BlockchainBlockRequest, string] =
+  ## One deterministic-CBOR `blockchain.block_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.block_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlockResponse, v: CborValue): Result[BlockchainBlockResponse, string] =
+  ## A value checked against `blockchain.block_response`.
+  ?generatedSchema().check("blockchain.block_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlockResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.block_response`.
+  generatedSchema().encodeChecked("blockchain.block_response", toCbor(x))
+
+proc decode*(T: type BlockchainBlockResponse, data: openArray[byte]): Result[BlockchainBlockResponse, string] =
+  ## One deterministic-CBOR `blockchain.block_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.block_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlocksEntry, v: CborValue): Result[BlockchainBlocksEntry, string] =
+  ## A value checked against `blockchain.blocks_entry`.
+  ?generatedSchema().check("blockchain.blocks_entry", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlocksEntry): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blocks_entry`.
+  generatedSchema().encodeChecked("blockchain.blocks_entry", toCbor(x))
+
+proc decode*(T: type BlockchainBlocksEntry, data: openArray[byte]): Result[BlockchainBlocksEntry, string] =
+  ## One deterministic-CBOR `blockchain.blocks_entry` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blocks_entry", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlocksRequest, v: CborValue): Result[BlockchainBlocksRequest, string] =
+  ## A value checked against `blockchain.blocks_request`.
+  ?generatedSchema().check("blockchain.blocks_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlocksRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blocks_request`.
+  generatedSchema().encodeChecked("blockchain.blocks_request", toCbor(x))
+
+proc decode*(T: type BlockchainBlocksRequest, data: openArray[byte]): Result[BlockchainBlocksRequest, string] =
+  ## One deterministic-CBOR `blockchain.blocks_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blocks_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainBlocksResponse, v: CborValue): Result[BlockchainBlocksResponse, string] =
+  ## A value checked against `blockchain.blocks_response`.
+  ?generatedSchema().check("blockchain.blocks_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainBlocksResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.blocks_response`.
+  generatedSchema().encodeChecked("blockchain.blocks_response", toCbor(x))
+
+proc decode*(T: type BlockchainBlocksResponse, data: openArray[byte]): Result[BlockchainBlocksResponse, string] =
+  ## One deterministic-CBOR `blockchain.blocks_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.blocks_response", data)
+  ok(fromChecked(T, v))
 
 proc fromCbor*(T: type BlockchainChainProgressEvent, v: CborValue): Result[BlockchainChainProgressEvent, string] =
   ## A value checked against `blockchain.chain_progress_event`.
@@ -639,6 +7433,174 @@ proc encode*(x: BlockchainChainProgressEvent): Result[seq[byte], string] =
 proc decode*(T: type BlockchainChainProgressEvent, data: openArray[byte]): Result[BlockchainChainProgressEvent, string] =
   ## One deterministic-CBOR `blockchain.chain_progress_event` value.
   let v = ?generatedSchema().decodeChecked("blockchain.chain_progress_event", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelConfigOp, v: CborValue): Result[BlockchainChannelConfigOp, string] =
+  ## A value checked against `blockchain.channel_config_op`.
+  ?generatedSchema().check("blockchain.channel_config_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelConfigOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_config_op`.
+  generatedSchema().encodeChecked("blockchain.channel_config_op", toCbor(x))
+
+proc decode*(T: type BlockchainChannelConfigOp, data: openArray[byte]): Result[BlockchainChannelConfigOp, string] =
+  ## One deterministic-CBOR `blockchain.channel_config_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_config_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelDepositOp, v: CborValue): Result[BlockchainChannelDepositOp, string] =
+  ## A value checked against `blockchain.channel_deposit_op`.
+  ?generatedSchema().check("blockchain.channel_deposit_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelDepositOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_deposit_op`.
+  generatedSchema().encodeChecked("blockchain.channel_deposit_op", toCbor(x))
+
+proc decode*(T: type BlockchainChannelDepositOp, data: openArray[byte]): Result[BlockchainChannelDepositOp, string] =
+  ## One deterministic-CBOR `blockchain.channel_deposit_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_deposit_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelInscribeOp, v: CborValue): Result[BlockchainChannelInscribeOp, string] =
+  ## A value checked against `blockchain.channel_inscribe_op`.
+  ?generatedSchema().check("blockchain.channel_inscribe_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelInscribeOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_inscribe_op`.
+  generatedSchema().encodeChecked("blockchain.channel_inscribe_op", toCbor(x))
+
+proc decode*(T: type BlockchainChannelInscribeOp, data: openArray[byte]): Result[BlockchainChannelInscribeOp, string] =
+  ## One deterministic-CBOR `blockchain.channel_inscribe_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_inscribe_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelMultiSigProof, v: CborValue): Result[BlockchainChannelMultiSigProof, string] =
+  ## A value checked against `blockchain.channel_multi_sig_proof`.
+  ?generatedSchema().check("blockchain.channel_multi_sig_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelMultiSigProof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_multi_sig_proof`.
+  generatedSchema().encodeChecked("blockchain.channel_multi_sig_proof", toCbor(x))
+
+proc decode*(T: type BlockchainChannelMultiSigProof, data: openArray[byte]): Result[BlockchainChannelMultiSigProof, string] =
+  ## One deterministic-CBOR `blockchain.channel_multi_sig_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_multi_sig_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelSignature, v: CborValue): Result[BlockchainChannelSignature, string] =
+  ## A value checked against `blockchain.channel_signature`.
+  ?generatedSchema().check("blockchain.channel_signature", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelSignature): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_signature`.
+  generatedSchema().encodeChecked("blockchain.channel_signature", toCbor(x))
+
+proc decode*(T: type BlockchainChannelSignature, data: openArray[byte]): Result[BlockchainChannelSignature, string] =
+  ## One deterministic-CBOR `blockchain.channel_signature` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_signature", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelStateRequest, v: CborValue): Result[BlockchainChannelStateRequest, string] =
+  ## A value checked against `blockchain.channel_state_request`.
+  ?generatedSchema().check("blockchain.channel_state_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelStateRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_state_request`.
+  generatedSchema().encodeChecked("blockchain.channel_state_request", toCbor(x))
+
+proc decode*(T: type BlockchainChannelStateRequest, data: openArray[byte]): Result[BlockchainChannelStateRequest, string] =
+  ## One deterministic-CBOR `blockchain.channel_state_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_state_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelStateResponse, v: CborValue): Result[BlockchainChannelStateResponse, string] =
+  ## A value checked against `blockchain.channel_state_response`.
+  ?generatedSchema().check("blockchain.channel_state_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelStateResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_state_response`.
+  generatedSchema().encodeChecked("blockchain.channel_state_response", toCbor(x))
+
+proc decode*(T: type BlockchainChannelStateResponse, data: openArray[byte]): Result[BlockchainChannelStateResponse, string] =
+  ## One deterministic-CBOR `blockchain.channel_state_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_state_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelTransferOp, v: CborValue): Result[BlockchainChannelTransferOp, string] =
+  ## A value checked against `blockchain.channel_transfer_op`.
+  ?generatedSchema().check("blockchain.channel_transfer_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelTransferOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_transfer_op`.
+  generatedSchema().encodeChecked("blockchain.channel_transfer_op", toCbor(x))
+
+proc decode*(T: type BlockchainChannelTransferOp, data: openArray[byte]): Result[BlockchainChannelTransferOp, string] =
+  ## One deterministic-CBOR `blockchain.channel_transfer_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_transfer_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainChannelWithdrawOp, v: CborValue): Result[BlockchainChannelWithdrawOp, string] =
+  ## A value checked against `blockchain.channel_withdraw_op`.
+  ?generatedSchema().check("blockchain.channel_withdraw_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainChannelWithdrawOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.channel_withdraw_op`.
+  generatedSchema().encodeChecked("blockchain.channel_withdraw_op", toCbor(x))
+
+proc decode*(T: type BlockchainChannelWithdrawOp, data: openArray[byte]): Result[BlockchainChannelWithdrawOp, string] =
+  ## One deterministic-CBOR `blockchain.channel_withdraw_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.channel_withdraw_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainClaimableVoucher, v: CborValue): Result[BlockchainClaimableVoucher, string] =
+  ## A value checked against `blockchain.claimable_voucher`.
+  ?generatedSchema().check("blockchain.claimable_voucher", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainClaimableVoucher): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.claimable_voucher`.
+  generatedSchema().encodeChecked("blockchain.claimable_voucher", toCbor(x))
+
+proc decode*(T: type BlockchainClaimableVoucher, data: openArray[byte]): Result[BlockchainClaimableVoucher, string] =
+  ## One deterministic-CBOR `blockchain.claimable_voucher` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.claimable_voucher", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainClaimableVouchersRequest, v: CborValue): Result[BlockchainClaimableVouchersRequest, string] =
+  ## A value checked against `blockchain.claimable_vouchers_request`.
+  ?generatedSchema().check("blockchain.claimable_vouchers_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainClaimableVouchersRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.claimable_vouchers_request`.
+  generatedSchema().encodeChecked("blockchain.claimable_vouchers_request", toCbor(x))
+
+proc decode*(T: type BlockchainClaimableVouchersRequest, data: openArray[byte]): Result[BlockchainClaimableVouchersRequest, string] =
+  ## One deterministic-CBOR `blockchain.claimable_vouchers_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.claimable_vouchers_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainClaimableVouchersResponse, v: CborValue): Result[BlockchainClaimableVouchersResponse, string] =
+  ## A value checked against `blockchain.claimable_vouchers_response`.
+  ?generatedSchema().check("blockchain.claimable_vouchers_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainClaimableVouchersResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.claimable_vouchers_response`.
+  generatedSchema().encodeChecked("blockchain.claimable_vouchers_response", toCbor(x))
+
+proc decode*(T: type BlockchainClaimableVouchersResponse, data: openArray[byte]): Result[BlockchainClaimableVouchersResponse, string] =
+  ## One deterministic-CBOR `blockchain.claimable_vouchers_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.claimable_vouchers_response", data)
   ok(fromChecked(T, v))
 
 proc fromCbor*(T: type BlockchainCryptarchiaInfoRequest, v: CborValue): Result[BlockchainCryptarchiaInfoRequest, string] =
@@ -669,6 +7631,300 @@ proc decode*(T: type BlockchainCryptarchiaInfoResponse, data: openArray[byte]): 
   let v = ?generatedSchema().decodeChecked("blockchain.cryptarchia_info_response", data)
   ok(fromChecked(T, v))
 
+proc fromCbor*(T: type BlockchainDeclarationState, v: CborValue): Result[BlockchainDeclarationState, string] =
+  ## A value checked against `blockchain.declaration_state`.
+  ?generatedSchema().check("blockchain.declaration_state", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainDeclarationState): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.declaration_state`.
+  generatedSchema().encodeChecked("blockchain.declaration_state", toCbor(x))
+
+proc decode*(T: type BlockchainDeclarationState, data: openArray[byte]): Result[BlockchainDeclarationState, string] =
+  ## One deterministic-CBOR `blockchain.declaration_state` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.declaration_state", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainDeploymentInfoRequest, v: CborValue): Result[BlockchainDeploymentInfoRequest, string] =
+  ## A value checked against `blockchain.deployment_info_request`.
+  ?generatedSchema().check("blockchain.deployment_info_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainDeploymentInfoRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.deployment_info_request`.
+  generatedSchema().encodeChecked("blockchain.deployment_info_request", toCbor(x))
+
+proc decode*(T: type BlockchainDeploymentInfoRequest, data: openArray[byte]): Result[BlockchainDeploymentInfoRequest, string] =
+  ## One deterministic-CBOR `blockchain.deployment_info_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.deployment_info_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainDeploymentInfoResponse, v: CborValue): Result[BlockchainDeploymentInfoResponse, string] =
+  ## A value checked against `blockchain.deployment_info_response`.
+  ?generatedSchema().check("blockchain.deployment_info_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainDeploymentInfoResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.deployment_info_response`.
+  generatedSchema().encodeChecked("blockchain.deployment_info_response", toCbor(x))
+
+proc decode*(T: type BlockchainDeploymentInfoResponse, data: openArray[byte]): Result[BlockchainDeploymentInfoResponse, string] =
+  ## One deterministic-CBOR `blockchain.deployment_info_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.deployment_info_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainDeposit, v: CborValue): Result[BlockchainDeposit, string] =
+  ## A value checked against `blockchain.deposit`.
+  ?generatedSchema().check("blockchain.deposit", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainDeposit): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.deposit`.
+  generatedSchema().encodeChecked("blockchain.deposit", toCbor(x))
+
+proc decode*(T: type BlockchainDeposit, data: openArray[byte]): Result[BlockchainDeposit, string] =
+  ## One deterministic-CBOR `blockchain.deposit` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.deposit", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainDepositNote, v: CborValue): Result[BlockchainDepositNote, string] =
+  ## A value checked against `blockchain.deposit_note`.
+  ?generatedSchema().check("blockchain.deposit_note", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainDepositNote): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.deposit_note`.
+  generatedSchema().encodeChecked("blockchain.deposit_note", toCbor(x))
+
+proc decode*(T: type BlockchainDepositNote, data: openArray[byte]): Result[BlockchainDepositNote, string] =
+  ## One deterministic-CBOR `blockchain.deposit_note` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.deposit_note", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainEd25519Proof, v: CborValue): Result[BlockchainEd25519Proof, string] =
+  ## A value checked against `blockchain.ed25519_proof`.
+  ?generatedSchema().check("blockchain.ed25519_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainEd25519Proof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.ed25519_proof`.
+  generatedSchema().encodeChecked("blockchain.ed25519_proof", toCbor(x))
+
+proc decode*(T: type BlockchainEd25519Proof, data: openArray[byte]): Result[BlockchainEd25519Proof, string] =
+  ## One deterministic-CBOR `blockchain.ed25519_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.ed25519_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainEraTiming, v: CborValue): Result[BlockchainEraTiming, string] =
+  ## A value checked against `blockchain.era_timing`.
+  ?generatedSchema().check("blockchain.era_timing", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainEraTiming): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.era_timing`.
+  generatedSchema().encodeChecked("blockchain.era_timing", toCbor(x))
+
+proc decode*(T: type BlockchainEraTiming, data: openArray[byte]): Result[BlockchainEraTiming, string] =
+  ## One deterministic-CBOR `blockchain.era_timing` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.era_timing", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainForkDigestRequest, v: CborValue): Result[BlockchainForkDigestRequest, string] =
+  ## A value checked against `blockchain.fork_digest_request`.
+  ?generatedSchema().check("blockchain.fork_digest_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainForkDigestRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.fork_digest_request`.
+  generatedSchema().encodeChecked("blockchain.fork_digest_request", toCbor(x))
+
+proc decode*(T: type BlockchainForkDigestRequest, data: openArray[byte]): Result[BlockchainForkDigestRequest, string] =
+  ## One deterministic-CBOR `blockchain.fork_digest_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.fork_digest_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainForkDigestResponse, v: CborValue): Result[BlockchainForkDigestResponse, string] =
+  ## A value checked against `blockchain.fork_digest_response`.
+  ?generatedSchema().check("blockchain.fork_digest_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainForkDigestResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.fork_digest_response`.
+  generatedSchema().encodeChecked("blockchain.fork_digest_response", toCbor(x))
+
+proc decode*(T: type BlockchainForkDigestResponse, data: openArray[byte]): Result[BlockchainForkDigestResponse, string] =
+  ## One deterministic-CBOR `blockchain.fork_digest_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.fork_digest_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainGroth16Proof, v: CborValue): Result[BlockchainGroth16Proof, string] =
+  ## A value checked against `blockchain.groth16_proof`.
+  ?generatedSchema().check("blockchain.groth16_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainGroth16Proof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.groth16_proof`.
+  generatedSchema().encodeChecked("blockchain.groth16_proof", toCbor(x))
+
+proc decode*(T: type BlockchainGroth16Proof, data: openArray[byte]): Result[BlockchainGroth16Proof, string] =
+  ## One deterministic-CBOR `blockchain.groth16_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.groth16_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainHeader, v: CborValue): Result[BlockchainHeader, string] =
+  ## A value checked against `blockchain.header`.
+  ?generatedSchema().check("blockchain.header", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainHeader): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.header`.
+  generatedSchema().encodeChecked("blockchain.header", toCbor(x))
+
+proc decode*(T: type BlockchainHeader, data: openArray[byte]): Result[BlockchainHeader, string] =
+  ## One deterministic-CBOR `blockchain.header` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.header", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainKnownAddressesRequest, v: CborValue): Result[BlockchainKnownAddressesRequest, string] =
+  ## A value checked against `blockchain.known_addresses_request`.
+  ?generatedSchema().check("blockchain.known_addresses_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainKnownAddressesRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.known_addresses_request`.
+  generatedSchema().encodeChecked("blockchain.known_addresses_request", toCbor(x))
+
+proc decode*(T: type BlockchainKnownAddressesRequest, data: openArray[byte]): Result[BlockchainKnownAddressesRequest, string] =
+  ## One deterministic-CBOR `blockchain.known_addresses_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.known_addresses_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainKnownAddressesResponse, v: CborValue): Result[BlockchainKnownAddressesResponse, string] =
+  ## A value checked against `blockchain.known_addresses_response`.
+  ?generatedSchema().check("blockchain.known_addresses_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainKnownAddressesResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.known_addresses_response`.
+  generatedSchema().encodeChecked("blockchain.known_addresses_response", toCbor(x))
+
+proc decode*(T: type BlockchainKnownAddressesResponse, data: openArray[byte]): Result[BlockchainKnownAddressesResponse, string] =
+  ## One deterministic-CBOR `blockchain.known_addresses_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.known_addresses_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLeaderAgedNote, v: CborValue): Result[BlockchainLeaderAgedNote, string] =
+  ## A value checked against `blockchain.leader_aged_note`.
+  ?generatedSchema().check("blockchain.leader_aged_note", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLeaderAgedNote): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.leader_aged_note`.
+  generatedSchema().encodeChecked("blockchain.leader_aged_note", toCbor(x))
+
+proc decode*(T: type BlockchainLeaderAgedNote, data: openArray[byte]): Result[BlockchainLeaderAgedNote, string] =
+  ## One deterministic-CBOR `blockchain.leader_aged_note` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.leader_aged_note", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLeaderAgedNotesRequest, v: CborValue): Result[BlockchainLeaderAgedNotesRequest, string] =
+  ## A value checked against `blockchain.leader_aged_notes_request`.
+  ?generatedSchema().check("blockchain.leader_aged_notes_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLeaderAgedNotesRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.leader_aged_notes_request`.
+  generatedSchema().encodeChecked("blockchain.leader_aged_notes_request", toCbor(x))
+
+proc decode*(T: type BlockchainLeaderAgedNotesRequest, data: openArray[byte]): Result[BlockchainLeaderAgedNotesRequest, string] =
+  ## One deterministic-CBOR `blockchain.leader_aged_notes_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.leader_aged_notes_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLeaderAgedNotesResponse, v: CborValue): Result[BlockchainLeaderAgedNotesResponse, string] =
+  ## A value checked against `blockchain.leader_aged_notes_response`.
+  ?generatedSchema().check("blockchain.leader_aged_notes_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLeaderAgedNotesResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.leader_aged_notes_response`.
+  generatedSchema().encodeChecked("blockchain.leader_aged_notes_response", toCbor(x))
+
+proc decode*(T: type BlockchainLeaderAgedNotesResponse, data: openArray[byte]): Result[BlockchainLeaderAgedNotesResponse, string] =
+  ## One deterministic-CBOR `blockchain.leader_aged_notes_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.leader_aged_notes_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLeaderClaimOp, v: CborValue): Result[BlockchainLeaderClaimOp, string] =
+  ## A value checked against `blockchain.leader_claim_op`.
+  ?generatedSchema().check("blockchain.leader_claim_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLeaderClaimOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.leader_claim_op`.
+  generatedSchema().encodeChecked("blockchain.leader_claim_op", toCbor(x))
+
+proc decode*(T: type BlockchainLeaderClaimOp, data: openArray[byte]): Result[BlockchainLeaderClaimOp, string] =
+  ## One deterministic-CBOR `blockchain.leader_claim_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.leader_claim_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLeaderClaimProof, v: CborValue): Result[BlockchainLeaderClaimProof, string] =
+  ## A value checked against `blockchain.leader_claim_proof`.
+  ?generatedSchema().check("blockchain.leader_claim_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLeaderClaimProof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.leader_claim_proof`.
+  generatedSchema().encodeChecked("blockchain.leader_claim_proof", toCbor(x))
+
+proc decode*(T: type BlockchainLeaderClaimProof, data: openArray[byte]): Result[BlockchainLeaderClaimProof, string] =
+  ## One deterministic-CBOR `blockchain.leader_claim_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.leader_claim_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLeaderProof, v: CborValue): Result[BlockchainLeaderProof, string] =
+  ## A value checked against `blockchain.leader_proof`.
+  ?generatedSchema().check("blockchain.leader_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLeaderProof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.leader_proof`.
+  generatedSchema().encodeChecked("blockchain.leader_proof", toCbor(x))
+
+proc decode*(T: type BlockchainLeaderProof, data: openArray[byte]): Result[BlockchainLeaderProof, string] =
+  ## One deterministic-CBOR `blockchain.leader_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.leader_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLeaderRewardClaimed, v: CborValue): Result[BlockchainLeaderRewardClaimed, string] =
+  ## A value checked against `blockchain.leader_reward_claimed`.
+  ?generatedSchema().check("blockchain.leader_reward_claimed", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLeaderRewardClaimed): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.leader_reward_claimed`.
+  generatedSchema().encodeChecked("blockchain.leader_reward_claimed", toCbor(x))
+
+proc decode*(T: type BlockchainLeaderRewardClaimed, data: openArray[byte]): Result[BlockchainLeaderRewardClaimed, string] =
+  ## One deterministic-CBOR `blockchain.leader_reward_claimed` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.leader_reward_claimed", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainLibEvent, v: CborValue): Result[BlockchainLibEvent, string] =
+  ## A value checked against `blockchain.lib_event`.
+  ?generatedSchema().check("blockchain.lib_event", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainLibEvent): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.lib_event`.
+  generatedSchema().encodeChecked("blockchain.lib_event", toCbor(x))
+
+proc decode*(T: type BlockchainLibEvent, data: openArray[byte]): Result[BlockchainLibEvent, string] =
+  ## One deterministic-CBOR `blockchain.lib_event` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.lib_event", data)
+  ok(fromChecked(T, v))
+
 proc fromCbor*(T: type BlockchainNetworkInfoRequest, v: CborValue): Result[BlockchainNetworkInfoRequest, string] =
   ## A value checked against `blockchain.network_info_request`.
   ?generatedSchema().check("blockchain.network_info_request", v)
@@ -697,6 +7953,34 @@ proc decode*(T: type BlockchainNetworkInfoResponse, data: openArray[byte]): Resu
   let v = ?generatedSchema().decodeChecked("blockchain.network_info_response", data)
   ok(fromChecked(T, v))
 
+proc fromCbor*(T: type BlockchainNewBlockEvent, v: CborValue): Result[BlockchainNewBlockEvent, string] =
+  ## A value checked against `blockchain.new_block_event`.
+  ?generatedSchema().check("blockchain.new_block_event", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainNewBlockEvent): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.new_block_event`.
+  generatedSchema().encodeChecked("blockchain.new_block_event", toCbor(x))
+
+proc decode*(T: type BlockchainNewBlockEvent, data: openArray[byte]): Result[BlockchainNewBlockEvent, string] =
+  ## One deterministic-CBOR `blockchain.new_block_event` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.new_block_event", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainNoProof, v: CborValue): Result[BlockchainNoProof, string] =
+  ## A value checked against `blockchain.no_proof`.
+  ?generatedSchema().check("blockchain.no_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainNoProof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.no_proof`.
+  generatedSchema().encodeChecked("blockchain.no_proof", toCbor(x))
+
+proc decode*(T: type BlockchainNoProof, data: openArray[byte]): Result[BlockchainNoProof, string] =
+  ## One deterministic-CBOR `blockchain.no_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.no_proof", data)
+  ok(fromChecked(T, v))
+
 proc fromCbor*(T: type BlockchainNodeInfoRequest, v: CborValue): Result[BlockchainNodeInfoRequest, string] =
   ## A value checked against `blockchain.node_info_request`.
   ?generatedSchema().check("blockchain.node_info_request", v)
@@ -723,4 +8007,536 @@ proc encode*(x: BlockchainNodeInfoResponse): Result[seq[byte], string] =
 proc decode*(T: type BlockchainNodeInfoResponse, data: openArray[byte]): Result[BlockchainNodeInfoResponse, string] =
   ## One deterministic-CBOR `blockchain.node_info_response` value.
   let v = ?generatedSchema().decodeChecked("blockchain.node_info_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainNote, v: CborValue): Result[BlockchainNote, string] =
+  ## A value checked against `blockchain.note`.
+  ?generatedSchema().check("blockchain.note", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainNote): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.note`.
+  generatedSchema().encodeChecked("blockchain.note", toCbor(x))
+
+proc decode*(T: type BlockchainNote, data: openArray[byte]): Result[BlockchainNote, string] =
+  ## One deterministic-CBOR `blockchain.note` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.note", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainOp, v: CborValue): Result[BlockchainOp, string] =
+  ## A value checked against `blockchain.op`.
+  ?generatedSchema().check("blockchain.op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.op`.
+  generatedSchema().encodeChecked("blockchain.op", toCbor(x))
+
+proc decode*(T: type BlockchainOp, data: openArray[byte]): Result[BlockchainOp, string] =
+  ## One deterministic-CBOR `blockchain.op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainOpProof, v: CborValue): Result[BlockchainOpProof, string] =
+  ## A value checked against `blockchain.op_proof`.
+  ?generatedSchema().check("blockchain.op_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainOpProof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.op_proof`.
+  generatedSchema().encodeChecked("blockchain.op_proof", toCbor(x))
+
+proc decode*(T: type BlockchainOpProof, data: openArray[byte]): Result[BlockchainOpProof, string] =
+  ## One deterministic-CBOR `blockchain.op_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.op_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainOpenMetricsRequest, v: CborValue): Result[BlockchainOpenMetricsRequest, string] =
+  ## A value checked against `blockchain.open_metrics_request`.
+  ?generatedSchema().check("blockchain.open_metrics_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainOpenMetricsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.open_metrics_request`.
+  generatedSchema().encodeChecked("blockchain.open_metrics_request", toCbor(x))
+
+proc decode*(T: type BlockchainOpenMetricsRequest, data: openArray[byte]): Result[BlockchainOpenMetricsRequest, string] =
+  ## One deterministic-CBOR `blockchain.open_metrics_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.open_metrics_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainOpenMetricsResponse, v: CborValue): Result[BlockchainOpenMetricsResponse, string] =
+  ## A value checked against `blockchain.open_metrics_response`.
+  ?generatedSchema().check("blockchain.open_metrics_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainOpenMetricsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.open_metrics_response`.
+  generatedSchema().encodeChecked("blockchain.open_metrics_response", toCbor(x))
+
+proc decode*(T: type BlockchainOpenMetricsResponse, data: openArray[byte]): Result[BlockchainOpenMetricsResponse, string] =
+  ## One deterministic-CBOR `blockchain.open_metrics_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.open_metrics_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainParticipationDataRequest, v: CborValue): Result[BlockchainParticipationDataRequest, string] =
+  ## A value checked against `blockchain.participation_data_request`.
+  ?generatedSchema().check("blockchain.participation_data_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainParticipationDataRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.participation_data_request`.
+  generatedSchema().encodeChecked("blockchain.participation_data_request", toCbor(x))
+
+proc decode*(T: type BlockchainParticipationDataRequest, data: openArray[byte]): Result[BlockchainParticipationDataRequest, string] =
+  ## One deterministic-CBOR `blockchain.participation_data_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.participation_data_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainParticipationDataResponse, v: CborValue): Result[BlockchainParticipationDataResponse, string] =
+  ## A value checked against `blockchain.participation_data_response`.
+  ?generatedSchema().check("blockchain.participation_data_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainParticipationDataResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.participation_data_response`.
+  generatedSchema().encodeChecked("blockchain.participation_data_response", toCbor(x))
+
+proc decode*(T: type BlockchainParticipationDataResponse, data: openArray[byte]): Result[BlockchainParticipationDataResponse, string] =
+  ## One deterministic-CBOR `blockchain.participation_data_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.participation_data_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowAutoClaim, v: CborValue): Result[BlockchainPowAutoClaim, string] =
+  ## A value checked against `blockchain.pow_auto_claim`.
+  ?generatedSchema().check("blockchain.pow_auto_claim", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowAutoClaim): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_auto_claim`.
+  generatedSchema().encodeChecked("blockchain.pow_auto_claim", toCbor(x))
+
+proc decode*(T: type BlockchainPowAutoClaim, data: openArray[byte]): Result[BlockchainPowAutoClaim, string] =
+  ## One deterministic-CBOR `blockchain.pow_auto_claim` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_auto_claim", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowClaimOp, v: CborValue): Result[BlockchainPowClaimOp, string] =
+  ## A value checked against `blockchain.pow_claim_op`.
+  ?generatedSchema().check("blockchain.pow_claim_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowClaimOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_claim_op`.
+  generatedSchema().encodeChecked("blockchain.pow_claim_op", toCbor(x))
+
+proc decode*(T: type BlockchainPowClaimOp, data: openArray[byte]): Result[BlockchainPowClaimOp, string] =
+  ## One deterministic-CBOR `blockchain.pow_claim_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_claim_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowClaimTarget, v: CborValue): Result[BlockchainPowClaimTarget, string] =
+  ## A value checked against `blockchain.pow_claim_target`.
+  ?generatedSchema().check("blockchain.pow_claim_target", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowClaimTarget): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_claim_target`.
+  generatedSchema().encodeChecked("blockchain.pow_claim_target", toCbor(x))
+
+proc decode*(T: type BlockchainPowClaimTarget, data: openArray[byte]): Result[BlockchainPowClaimTarget, string] =
+  ## One deterministic-CBOR `blockchain.pow_claim_target` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_claim_target", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowClaimableRewardsRequest, v: CborValue): Result[BlockchainPowClaimableRewardsRequest, string] =
+  ## A value checked against `blockchain.pow_claimable_rewards_request`.
+  ?generatedSchema().check("blockchain.pow_claimable_rewards_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowClaimableRewardsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_claimable_rewards_request`.
+  generatedSchema().encodeChecked("blockchain.pow_claimable_rewards_request", toCbor(x))
+
+proc decode*(T: type BlockchainPowClaimableRewardsRequest, data: openArray[byte]): Result[BlockchainPowClaimableRewardsRequest, string] =
+  ## One deterministic-CBOR `blockchain.pow_claimable_rewards_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_claimable_rewards_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowClaimableRewardsResponse, v: CborValue): Result[BlockchainPowClaimableRewardsResponse, string] =
+  ## A value checked against `blockchain.pow_claimable_rewards_response`.
+  ?generatedSchema().check("blockchain.pow_claimable_rewards_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowClaimableRewardsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_claimable_rewards_response`.
+  generatedSchema().encodeChecked("blockchain.pow_claimable_rewards_response", toCbor(x))
+
+proc decode*(T: type BlockchainPowClaimableRewardsResponse, data: openArray[byte]): Result[BlockchainPowClaimableRewardsResponse, string] =
+  ## One deterministic-CBOR `blockchain.pow_claimable_rewards_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_claimable_rewards_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowRewardClaimed, v: CborValue): Result[BlockchainPowRewardClaimed, string] =
+  ## A value checked against `blockchain.pow_reward_claimed`.
+  ?generatedSchema().check("blockchain.pow_reward_claimed", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowRewardClaimed): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_reward_claimed`.
+  generatedSchema().encodeChecked("blockchain.pow_reward_claimed", toCbor(x))
+
+proc decode*(T: type BlockchainPowRewardClaimed, data: openArray[byte]): Result[BlockchainPowRewardClaimed, string] =
+  ## One deterministic-CBOR `blockchain.pow_reward_claimed` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_reward_claimed", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowStatusRequest, v: CborValue): Result[BlockchainPowStatusRequest, string] =
+  ## A value checked against `blockchain.pow_status_request`.
+  ?generatedSchema().check("blockchain.pow_status_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowStatusRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_status_request`.
+  generatedSchema().encodeChecked("blockchain.pow_status_request", toCbor(x))
+
+proc decode*(T: type BlockchainPowStatusRequest, data: openArray[byte]): Result[BlockchainPowStatusRequest, string] =
+  ## One deterministic-CBOR `blockchain.pow_status_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_status_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPowStatusResponse, v: CborValue): Result[BlockchainPowStatusResponse, string] =
+  ## A value checked against `blockchain.pow_status_response`.
+  ?generatedSchema().check("blockchain.pow_status_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPowStatusResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.pow_status_response`.
+  generatedSchema().encodeChecked("blockchain.pow_status_response", toCbor(x))
+
+proc decode*(T: type BlockchainPowStatusResponse, data: openArray[byte]): Result[BlockchainPowStatusResponse, string] =
+  ## One deterministic-CBOR `blockchain.pow_status_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.pow_status_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainProofReason, v: CborValue): Result[BlockchainProofReason, string] =
+  ## A value checked against `blockchain.proof_reason`.
+  ?generatedSchema().check("blockchain.proof_reason", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainProofReason): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.proof_reason`.
+  generatedSchema().encodeChecked("blockchain.proof_reason", toCbor(x))
+
+proc decode*(T: type BlockchainProofReason, data: openArray[byte]): Result[BlockchainProofReason, string] =
+  ## One deterministic-CBOR `blockchain.proof_reason` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.proof_reason", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainProofState, v: CborValue): Result[BlockchainProofState, string] =
+  ## A value checked against `blockchain.proof_state`.
+  ?generatedSchema().check("blockchain.proof_state", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainProofState): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.proof_state`.
+  generatedSchema().encodeChecked("blockchain.proof_state", toCbor(x))
+
+proc decode*(T: type BlockchainProofState, data: openArray[byte]): Result[BlockchainProofState, string] =
+  ## One deterministic-CBOR `blockchain.proof_state` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.proof_state", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainProtocolNames, v: CborValue): Result[BlockchainProtocolNames, string] =
+  ## A value checked against `blockchain.protocol_names`.
+  ?generatedSchema().check("blockchain.protocol_names", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainProtocolNames): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.protocol_names`.
+  generatedSchema().encodeChecked("blockchain.protocol_names", toCbor(x))
+
+proc decode*(T: type BlockchainProtocolNames, data: openArray[byte]): Result[BlockchainProtocolNames, string] =
+  ## One deterministic-CBOR `blockchain.protocol_names` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.protocol_names", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainSdpActiveOp, v: CborValue): Result[BlockchainSdpActiveOp, string] =
+  ## A value checked against `blockchain.sdp_active_op`.
+  ?generatedSchema().check("blockchain.sdp_active_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainSdpActiveOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.sdp_active_op`.
+  generatedSchema().encodeChecked("blockchain.sdp_active_op", toCbor(x))
+
+proc decode*(T: type BlockchainSdpActiveOp, data: openArray[byte]): Result[BlockchainSdpActiveOp, string] =
+  ## One deterministic-CBOR `blockchain.sdp_active_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.sdp_active_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainSdpDeclareOp, v: CborValue): Result[BlockchainSdpDeclareOp, string] =
+  ## A value checked against `blockchain.sdp_declare_op`.
+  ?generatedSchema().check("blockchain.sdp_declare_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainSdpDeclareOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.sdp_declare_op`.
+  generatedSchema().encodeChecked("blockchain.sdp_declare_op", toCbor(x))
+
+proc decode*(T: type BlockchainSdpDeclareOp, data: openArray[byte]): Result[BlockchainSdpDeclareOp, string] =
+  ## One deterministic-CBOR `blockchain.sdp_declare_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.sdp_declare_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainSdpNoteUnlocked, v: CborValue): Result[BlockchainSdpNoteUnlocked, string] =
+  ## A value checked against `blockchain.sdp_note_unlocked`.
+  ?generatedSchema().check("blockchain.sdp_note_unlocked", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainSdpNoteUnlocked): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.sdp_note_unlocked`.
+  generatedSchema().encodeChecked("blockchain.sdp_note_unlocked", toCbor(x))
+
+proc decode*(T: type BlockchainSdpNoteUnlocked, data: openArray[byte]): Result[BlockchainSdpNoteUnlocked, string] =
+  ## One deterministic-CBOR `blockchain.sdp_note_unlocked` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.sdp_note_unlocked", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainSdpRewardDistributed, v: CborValue): Result[BlockchainSdpRewardDistributed, string] =
+  ## A value checked against `blockchain.sdp_reward_distributed`.
+  ?generatedSchema().check("blockchain.sdp_reward_distributed", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainSdpRewardDistributed): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.sdp_reward_distributed`.
+  generatedSchema().encodeChecked("blockchain.sdp_reward_distributed", toCbor(x))
+
+proc decode*(T: type BlockchainSdpRewardDistributed, data: openArray[byte]): Result[BlockchainSdpRewardDistributed, string] =
+  ## One deterministic-CBOR `blockchain.sdp_reward_distributed` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.sdp_reward_distributed", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainSdpWithdrawOp, v: CborValue): Result[BlockchainSdpWithdrawOp, string] =
+  ## A value checked against `blockchain.sdp_withdraw_op`.
+  ?generatedSchema().check("blockchain.sdp_withdraw_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainSdpWithdrawOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.sdp_withdraw_op`.
+  generatedSchema().encodeChecked("blockchain.sdp_withdraw_op", toCbor(x))
+
+proc decode*(T: type BlockchainSdpWithdrawOp, data: openArray[byte]): Result[BlockchainSdpWithdrawOp, string] =
+  ## One deterministic-CBOR `blockchain.sdp_withdraw_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.sdp_withdraw_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainSignedOp, v: CborValue): Result[BlockchainSignedOp, string] =
+  ## A value checked against `blockchain.signed_op`.
+  ?generatedSchema().check("blockchain.signed_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainSignedOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.signed_op`.
+  generatedSchema().encodeChecked("blockchain.signed_op", toCbor(x))
+
+proc decode*(T: type BlockchainSignedOp, data: openArray[byte]): Result[BlockchainSignedOp, string] =
+  ## One deterministic-CBOR `blockchain.signed_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.signed_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainTickUnit, v: CborValue): Result[BlockchainTickUnit, string] =
+  ## A value checked against `blockchain.tick_unit`.
+  ?generatedSchema().check("blockchain.tick_unit", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainTickUnit): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.tick_unit`.
+  generatedSchema().encodeChecked("blockchain.tick_unit", toCbor(x))
+
+proc decode*(T: type BlockchainTickUnit, data: openArray[byte]): Result[BlockchainTickUnit, string] =
+  ## One deterministic-CBOR `blockchain.tick_unit` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.tick_unit", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainTimeInfoRequest, v: CborValue): Result[BlockchainTimeInfoRequest, string] =
+  ## A value checked against `blockchain.time_info_request`.
+  ?generatedSchema().check("blockchain.time_info_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainTimeInfoRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.time_info_request`.
+  generatedSchema().encodeChecked("blockchain.time_info_request", toCbor(x))
+
+proc decode*(T: type BlockchainTimeInfoRequest, data: openArray[byte]): Result[BlockchainTimeInfoRequest, string] =
+  ## One deterministic-CBOR `blockchain.time_info_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.time_info_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainTimeInfoResponse, v: CborValue): Result[BlockchainTimeInfoResponse, string] =
+  ## A value checked against `blockchain.time_info_response`.
+  ?generatedSchema().check("blockchain.time_info_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainTimeInfoResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.time_info_response`.
+  generatedSchema().encodeChecked("blockchain.time_info_response", toCbor(x))
+
+proc decode*(T: type BlockchainTimeInfoResponse, data: openArray[byte]): Result[BlockchainTimeInfoResponse, string] =
+  ## One deterministic-CBOR `blockchain.time_info_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.time_info_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainTransactionData, v: CborValue): Result[BlockchainTransactionData, string] =
+  ## A value checked against `blockchain.transaction_data`.
+  ?generatedSchema().check("blockchain.transaction_data", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainTransactionData): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.transaction_data`.
+  generatedSchema().encodeChecked("blockchain.transaction_data", toCbor(x))
+
+proc decode*(T: type BlockchainTransactionData, data: openArray[byte]): Result[BlockchainTransactionData, string] =
+  ## One deterministic-CBOR `blockchain.transaction_data` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.transaction_data", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainTransactionRequest, v: CborValue): Result[BlockchainTransactionRequest, string] =
+  ## A value checked against `blockchain.transaction_request`.
+  ?generatedSchema().check("blockchain.transaction_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainTransactionRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.transaction_request`.
+  generatedSchema().encodeChecked("blockchain.transaction_request", toCbor(x))
+
+proc decode*(T: type BlockchainTransactionRequest, data: openArray[byte]): Result[BlockchainTransactionRequest, string] =
+  ## One deterministic-CBOR `blockchain.transaction_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.transaction_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainTransactionResponse, v: CborValue): Result[BlockchainTransactionResponse, string] =
+  ## A value checked against `blockchain.transaction_response`.
+  ?generatedSchema().check("blockchain.transaction_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainTransactionResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.transaction_response`.
+  generatedSchema().encodeChecked("blockchain.transaction_response", toCbor(x))
+
+proc decode*(T: type BlockchainTransactionResponse, data: openArray[byte]): Result[BlockchainTransactionResponse, string] =
+  ## One deterministic-CBOR `blockchain.transaction_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.transaction_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainTransferOp, v: CborValue): Result[BlockchainTransferOp, string] =
+  ## A value checked against `blockchain.transfer_op`.
+  ?generatedSchema().check("blockchain.transfer_op", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainTransferOp): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.transfer_op`.
+  generatedSchema().encodeChecked("blockchain.transfer_op", toCbor(x))
+
+proc decode*(T: type BlockchainTransferOp, data: openArray[byte]): Result[BlockchainTransferOp, string] =
+  ## One deterministic-CBOR `blockchain.transfer_op` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.transfer_op", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainUncle, v: CborValue): Result[BlockchainUncle, string] =
+  ## A value checked against `blockchain.uncle`.
+  ?generatedSchema().check("blockchain.uncle", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainUncle): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.uncle`.
+  generatedSchema().encodeChecked("blockchain.uncle", toCbor(x))
+
+proc decode*(T: type BlockchainUncle, data: openArray[byte]): Result[BlockchainUncle, string] =
+  ## One deterministic-CBOR `blockchain.uncle` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.uncle", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainUtxo, v: CborValue): Result[BlockchainUtxo, string] =
+  ## A value checked against `blockchain.utxo`.
+  ?generatedSchema().check("blockchain.utxo", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainUtxo): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.utxo`.
+  generatedSchema().encodeChecked("blockchain.utxo", toCbor(x))
+
+proc decode*(T: type BlockchainUtxo, data: openArray[byte]): Result[BlockchainUtxo, string] =
+  ## One deterministic-CBOR `blockchain.utxo` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.utxo", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainWalletNote, v: CborValue): Result[BlockchainWalletNote, string] =
+  ## A value checked against `blockchain.wallet_note`.
+  ?generatedSchema().check("blockchain.wallet_note", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainWalletNote): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.wallet_note`.
+  generatedSchema().encodeChecked("blockchain.wallet_note", toCbor(x))
+
+proc decode*(T: type BlockchainWalletNote, data: openArray[byte]): Result[BlockchainWalletNote, string] =
+  ## One deterministic-CBOR `blockchain.wallet_note` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.wallet_note", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainWalletNotesRequest, v: CborValue): Result[BlockchainWalletNotesRequest, string] =
+  ## A value checked against `blockchain.wallet_notes_request`.
+  ?generatedSchema().check("blockchain.wallet_notes_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainWalletNotesRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.wallet_notes_request`.
+  generatedSchema().encodeChecked("blockchain.wallet_notes_request", toCbor(x))
+
+proc decode*(T: type BlockchainWalletNotesRequest, data: openArray[byte]): Result[BlockchainWalletNotesRequest, string] =
+  ## One deterministic-CBOR `blockchain.wallet_notes_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.wallet_notes_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainWalletNotesResponse, v: CborValue): Result[BlockchainWalletNotesResponse, string] =
+  ## A value checked against `blockchain.wallet_notes_response`.
+  ?generatedSchema().check("blockchain.wallet_notes_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainWalletNotesResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.wallet_notes_response`.
+  generatedSchema().encodeChecked("blockchain.wallet_notes_response", toCbor(x))
+
+proc decode*(T: type BlockchainWalletNotesResponse, data: openArray[byte]): Result[BlockchainWalletNotesResponse, string] =
+  ## One deterministic-CBOR `blockchain.wallet_notes_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.wallet_notes_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainZkAndEd25519Proof, v: CborValue): Result[BlockchainZkAndEd25519Proof, string] =
+  ## A value checked against `blockchain.zk_and_ed25519_proof`.
+  ?generatedSchema().check("blockchain.zk_and_ed25519_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainZkAndEd25519Proof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.zk_and_ed25519_proof`.
+  generatedSchema().encodeChecked("blockchain.zk_and_ed25519_proof", toCbor(x))
+
+proc decode*(T: type BlockchainZkAndEd25519Proof, data: openArray[byte]): Result[BlockchainZkAndEd25519Proof, string] =
+  ## One deterministic-CBOR `blockchain.zk_and_ed25519_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.zk_and_ed25519_proof", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainZkProof, v: CborValue): Result[BlockchainZkProof, string] =
+  ## A value checked against `blockchain.zk_proof`.
+  ?generatedSchema().check("blockchain.zk_proof", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainZkProof): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain.zk_proof`.
+  generatedSchema().encodeChecked("blockchain.zk_proof", toCbor(x))
+
+proc decode*(T: type BlockchainZkProof, data: openArray[byte]): Result[BlockchainZkProof, string] =
+  ## One deterministic-CBOR `blockchain.zk_proof` value.
+  let v = ?generatedSchema().decodeChecked("blockchain.zk_proof", data)
   ok(fromChecked(T, v))

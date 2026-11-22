@@ -8,14 +8,13 @@
 #
 # - packages.logos-blockchain-c-static: the C binding as a static library
 #   (G419), release profile (fat LTO, one codegen unit), for the artifact;
-# - packages.logos-blockchain-c-static-test: the same with the `ci-release`
-#   profile (LTO off) and the `lcn-test-hooks` feature, for test builds only.
-#   The spike's F3 measured its crate rebuild 2.9 times faster on
-#   framework.lan and 2.5 times on the Mac. The feature adds
-#   `lb_test_stop_services` (T8) and the marker `lcn_test_hooks_blockchain_c`,
-#   which no deployment output may hold;
-# - checks.logos-blockchain-c-cargo-tests: the c-bindings crate's cargo tests,
-#   the embedded start's and the test hooks' among them (§3.9).
+# - packages.logos-blockchain-c-static-test: the same source with the
+#   `ci-release` profile (LTO off), for test builds only. The spike's F3
+#   measured its crate rebuild 2.9 times faster on framework.lan and 2.5 times
+#   on the Mac. The library is upstream's as it is (the owner's rule of
+#   2026-11-22), so both archives hold the same entries;
+# - checks.logos-blockchain-c-cargo-tests: the c-bindings crate's own cargo
+#   tests (§3.9).
 #
 # With `logosCore` (the logos-core-nim flake input; N-3.2):
 # - packages.blockchain-module: the module library (orc, release), linked
@@ -71,12 +70,8 @@ let
   # it would rebuild the dependencies at every commit.
   depsFor = profile: craneLib.buildDepsOnly (argsFor profile // { preBuild = ""; });
 
-  # The feature names no dependency, so the dependency build is the same with
-  # it and without it.
-  testFeatures = "--features lcn-test-hooks";
-
   mkStatic =
-    profile: features: passthru:
+    profile: passthru:
     let
       args = argsFor profile;
     in
@@ -94,7 +89,7 @@ let
         # the archive for the module's link line.
         buildPhaseCargoCommand = ''
           if ! cargo rustc --locked --profile ${profile} -p logos-blockchain-c \
-              ${features} --crate-type staticlib -- --print native-static-libs \
+              --crate-type staticlib -- --print native-static-libs \
               2> cargo-stderr.log; then
             cat cargo-stderr.log >&2
             exit 1
@@ -112,8 +107,8 @@ let
       }
     );
 
-  static = mkStatic "release" "" { tests = checks; };
-  staticTest = mkStatic "ci-release" testFeatures { };
+  static = mkStatic "release" { tests = checks; };
+  staticTest = mkStatic "ci-release" { };
 
   # The cargo tests read the standalone configs at run time, and the
   # deployment the era schedule it includes; the library's source filter
@@ -144,8 +139,7 @@ let
       # the standalone config as it is: pool.ntp.org, the swarm and blend on
       # 0.0.0.0 and NAT traversal (a gateway lookup, and PCP, NAT-PMP or UPnP
       # once autonat fails). The Mac builds without a sandbox, so the copy the
-      # tests read is moved to loopback with static NAT. The embedded tests
-      # set the same themselves.
+      # tests read is moved to loopback with static NAT.
       postPatch = ''
         f=nodes/node/standalone-node-config.yaml
         sed -i \
@@ -166,7 +160,7 @@ let
       '';
       buildPhaseCargoCommand = ''
         set -o pipefail
-        cargo test --locked --profile ci-release -p logos-blockchain-c ${testFeatures} 2>&1 \
+        cargo test --locked --profile ci-release -p logos-blockchain-c 2>&1 \
           | tee cargo-test.log
       '';
       installPhaseCommand = ''
@@ -269,7 +263,7 @@ let
           ${env}
           $LCN_GEN kit --confined --async-api --configuration:blockchain_config.cddl \
             --configuration-root:blockchain_config.root --out:$TMPDIR/generated \
-            blockchain_module.cddl
+            --extends:contracts/v1.cddl blockchain_module.cddl
           diff -r $TMPDIR/generated generated
           nim c --hints:off --app:lib --mm:orc -d:release -d:noSignalHandler \
             --import:logos_sdk/base/hostsignals --nimMainPrefix:liblbm \
@@ -295,6 +289,9 @@ let
         "lifecycle"
         "hosted"
         "prover_log"
+        "contract_v2"
+        "events_v2"
+        "reads"
       ];
       variants = {
         orc = "--mm:orc";

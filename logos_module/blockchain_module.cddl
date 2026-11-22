@@ -1,11 +1,27 @@
 ; -- metadata --
 _module = "blockchain_module"
 
-; The blockchain module's contract, v1 (logos-core-nim's
-; tier5-plans/stepN-3-plan.md §3.2; DECISIONS G424). A Logos blockchain node
-; run as a Logos Core module: what a node needs to see of it. The rest of the
-; library's surface (wallet, keys, channels, PoW, blend, SDP) comes in a
-; contract that extends this one.
+; The blockchain module's contract, v2 (logos-core-nim's
+; tier5-plans/stepN-5-plan.md §4.1; DECISIONS G469), extending v1
+; (contracts/v1.cddl, frozen; G424). Every v1 declaration below has v1's kind,
+; name and body (COMMITMENT §9.1); v2 adds the rest of the library's surface.
+;
+; v1's rules hold for every method (G424): each response has the open
+; `unavailable` arm, with `code` and the module's own `reason`, never the
+; library's text, and no request holds a path (G99). The one recorded
+; exception to the library's text is `open_metrics` (G470).
+;
+; Codes v2 adds in that arm, beside v1's "node-stopped", "library-error" and
+; "busy": "unmapped" (the library answered something the mapping cannot
+; represent: a shape or a value it does not know; G470), "too-large" and
+; "metrics-off" (`open_metrics`), "not-declared" (`blend_rewards`: the node
+; has no Blend declaration), "bad-request" (a list over the module's bound,
+; or a range that is empty). The arm stays open: a consumer treats any
+; other code as unavailable too.
+;
+; Bytes are bytes: the library's hex strings (hashes, keys, ids, proofs) are
+; `bstr` here. Keys and note ids are 32 bytes, as the library gives them
+; (little-endian field elements where the library says so).
 
 blockchain.header_id = bstr .size 32
 blockchain.code = tstr .size (1..64)
@@ -75,4 +91,811 @@ blockchain.chain_progress_event = {
   tip_slot: uint64,
   lib: blockchain.header_id,
   lib_slot: uint64,
+}
+
+; ---------------------------------------------------------------------------
+; v2 (stepN-5-plan.md §3, §4.2; G469, G470). The types first, then the reads,
+; then the events.
+
+blockchain.hash = bstr .size 32
+blockchain.key = bstr .size 32
+blockchain.note_id = bstr .size 32
+
+; A read of a block, a transaction, its events or a channel that the node does
+; not hold answers `not-found`, not `unavailable`: the node answered.
+
+blockchain.fork_digest_request = {}
+
+blockchain.fork_digest_response = {
+  status: "ok",
+  fork_digest: bstr .size 32,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.era_timing = {
+  ; the epoch the era starts at
+  first_epoch: uint32,
+  slot_duration_ms: uint64,
+  slots_per_epoch: uint64,
+}
+
+blockchain.time_info_request = {}
+
+blockchain.time_info_response = {
+  status: "ok",
+  ; seconds since the Unix epoch
+  genesis_time: int64,
+  current_slot: uint64,
+  current_epoch: uint32,
+  ; The chain's eras, in order, at least one: the first starts at genesis,
+  ; and an era's position in the list is its number.
+  eras: [* blockchain.era_timing],
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; The deployment the node was started with (I127). The library describes it
+; for each call, from the deployment the start read: the module's checked copy
+; when `deployment.sha256` is set, the file `deployment.file` names otherwise
+; (as that file is at the call), the built-in one when the configuration names
+; none; never from the environment. `chain_id` is `node_info`'s. The protocol
+; names are those in force when the call is answered: blend, cryptarchia,
+; chain sync and mempool follow the fork digest of the era the wall clock is
+; in, kademlia and identify the genesis block.
+blockchain.protocol_names = {
+  blend: tstr .size (1..256),
+  cryptarchia: tstr .size (1..256),
+  kademlia: tstr .size (1..256),
+  identify: tstr .size (1..256),
+  chain_sync: tstr .size (1..256),
+  mempool: tstr .size (1..256),
+}
+
+blockchain.deployment_info_request = {}
+
+blockchain.deployment_info_response = {
+  status: "ok",
+  chain_id: tstr .size (1..256),
+  ; seconds since the Unix epoch
+  genesis_time: uint32,
+  ; the library's version
+  node_version: tstr .size (1..64),
+  protocol_names: blockchain.protocol_names,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; `open_metrics` (G470, a recorded exception to D20 (c) and to the rule on the
+; library's text): one OpenMetrics document, whole, as the library renders
+; it. Over 256 KiB the call answers `unavailable` with "too-large", never a
+; cut document. With the library's metrics off it answers "metrics-off".
+blockchain.open_metrics_request = {}
+
+blockchain.open_metrics_response = {
+  status: "ok",
+  text: tstr,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; The wallet. `tip`, when given, is the block the read is made at; absent,
+; the module reads the node's tip first. `balance` and `wallet_notes` name the
+; block they read at (I130 [IMPL]).
+;
+; A balance or a list of notes is what the wallet has indexed for the address
+; at that block. The wallet indexes a key's notes from the ledger at its first
+; start only: for a key added to the node's keys after that, the notes it
+; received before the start that first loaded it are not counted.
+;
+; An address the wallet holds with no notes at that block reads a balance of 0
+; and no notes. An address the wallet does not hold answers `not-found`, as a
+; block the node does not hold does: the node answered, and asking again does
+; not help until the key is added. A block the node does not hold given as
+; `tip` answers `unavailable` (the library refuses it), never 0.
+
+blockchain.known_addresses_request = {}
+
+blockchain.known_addresses_response = {
+  status: "ok",
+  ; the wallet's public keys
+  addresses: [* blockchain.key],
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.balance_request = {
+  address: blockchain.key,
+  ? tip: blockchain.header_id,
+}
+
+blockchain.balance_response = {
+  status: "ok",
+  ; the block the balance was read at
+  tip: blockchain.header_id,
+  balance: uint64,
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.wallet_note = {
+  id: blockchain.note_id,
+  value: uint64,
+}
+
+blockchain.wallet_notes_request = {
+  address: blockchain.key,
+  ? tip: blockchain.header_id,
+}
+
+blockchain.wallet_notes_response = {
+  status: "ok",
+  tip: blockchain.header_id,
+  ; the address's spendable notes at `tip`
+  notes: [* blockchain.wallet_note],
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.leader_aged_note = {
+  id: blockchain.note_id,
+  value: uint64,
+  ; the wallet address holding the note
+  public_key: blockchain.key,
+}
+
+blockchain.leader_aged_notes_request = {
+  ? tip: blockchain.header_id,
+}
+
+blockchain.leader_aged_notes_response = {
+  status: "ok",
+  tip: blockchain.header_id,
+  ; The wallet's notes in the epoch's aged snapshot: an empty list means the
+  ; node cannot lead at `tip`.
+  notes: [* blockchain.leader_aged_note],
+  ; across `notes`, saturating
+  total_value: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.claimable_voucher = {
+  commitment: blockchain.hash,
+  nullifier: blockchain.hash,
+}
+
+blockchain.claimable_vouchers_request = {
+  ? tip: blockchain.header_id,
+}
+
+blockchain.claimable_vouchers_response = {
+  status: "ok",
+  tip: blockchain.header_id,
+  vouchers: [* blockchain.claimable_voucher],
+  ; What one voucher pays at `tip`: a snapshot, not a promise.
+  reward_amount: uint64,
+  ; `reward_amount` times the vouchers' count
+  total_claimable: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; PoW.
+
+blockchain.pow_claim_target = {
+  public_key: blockchain.key,
+  threshold: uint64,
+  ; absent: the wallet could not be read
+  ? balance: uint64,
+}
+
+blockchain.tick_unit = "seconds" / "slots"
+
+blockchain.pow_auto_claim = {
+  armed: bool,
+  ; the period between claim attempts, in `tick_unit`
+  tick: uint64,
+  tick_unit: blockchain.tick_unit,
+  targets: [* blockchain.pow_claim_target],
+}
+
+blockchain.pow_status_request = {}
+
+blockchain.pow_status_response = {
+  status: "ok",
+  mining: bool,
+  rewards_enabled: bool,
+  auto_claim: blockchain.pow_auto_claim,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.pow_claimable_rewards_request = {}
+
+blockchain.pow_claimable_rewards_response = {
+  status: "ok",
+  claimable_tickets: uint64,
+  ; for each claimable ticket, the slots it stays claimable
+  slots_until_expiry: [* uint64],
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; Blend.
+
+blockchain.blend_requirements_request = {}
+
+blockchain.blend_requirements_response = {
+  status: "ok",
+  minimum_stake: uint64,
+  declaration_activation_delay_epochs: uint32,
+  withdrawal_unlock_delay_epochs: uint32,
+  inactivity_timeout_epochs: uint32,
+  minimum_network_size_for_rewards: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.blend_reward_estimate = {
+  ; the epoch the reward is for
+  activity_epoch: uint32,
+  ; Blend income to be split
+  pool: uint64,
+  network_size: uint64,
+  network_proofs: uint64,
+  in_activity_epoch: bool,
+  did_submit_proof: bool,
+  is_premium: bool,
+  estimated_reward: uint64,
+}
+
+; A node with no Blend declaration has no rewards to give: the call answers
+; `unavailable` with "not-declared" [IMPL].
+blockchain.blend_rewards_request = {}
+
+blockchain.blend_rewards_response = {
+  status: "ok",
+  ; the declaration's zk id: rewards are minted to it
+  zk_id: blockchain.key,
+  ; absent while no epoch is being paid out
+  ? estimate: blockchain.blend_reward_estimate,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.blend_declaration = {
+  id: blockchain.hash,
+  provider_id: blockchain.key,
+  ; the note the declaration locks
+  locked_note_id: blockchain.note_id,
+  locators: [* tstr .size (0..512)],
+  zk_id: blockchain.key,
+  created_epoch: uint32,
+  ; absent until the withdrawal lands
+  ? withdraw_at: uint32,
+  ; the first epoch whose snapshot includes the declaration
+  first_epoch_in_snapshot: uint32,
+}
+
+blockchain.proof_state = "pending" / "accepted" / "failed" / "not-required"
+
+blockchain.proof_reason = "no-proof" / "declaration-not-found" / "funding-failed" /
+  "transaction-build-failed" / "mempool-rejected" / "first-epoch" /
+  "network-below-minimum" / "not-in-activity-epoch"
+
+blockchain.declaration_state = "not-declared" / "pending" / "activating" / "active" /
+  "inactive" / "withdrawn"
+
+blockchain.blend_core = {
+  epoch_peers_total: uint64,
+  epoch_peers_healthy: uint64,
+  tokens_collected_in_current_epoch: uint64,
+}
+
+blockchain.blend_activity = {
+  ; absent: no activity epoch
+  ? activity_epoch: uint32,
+  proof: blockchain.proof_state,
+  ; with "failed" and "not-required"
+  ? proof_reason: blockchain.proof_reason,
+  last_active_epoch: uint32,
+  ; the fee of the last activity proof submitted
+  ? last_fee: uint64,
+}
+
+blockchain.blend_status_request = {}
+
+blockchain.blend_status_response = {
+  status: "ok",
+  declaration_state: blockchain.declaration_state,
+  current_epoch: uint32,
+  ; absent while the declaration is not in the ledger
+  ? declaration: blockchain.blend_declaration,
+  ; absent while the declaration is not in the ledger, or activating
+  ? activity: blockchain.blend_activity,
+  ; absent when the node is not a core node
+  ? core: blockchain.blend_core,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; Blocks and transactions (Q5 (a): fully typed). The library's JSON is read
+; into these types on the module thread; a block or transaction the mapping
+; cannot read answers "unmapped", never a part of it. They are the library's
+; core form, as its reads answer it (the owner's rule of 2026-11-22): a header
+; carries no id and a transaction no hash, so the id or hash a caller asked
+; with is the key, and nothing names the blocks `blocks` returns or the
+; transactions inside a block (ISSUES.md 214).
+
+blockchain.signature = bstr .size 64
+
+blockchain.leader_proof = {
+  ; the compressed proof of leadership
+  proof: bstr .size 128,
+  entropy_contribution: blockchain.hash,
+  leader_key: blockchain.key,
+  voucher_cm: blockchain.hash,
+}
+
+blockchain.header = {
+  parent: blockchain.header_id,
+  slot: uint64,
+  body_root: blockchain.hash,
+  leader_proof: blockchain.leader_proof,
+}
+
+blockchain.uncle = {
+  header: blockchain.header,
+  signature: blockchain.signature,
+}
+
+blockchain.note = {
+  value: uint64,
+  public_key: blockchain.key,
+}
+
+blockchain.groth16_proof = {
+  pi_a: bstr .size 32,
+  pi_b: bstr .size 64,
+  pi_c: bstr .size 32,
+}
+
+; The operations, one arm per opcode the library knows. An opcode it adds
+; later answers "unmapped" until a version maps it.
+blockchain.op = blockchain.transfer_op / blockchain.channel_config_op /
+  blockchain.channel_inscribe_op / blockchain.channel_deposit_op /
+  blockchain.channel_withdraw_op / blockchain.channel_transfer_op /
+  blockchain.sdp_declare_op / blockchain.sdp_withdraw_op /
+  blockchain.sdp_active_op / blockchain.leader_claim_op /
+  blockchain.pow_claim_op
+
+blockchain.transfer_op = {
+  kind: "transfer",
+  inputs: [* blockchain.note_id],
+  outputs: [* blockchain.note],
+}
+
+blockchain.channel_config_op = {
+  kind: "channel-config",
+  channel_id: blockchain.hash,
+  ; the channel message the configuration follows
+  parent: blockchain.hash,
+  keys: [* blockchain.key],
+  ; slots; 0: no bound
+  posting_timeframe: uint32,
+  ; slots; 0: no timeout
+  posting_timeout: uint32,
+  configuration_threshold: uint16,
+  transfer_threshold: uint16,
+}
+
+blockchain.channel_inscribe_op = {
+  kind: "channel-inscribe",
+  channel_id: blockchain.hash,
+  inscription: bstr,
+  parent: blockchain.hash,
+  signer: blockchain.key,
+}
+
+blockchain.channel_deposit_op = {
+  kind: "channel-deposit",
+  channel_id: blockchain.hash,
+  inputs: [* blockchain.note_id],
+  metadata: bstr,
+}
+
+blockchain.channel_withdraw_op = {
+  kind: "channel-withdraw",
+  channel_id: blockchain.hash,
+  inputs: [* blockchain.note_id],
+}
+
+blockchain.channel_transfer_op = {
+  kind: "channel-transfer",
+  channel_id: blockchain.hash,
+  inputs: [* blockchain.note_id],
+  outputs: [* blockchain.note],
+}
+
+; The one service the library declares (its "BN").
+blockchain.service_type = "blend"
+
+blockchain.sdp_declare_op = {
+  kind: "sdp-declare",
+  service_type: blockchain.service_type,
+  locators: [* tstr .size (1..512)],
+  provider_id: blockchain.key,
+  zk_id: blockchain.key,
+  service_note_id: blockchain.note_id,
+}
+
+blockchain.sdp_withdraw_op = {
+  kind: "sdp-withdraw",
+  declaration_id: blockchain.hash,
+  ; the library's packed nonce: the lifecycle epoch in the high 32 bits
+  nonce: uint64,
+}
+
+blockchain.blend_activity_proof = {
+  epoch: uint32,
+  signing_key: blockchain.key,
+  key_nullifier: blockchain.hash,
+  quota_proof: blockchain.groth16_proof,
+  selection_randomness: blockchain.hash,
+}
+
+blockchain.sdp_active_op = {
+  kind: "sdp-active",
+  declaration_id: blockchain.hash,
+  nonce: uint64,
+  activity: blockchain.blend_activity_proof,
+}
+
+blockchain.leader_claim_op = {
+  kind: "leader-claim",
+  rewards_root: blockchain.hash,
+  voucher_nullifier: blockchain.hash,
+  public_key: blockchain.key,
+}
+
+blockchain.pow_claim_op = {
+  kind: "pow-claim",
+  epoch_nonce: blockchain.hash,
+  block_hash: blockchain.hash,
+  public_key: blockchain.key,
+}
+
+; The proof of one operation, one arm per kind the library knows.
+blockchain.op_proof = blockchain.ed25519_proof / blockchain.zk_proof /
+  blockchain.zk_and_ed25519_proof / blockchain.leader_claim_proof /
+  blockchain.channel_multi_sig_proof / blockchain.no_proof
+
+blockchain.ed25519_proof = {
+  kind: "ed25519",
+  signature: blockchain.signature,
+}
+
+blockchain.zk_proof = {
+  kind: "zk",
+  signature: blockchain.groth16_proof,
+}
+
+blockchain.zk_and_ed25519_proof = {
+  kind: "zk-and-ed25519",
+  zk_signature: blockchain.groth16_proof,
+  ed25519_signature: blockchain.signature,
+}
+
+blockchain.leader_claim_proof = {
+  kind: "leader-claim",
+  proof: bstr .size 128,
+}
+
+blockchain.channel_signature = {
+  ; the signer's index in the channel's keys
+  key_index: uint16,
+  signature: blockchain.signature,
+}
+
+blockchain.channel_multi_sig_proof = {
+  kind: "channel-multi-sig",
+  ; in ascending `key_index`, each index once
+  signatures: [* blockchain.channel_signature],
+}
+
+blockchain.no_proof = {
+  kind: "none",
+}
+
+; An operation with its proof, in the transaction's order.
+blockchain.signed_op = {
+  op: blockchain.op,
+  proof: blockchain.op_proof,
+}
+
+blockchain.transaction_data = {
+  fork_digest: bstr .size 32,
+  ; at most 255
+  ops: [* blockchain.signed_op],
+}
+
+; `signature` is the block's: the header signed with its `leader_key`.
+blockchain.block_data = {
+  header: blockchain.header,
+  signature: blockchain.signature,
+  uncles: [* blockchain.uncle],
+  transactions: [* blockchain.transaction_data],
+}
+
+blockchain.block_request = {
+  header_id: blockchain.header_id,
+}
+
+blockchain.block_response = {
+  status: "ok",
+  block: blockchain.block_data,
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; `transaction` also finds a transaction still in the mempool.
+blockchain.transaction_request = {
+  hash: blockchain.hash,
+}
+
+blockchain.transaction_response = {
+  status: "ok",
+  transaction: blockchain.transaction_data,
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; `blocks` reads immutable blocks only: slots up to the LIB, whose slot the
+; response gives. Newer blocks are read one by one with `block`. The blocks
+; come in slot order, as many as fit 8 MiB of encoded blocks, and always one
+; block when the range up to `next_slot` holds any. `next_slot` is where to
+; continue; absent, every slot from `from_slot` to the lesser of `to_slot`
+; and `lib_slot` was read. A `to_slot` below `from_slot` answers
+; "bad-request".
+blockchain.blocks_request = {
+  from_slot: uint64,
+  to_slot: uint64,
+}
+
+; A block the mapping cannot read stands in the list as `unmapped`, with its
+; slot, and the rest of the page is kept.
+blockchain.blocks_entry = {
+  kind: "block",
+  block: blockchain.block_data,
+} / {
+  kind: "unmapped",
+  slot: uint64,
+}
+
+blockchain.blocks_response = {
+  status: "ok",
+  blocks: [* blockchain.blocks_entry],
+  ? next_slot: uint64,
+  lib_slot: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; A block's ledger events.
+
+blockchain.utxo = {
+  ; the operation that created the note
+  op_id: blockchain.hash,
+  output_index: uint64,
+  note: blockchain.note,
+}
+
+blockchain.deposit_note = {
+  note_id: blockchain.note_id,
+  value: uint64,
+  public_key: blockchain.key,
+}
+
+blockchain.block_event_item = blockchain.sdp_note_unlocked /
+  blockchain.sdp_reward_distributed / blockchain.deposit /
+  blockchain.leader_reward_claimed / blockchain.pow_reward_claimed
+
+blockchain.sdp_note_unlocked = {
+  kind: "sdp-note-unlocked",
+  note_id: blockchain.note_id,
+  service_type: blockchain.service_type,
+  declaration_id: blockchain.hash,
+}
+
+blockchain.sdp_reward_distributed = {
+  kind: "sdp-reward-distributed",
+  service_type: blockchain.service_type,
+  utxo: blockchain.utxo,
+}
+
+blockchain.deposit = {
+  kind: "deposit",
+  tx_hash: blockchain.hash,
+  op_id: blockchain.hash,
+  channel_id: blockchain.hash,
+  amount: uint64,
+  metadata: bstr,
+  notes: [* blockchain.deposit_note],
+}
+
+blockchain.leader_reward_claimed = {
+  kind: "leader-reward-claimed",
+  tx_hash: blockchain.hash,
+  op_id: blockchain.hash,
+  voucher_nullifier: blockchain.hash,
+  utxo: blockchain.utxo,
+}
+
+blockchain.pow_reward_claimed = {
+  kind: "pow-reward-claimed",
+  tx_hash: blockchain.hash,
+  op_id: blockchain.hash,
+  pow_nullifier: blockchain.hash,
+  utxo: blockchain.utxo,
+}
+
+blockchain.block_events_request = {
+  header_id: blockchain.header_id,
+}
+
+blockchain.block_events_response = {
+  status: "ok",
+  events: [* blockchain.block_event_item],
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; A channel, at the node's tip.
+
+blockchain.channel_state_request = {
+  channel_id: blockchain.hash,
+}
+
+blockchain.channel_state_response = {
+  status: "ok",
+  accredited_keys: [* blockchain.key],
+  configuration_threshold: uint16,
+  tip_message: blockchain.hash,
+  config_tip_hash: blockchain.hash,
+  tip_slot: uint64,
+  tip_sequencer: uint16,
+  tip_sequencer_starting_slot: uint64,
+  ; slots; 0: no bound
+  posting_timeframe: uint32,
+  ; slots; 0: no timeout
+  posting_timeout: uint32,
+  transfer_threshold: uint16,
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; The Blend network as the node sees it.
+
+blockchain.peer_id = tstr .size (1..128)
+
+blockchain.blend_peer = {
+  peer_id: blockchain.peer_id,
+  healthy: bool,
+}
+
+blockchain.blend_core_info = {
+  ; in `peer_id` order
+  current_epoch_peers: [* blockchain.blend_peer],
+  ; present only during an epoch transition
+  ? old_epoch_peers: [* blockchain.peer_id],
+}
+
+blockchain.blend_info_request = {}
+
+blockchain.blend_info_response = {
+  status: "ok",
+  node_id: blockchain.peer_id,
+  ; absent when the node is not a core node
+  ? core: blockchain.blend_core_info,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; What a participation in the chain would declare, from the module's own
+; keystore (G470): public keys and a preview of the Blend declaration. It
+; holds no secret and submits nothing.
+
+blockchain.blend_participation = {
+  provider_id: blockchain.key,
+  zk_id: blockchain.key,
+  locators: [* tstr .size (1..512)],
+  service_type: blockchain.service_type,
+  declaration_id: blockchain.hash,
+}
+
+blockchain.participation_data_request = {}
+
+blockchain.participation_data_response = {
+  status: "ok",
+  stake_key: blockchain.key,
+  leader_funding_key: blockchain.key,
+  sdp_funding_key: blockchain.key,
+  ; absent when the keystore holds no Blend signing key
+  ? blend: blockchain.blend_participation,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; The events v2 adds. Both come from the library's subscriptions; a payload
+; the mapping cannot read drops that one event, counted and logged.
+
+; One per block the node processed, in the library's order, as
+; `chain_progress_event`. The block itself is read with `block`.
+blockchain.new_block_event = {
+  header_id: blockchain.header_id,
+  parent_id: blockchain.header_id,
+  slot: uint64,
+  ; the block's transactions, in order
+  transactions: [* blockchain.hash],
+}
+
+; One per block that became irreversible.
+blockchain.lib_event = {
+  header_id: blockchain.header_id,
+  height: uint64,
 }

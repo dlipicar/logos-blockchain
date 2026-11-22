@@ -23,19 +23,16 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "logos_blockchain.h"
+#include "lbmlib.h"
 
 void lcn_kit_post(void *poster, void (*fn)(void *), void *payload);
 
-#ifdef LCN_TEST_HOOKS
-/* The library's test-only entry (cargo feature lcn-test-hooks) and its marker,
- * referenced so the archive member that holds them is linked in. */
-struct OperationStatus lb_test_stop_services(const struct LogosBlockchainNode *node);
-extern const unsigned char lcn_test_hooks_blockchain_c[];
-#endif
-
 enum { J_FREE = 0, J_QUEUED, J_RUNNING, J_DONE, J_ABANDONED };
-#define LBG_WORKERS 4      /* [IMPL] §3.5 */
+/* [IMPL] G471: four short workers (N-3's §3.5), one watchdog, one long. */
+#define LBG_SHORT_WORKERS 4
+#define LBG_WORKERS (LBG_SHORT_WORKERS + 2)
+#define LBG_LONG_QUEUE 8   /* [IMPL] queued long jobs; more answer 0 at submit */
+#define LBG_MAX_BIG ((size_t)256 << 20) /* [IMPL] no `big` copy above 256 MiB */
 #define LBG_MAX_JOBS 256   /* [IMPL] a full table answers 0 at submit */
 #define LBG_MAX_COPIES 4096 /* [IMPL] events beyond it are counted and dropped */
 
@@ -43,8 +40,11 @@ typedef struct {
   uint64_t id;
   int state;
   int kind;
+  int cls;
   char *text, *text2;
-  uint16_t threads;
+  int32_t has_a, has_b;
+  uint8_t a[32], b[32];
+  uint64_t n1, n2, max_big;
   LbgResult res;
 } Job;
 
@@ -52,6 +52,7 @@ typedef struct {
   uint64_t id;
   char *json; /* NULL with end set: the stream ended */
   int end;
+  int stream; /* LBG_STREAM_* */
 } Copy;
 
 /* Static part: never freed. */
@@ -78,6 +79,36 @@ static uint32_t test_network_slow_ms;
 static char *test_state_dir;
 static uint64_t test_last_job_id, test_last_copy_id;
 static int test_block_captured;
+static char *test_capture_dir; /* every `big` and event, as the library wrote it */
+static uint64_t test_capture_seq;
+/* T14's stream faults, per stream: the event number that ends it (as the
+ * library's NULL), that one replaced by a malformed payload, and whether the
+ * stream is ended until the module subscribes again. That subscribe re-arms
+ * the library's live subscription instead of opening a second one, whose
+ * events would come twice. */
+static uint64_t test_end_at[2], test_corrupt_at[2], test_seen[2];
+static int test_ended[2];
+
+/* The golden capture (stepN-5-plan.md §4.2): `<dir>/<seq>-<name>.json`, the
+ * library's own text, written under a temporary name and renamed. */
+static void capture_text(const char *name, const char *data) {
+  pthread_mutex_lock(&mu);
+  char *dir = test_capture_dir ? strdup(test_capture_dir) : NULL;
+  uint64_t seq = ++test_capture_seq;
+  pthread_mutex_unlock(&mu);
+  if (!dir || !data) {
+    free(dir);
+    return;
+  }
+  char path[4300], tmp[4310];
+  snprintf(path, sizeof path, "%s/%06llu-%s.json", dir, (unsigned long long)seq, name);
+  snprintf(tmp, sizeof tmp, "%s.tmp", path);
+  free(dir);
+  FILE *f = fopen(tmp, "w");
+  if (!f) return;
+  fputs(data, f);
+  if (fclose(f) == 0) rename(tmp, path);
+}
 
 /* T6: the first processed block as the library's serializer wrote it, for
  * the test to map against the event the module published. */
@@ -116,6 +147,105 @@ static void take_status(LbgResult *r, struct OperationStatus st) {
   }
 }
 
+static void free_text(char *s) {
+  struct OperationStatus st = free_cstring(s);
+  if (st.code != Ok) free_operation_status(st);
+}
+
+#ifdef LCN_TEST_HOOKS
+static const char *kind_name(int kind) {
+  switch (kind) {
+  case LBG_FORK_DIGEST: return "fork_digest";
+  case LBG_BLOCK: return "block";
+  case LBG_TRANSACTION: return "transaction";
+  case LBG_BLOCKS: return "blocks";
+  case LBG_BLOCK_EVENTS: return "block_events";
+  case LBG_OPEN_METRICS: return "open_metrics";
+  case LBG_CHANNEL_STATE: return "channel_state";
+  case LBG_BLEND_INFO: return "blend_info";
+  default: return "other";
+  }
+}
+#endif
+
+/* A library C string into `r->big`, the glue's copy; the library's is freed. */
+static void take_big(LbgResult *r, char *s, uint64_t max, int kind) {
+  if (!s) {
+    r->code = LBG_TRUNCATED;
+    snprintf(r->message, sizeof r->message, "the library answered no text");
+    return;
+  }
+#ifdef LCN_TEST_HOOKS
+  capture_text(kind_name(kind), s);
+#else
+  (void)kind;
+#endif
+  size_t n = strlen(s);
+  if ((max && n > max) || n > LBG_MAX_BIG) {
+    r->code = LBG_TOO_LARGE;
+    snprintf(r->message, sizeof r->message, "the library's answer is %zu bytes", n);
+  } else if (!(r->big = malloc(n + 1))) {
+    r->code = LBG_NO_MEMORY;
+    snprintf(r->message, sizeof r->message, "no memory for %zu bytes", n);
+  } else {
+    memcpy(r->big, s, n + 1);
+    r->big_len = n;
+  }
+  free_text(s);
+}
+
+/* `n` elements of `size` bytes into `r->items`; 0 when they cannot be copied. */
+static int take_items(LbgResult *r, const void *src, size_t n, size_t size) {
+  r->nitems = 0;
+  if (n == 0) return 1;
+  if (!src || n > SIZE_MAX / size || !(r->items = malloc(n * size))) {
+    r->code = LBG_NO_MEMORY;
+    snprintf(r->message, sizeof r->message, "no memory for %zu items", n);
+    return 0;
+  }
+  memcpy(r->items, src, n * size);
+  r->nitems = n;
+  return 1;
+}
+
+/* `n` C strings into `r->strs`, back to back, each with its NUL. */
+static int take_strs(LbgResult *r, char *const *src, size_t n) {
+  size_t total = 0;
+  for (size_t i = 0; i < n; i++) total += (src[i] ? strlen(src[i]) : 0) + 1;
+  r->nstrs = 0;
+  r->strs_len = 0;
+  if (n == 0) return 1;
+  if (!(r->strs = malloc(total))) {
+    r->code = LBG_NO_MEMORY;
+    snprintf(r->message, sizeof r->message, "no memory for %zu strings", n);
+    return 0;
+  }
+  size_t at = 0;
+  for (size_t i = 0; i < n; i++) {
+    size_t l = src[i] ? strlen(src[i]) : 0;
+    if (l) memcpy(r->strs + at, src[i], l);
+    r->strs[at + l] = 0;
+    at += l + 1;
+  }
+  r->strs_len = total;
+  r->nstrs = n;
+  return 1;
+}
+
+static void drop_status(struct OperationStatus st) {
+  if (st.code != Ok) free_operation_status(st);
+}
+
+void lbg_release(LbgResult *r) {
+  free(r->big);
+  free(r->items);
+  free(r->strs);
+  r->big = NULL;
+  r->items = NULL;
+  r->strs = NULL;
+  r->big_len = r->nitems = r->strs_len = r->nstrs = 0;
+}
+
 /* A library C string into `dst`, freed with the library's free_cstring. */
 static void take_text(LbgResult *r, char *dst, size_t cap, char *s) {
   if (!s) return;
@@ -145,12 +275,202 @@ static void cryptarchia(LbgResult *r, struct LogosBlockchainNode *n) {
 }
 
 static void on_block(const char *data);
+static void on_lib(const char *data);
+
+/* v2's reads with a struct value (stepN-5-plan.md §3): the value copied, its
+ * arrays and strings to the result's own memory, then the library's freed. */
+static void run_read(Job *j, struct LogosBlockchainNode *n) {
+  LbgResult *r = &j->res;
+  const HeaderId *tip = j->has_b ? (const HeaderId *)j->b : NULL;
+  switch (j->kind) {
+  case LBG_FORK_DIGEST: {
+    FfiGetForkDigestResult s = get_fork_digest(n);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_BLOCK: {
+    FfiGetBlockResult s = get_block(n, (const HeaderId *)j->a);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_TRANSACTION: {
+    FfiGetTransactionResult s = get_transaction(n, (const TxHash *)j->a);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_BLOCKS: {
+    FfiGetBlocksResult s = get_blocks(n, j->n1, j->n2);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_BLOCK_EVENTS: {
+    FfiGetBlockEventsResult s = get_block_events(n, (const HeaderId *)j->a);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_OPEN_METRICS: {
+    FfiGetOpenMetricsResult s = get_open_metrics(n);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_CHANNEL_STATE: {
+    FfiGetChannelStateResult s = get_channel_state(n, j->a);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_BLEND_INFO: {
+    FfiBlendInfoResult s = blend_info(n);
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_TIME_INFO: {
+    FfiTimeInfoResult s = get_time_info(n);
+    take_status(r, s.error);
+    if (r->code == Ok && s.value) {
+      r->v.time = *s.value;
+      r->v.time.era_timings = NULL;
+      take_items(r, s.value->era_timings, s.value->era_timings_len, sizeof(struct EraTiming));
+      drop_status(free_time_info(s.value));
+    }
+    break;
+  }
+  case LBG_KNOWN_ADDRESSES: {
+    FfiKnownAddressesResult s = get_known_addresses(n);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      size_t len = s.value.len;
+      if (len > 0 && (len > SIZE_MAX / 32 || !(r->items = malloc(len * 32)))) {
+        r->code = LBG_NO_MEMORY;
+        snprintf(r->message, sizeof r->message, "no memory for %zu addresses", len);
+      } else {
+        for (size_t i = 0; i < len; i++) memcpy((uint8_t *)r->items + 32 * i, s.value.addresses[i], 32);
+        r->nitems = len;
+      }
+      drop_status(free_known_addresses(s.value));
+    }
+    break;
+  }
+  case LBG_BALANCE: {
+    FfiBalanceResult s = get_balance(n, j->a, tip);
+    take_status(r, s.error);
+    if (r->code == Ok) r->value = s.value;
+    break;
+  }
+  case LBG_WALLET_NOTES: {
+    FfiWalletNotesResult s = get_wallet_notes(n, j->a, tip);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      r->v.notes = s.value;
+      r->v.notes.notes = NULL;
+      take_items(r, s.value.notes, s.value.len, sizeof(struct WalletNote));
+      drop_status(free_wallet_notes(s.value));
+    }
+    break;
+  }
+  case LBG_LEADER_AGED_NOTES: {
+    FfiLeaderAgedNotesResult s = get_leader_aged_notes(n, tip);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      r->v.aged = s.value;
+      r->v.aged.notes = NULL;
+      take_items(r, s.value.notes, s.value.len, sizeof(struct LeaderAgedNote));
+      drop_status(free_leader_aged_notes(s.value));
+    }
+    break;
+  }
+  case LBG_CLAIMABLE_VOUCHERS: {
+    FfiClaimableVouchersResult s = get_claimable_vouchers(n, tip);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      r->v.vouchers = s.value;
+      r->v.vouchers.vouchers = NULL;
+      take_items(r, s.value.vouchers, s.value.len, sizeof(struct ClaimableVoucher));
+      drop_status(free_claimable_vouchers(s.value));
+    }
+    break;
+  }
+  case LBG_POW_STATUS: {
+    FfiPoWStatusResult s = pow_status(n);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      r->v.pow = s.value;
+      r->v.pow.auto_claim.targets = NULL;
+      take_items(r, s.value.auto_claim.targets, s.value.auto_claim.targets_len,
+                 sizeof(struct PoWClaimTargetStatus));
+      drop_status(free_pow_status(s.value));
+    }
+    break;
+  }
+  case LBG_POW_REWARDS: {
+    FfiPoWClaimableRewardsResult s = pow_claimable_rewards(n);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      r->v.rewards = s.value;
+      r->v.rewards.slots_until_expiry = NULL;
+      take_items(r, s.value.slots_until_expiry, s.value.len, sizeof(uint64_t));
+      drop_status(free_pow_claimable_rewards(s.value));
+    }
+    break;
+  }
+  case LBG_BLEND_REQUIREMENTS: {
+    FfiBlendRequirementsResult s = blend_requirements(n);
+    take_status(r, s.error);
+    if (r->code == Ok) r->v.blend_requirements = s.value;
+    break;
+  }
+  case LBG_BLEND_REWARDS: {
+    FfiBlendRewardsResult s = blend_rewards(n);
+    take_status(r, s.error);
+    if (r->code == Ok) r->v.blend_rewards = s.value;
+    break;
+  }
+  case LBG_BLEND_STATUS: {
+    FfiBlendStatusResult s = blend_status(n);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      r->v.blend = s.value;
+      struct Locators *l = &r->v.blend.sdp.declaration.value.declaration.locators;
+      l->locators = NULL;
+      if (s.value.sdp.declaration.is_some) {
+        const struct Locators *src = &s.value.sdp.declaration.value.declaration.locators;
+        take_strs(r, src->locators, src->len);
+      }
+      drop_status(free_blend_status(s.value));
+    }
+    break;
+  }
+  default:
+    r->code = LBG_UNSUPPORTED;
+    snprintf(r->message, sizeof r->message, "unknown job kind %d", j->kind);
+  }
+}
 
 /* One job's library call, on a worker, with no lock held. */
+#ifdef LCN_TEST_HOOKS
+/* A subscribe after a faked end: the library's subscription still runs. */
+static int test_rearm(int stream) {
+  pthread_mutex_lock(&mu);
+  int was = test_ended[stream];
+  test_ended[stream] = 0;
+  pthread_mutex_unlock(&mu);
+  return was;
+}
+#endif
+
 static void run_job(Job *j, struct LogosBlockchainNode *n) {
   LbgResult *r = &j->res;
   memset(r, 0, sizeof *r);
-  int needs_node = j->kind != LBG_START && j->kind != LBG_PEER_ID && j->kind != LBG_GENCONFIG;
+  r->kind = j->kind;
+  int needs_node = j->kind != LBG_START && j->kind != LBG_PEER_ID && j->kind != LBG_GENCONFIG &&
+                   j->kind != LBG_PARTICIPATE && j->kind != LBG_DEPLOYMENT_INFO;
   if (needs_node && !n) {
     r->code = LBG_NO_NODE;
     snprintf(r->message, sizeof r->message, "the node is not running");
@@ -158,8 +478,10 @@ static void run_job(Job *j, struct LogosBlockchainNode *n) {
   }
   switch (j->kind) {
   case LBG_START: {
-    EmbeddedStartOptions o = {.runtime_threads = j->threads};
-    FfiInitializedLogosBlockchainNodeResult s = start_lb_node_embedded(j->text, j->text2, o);
+    /* The stock start, as it is (the owner's (b) of 2026-11-22): it starts
+     * every service, SystemSig (the process's SIGINT) and the HTTP API among
+     * them, and reads the library's environment names (I133). */
+    FfiInitializedLogosBlockchainNodeResult s = start_lb_node(j->text, j->text2);
     take_status(r, s.error);
     if (r->code == Ok) {
       /* Kept even when the job is abandoned: destroy shuts it down. */
@@ -197,6 +519,35 @@ static void run_job(Job *j, struct LogosBlockchainNode *n) {
     if (r->code == Ok) cryptarchia(r, n);
     break;
   }
+  case LBG_DEPLOYMENT_INFO: {
+    /* The stock entry (I127 dropped, the owner's rule of 2026-11-22): text is
+     * the user config, which it loads with the keystore; text2 the deployment
+     * or NULL. The module keeps the answer for a short time (deploymentTtl). */
+    FfiDeploymentInfoResult s = get_deployment_info(j->text, j->text2);
+    take_status(r, s.error);
+    if (r->code == Ok && s.value) {
+      const DeploymentInfo *d = s.value;
+      char *const names[8] = {
+          d->chain_id,
+          d->node_version,
+          d->protocol_names.blend,
+          d->protocol_names.cryptarchia,
+          d->protocol_names.kademlia,
+          d->protocol_names.identify,
+          d->protocol_names.chain_sync,
+          d->protocol_names.mempool,
+      };
+      r->value = d->genesis_time;
+      for (int i = 0; i < 8; i++)
+        if (!names[i]) {
+          r->code = LBG_TRUNCATED;
+          snprintf(r->message, sizeof r->message, "the library answered no text");
+        }
+      if (r->code == Ok) take_strs(r, names, 8);
+      drop_status(free_deployment_info(s.value));
+    }
+    break;
+  }
   case LBG_PEER_ID: {
     FfiGetPeerIdResult s = get_peer_id(j->text);
     take_status(r, s.error);
@@ -204,31 +555,54 @@ static void run_job(Job *j, struct LogosBlockchainNode *n) {
     break;
   }
   case LBG_SUBSCRIBE:
+#ifdef LCN_TEST_HOOKS
+    if (test_rearm(LBG_STREAM_BLOCKS)) {
+      r->code = 0;
+      break;
+    }
+#endif
     take_status(r, subscribe_to_processed_blocks(n, on_block));
+    break;
+  case LBG_SUBSCRIBE_LIB:
+#ifdef LCN_TEST_HOOKS
+    if (test_rearm(LBG_STREAM_LIB)) {
+      r->code = 0;
+      break;
+    }
+#endif
+    take_status(r, subscribe_to_lib_blocks(n, on_lib));
+    break;
+  case LBG_POW_START_MINING:
+    take_status(r, pow_start_mining(n));
+    break;
+  case LBG_PARTICIPATE:
+    /* It prints one "Written:" line to the process's standard output. */
+    take_status(r, participate(j->text, j->text2, NULL, NULL));
     break;
   case LBG_GENCONFIG: {
     struct GenerateConfigArgs a;
     memset(&a, 0, sizeof a);
     a.output = j->text;
     a.kms_file = j->text2;
+    /* The stock entry reads the environment through clap and exits the
+     * process on a value it cannot parse (ISSUES.md 206). The module wraps it
+     * as it is (the owner's rule of 2026-11-22): `_init` refuses an
+     * environment that holds any of the library's names (I133). */
     take_status(r, generate_user_config(a));
     break;
   }
-  case LBG_STOP_SERVICES:
-#ifdef LCN_TEST_HOOKS
-    take_status(r, lb_test_stop_services(n));
-#else
-    r->code = LBG_UNSUPPORTED;
-    snprintf(r->message, sizeof r->message, "not a test-hook build");
-#endif
-    break;
   default:
-    r->code = LBG_UNSUPPORTED;
-    snprintf(r->message, sizeof r->message, "unknown job kind %d", j->kind);
+    if (j->kind >= LBG_FORK_DIGEST && j->kind <= LBG_BLEND_STATUS) {
+      run_read(j, n);
+    } else {
+      r->code = LBG_UNSUPPORTED;
+      snprintf(r->message, sizeof r->message, "unknown job kind %d", j->kind);
+    }
   }
 }
 
 static void release_job(Job *j) {
+  lbg_release(&j->res);
   free(j->text);
   free(j->text2);
   memset(j, 0, sizeof *j);
@@ -242,17 +616,21 @@ static Job *find_job(uint64_t id) {
   return NULL;
 }
 
+/* The worker's class: the short ones first, then the watchdog's, the long. */
+static int class_of_worker(int i) {
+  return i < LBG_SHORT_WORKERS ? LBG_SHORT : i == LBG_SHORT_WORKERS ? LBG_WATCH : LBG_LONG;
+}
+
 static void *worker(void *arg) {
-  (void)arg;
+  int cls = (int)(intptr_t)arg;
   pthread_mutex_lock(&mu);
   for (;;) {
     Job *j = NULL;
     while (!closed) {
+      /* The class's oldest queued job: ids grow with submission. */
       for (int i = 0; i < LBG_MAX_JOBS; i++)
-        if (jobs[i].state == J_QUEUED) {
+        if (jobs[i].state == J_QUEUED && jobs[i].cls == cls && (!j || jobs[i].id < j->id))
           j = &jobs[i];
-          break;
-        }
       if (j) break;
       pthread_cond_wait(&work_cv, &mu);
     }
@@ -290,8 +668,8 @@ static void *worker(void *arg) {
   return NULL;
 }
 
-/* The subscription's callback, on one of the node's threads. */
-static void on_block(const char *data) {
+/* A subscription's callback, on one of the node's threads. */
+static void on_stream(int stream, const char *data) {
   pthread_mutex_lock(&mu);
   if (closed || !copies) {
     counters.callbacks_after_close++;
@@ -303,6 +681,21 @@ static void on_block(const char *data) {
     pthread_mutex_unlock(&mu);
     return;
   }
+#ifdef LCN_TEST_HOOKS
+  if (data && test_ended[stream]) {
+    pthread_mutex_unlock(&mu);
+    return;
+  }
+  if (data) {
+    test_seen[stream]++;
+    if (test_end_at[stream] && test_seen[stream] == test_end_at[stream]) {
+      test_ended[stream] = 1;
+      data = NULL;
+    } else if (test_corrupt_at[stream] && test_seen[stream] == test_corrupt_at[stream]) {
+      data = "{\"block\":";
+    }
+  }
+#endif
   char *copy = NULL;
   if (data) {
     copy = strdup(data);
@@ -325,12 +718,13 @@ static void on_block(const char *data) {
   copies[ncopies].id = id;
   copies[ncopies].json = copy;
   copies[ncopies].end = data == NULL;
+  copies[ncopies].stream = stream;
   ncopies++;
   counters.copies_made++;
 #ifdef LCN_TEST_HOOKS
   test_last_copy_id = id;
   const char *capture_dir = NULL;
-  if (data && !test_block_captured && test_state_dir) {
+  if (stream == LBG_STREAM_BLOCKS && data && !test_block_captured && test_state_dir) {
     test_block_captured = 1;
     capture_dir = test_state_dir; /* freed only by the next lbg_setup */
   }
@@ -340,9 +734,13 @@ static void on_block(const char *data) {
   pthread_mutex_unlock(&mu);
 #ifdef LCN_TEST_HOOKS
   if (capture_dir) capture_block(capture_dir, data);
+  if (data) capture_text(stream == LBG_STREAM_LIB ? "lib_event" : "processed_block", data);
 #endif
   lcn_kit_post(p, fn, (void *)(uintptr_t)id);
 }
+
+static void on_block(const char *data) { on_stream(LBG_STREAM_BLOCKS, data); }
+static void on_lib(const char *data) { on_stream(LBG_STREAM_LIB, data); }
 
 int lbg_setup(void *p, lbg_post_fn on_done, lbg_post_fn on_event, const char *state_dir) {
   pthread_mutex_lock(&mu);
@@ -373,7 +771,13 @@ int lbg_setup(void *p, lbg_post_fn on_done, lbg_post_fn on_event, const char *st
   test_state_dir = state_dir ? strdup(state_dir) : NULL;
   test_block_captured = 0;
   test_last_job_id = test_last_copy_id = 0;
-  (void)*(volatile const unsigned char *)lcn_test_hooks_blockchain_c;
+  free(test_capture_dir);
+  test_capture_dir = NULL;
+  test_capture_seq = 0;
+  for (int k = 0; k < 2; k++) {
+    test_end_at[k] = test_corrupt_at[k] = test_seen[k] = 0;
+    test_ended[k] = 0;
+  }
 #else
   (void)state_dir;
 #endif
@@ -381,7 +785,7 @@ int lbg_setup(void *p, lbg_post_fn on_done, lbg_post_fn on_event, const char *st
   pthread_mutex_unlock(&mu);
   nworkers = 0;
   for (int i = 0; i < LBG_WORKERS; i++) {
-    if (pthread_create(&workers[i], NULL, worker, NULL) != 0) {
+    if (pthread_create(&workers[i], NULL, worker, (void *)(intptr_t)class_of_worker(i)) != 0) {
       LbgDestroyReport ignored;
       lbg_destroy(&ignored);
       return -1;
@@ -391,10 +795,30 @@ int lbg_setup(void *p, lbg_post_fn on_done, lbg_post_fn on_event, const char *st
   return 0;
 }
 
-uint64_t lbg_submit(int kind, const char *text, const char *text2, uint16_t threads) {
+uint64_t lbg_submit(int kind, const char *text, const char *text2) {
+  LbgArgs a;
+  memset(&a, 0, sizeof a);
+  a.text = text;
+  a.text2 = text2;
+  return lbg_submit_with(kind, LBG_SHORT, &a);
+}
+
+uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args) {
   uint64_t id = 0;
+  const char *text = args->text, *text2 = args->text2;
+  if (cls != LBG_SHORT && cls != LBG_WATCH && cls != LBG_LONG) return 0;
   pthread_mutex_lock(&mu);
-  if (!closed && jobs) {
+  int full = 0;
+  if (!closed && jobs && cls == LBG_LONG) {
+    int queued = 0;
+    for (int i = 0; i < LBG_MAX_JOBS; i++)
+      if (jobs[i].state == J_QUEUED && jobs[i].cls == LBG_LONG) queued++;
+    if (queued >= LBG_LONG_QUEUE) {
+      full = 1;
+      counters.long_refused++;
+    }
+  }
+  if (!closed && jobs && !full) {
     for (int i = 0; i < LBG_MAX_JOBS; i++) {
       if (jobs[i].state != J_FREE) continue;
       Job *j = &jobs[i];
@@ -409,10 +833,18 @@ uint64_t lbg_submit(int kind, const char *text, const char *text2, uint16_t thre
       }
       j->id = id = next_id++;
       j->kind = kind;
-      j->threads = threads;
+      j->cls = cls;
+      j->has_a = args->has_a;
+      j->has_b = args->has_b;
+      memcpy(j->a, args->a, 32);
+      memcpy(j->b, args->b, 32);
+      j->n1 = args->n1;
+      j->n2 = args->n2;
+      j->max_big = args->max_big;
       j->state = J_QUEUED;
       counters.jobs_made++;
-      pthread_cond_signal(&work_cv);
+      /* Every worker waits on the one condition: each finds its class's job. */
+      pthread_cond_broadcast(&work_cv);
       break;
     }
   }
@@ -430,6 +862,10 @@ int lbg_take(uint64_t id, LbgResult *out) {
     Job *j = find_job(id);
     if (j && j->state == J_DONE) {
       *out = j->res;
+      /* The copies' memory is the caller's now. */
+      j->res.big = NULL;
+      j->res.items = NULL;
+      j->res.strs = NULL;
       release_job(j);
       rc = 1;
     }
@@ -455,9 +891,15 @@ void lbg_cancel(uint64_t id) {
 }
 
 int lbg_take_event(uint64_t id, char **json, int *end) {
+  int stream;
+  return lbg_take_event_from(id, json, end, &stream);
+}
+
+int lbg_take_event_from(uint64_t id, char **json, int *end, int *stream) {
   int rc = 0;
   *json = NULL;
   *end = 0;
+  *stream = 0;
   pthread_mutex_lock(&mu);
   if (closed) {
     counters.takes_after_close++;
@@ -467,6 +909,7 @@ int lbg_take_event(uint64_t id, char **json, int *end) {
       if (copies[i].id != id) continue;
       *json = copies[i].json;
       *end = copies[i].end;
+      *stream = copies[i].stream;
       copies[i] = copies[ncopies - 1];
       ncopies--;
       counters.copies_freed++; /* handed over; lbg_free_event frees the text */
@@ -484,6 +927,21 @@ void lbg_free_event(char *json) { free(json); }
 void lbg_test_configure(uint32_t network_slow_ms) {
   pthread_mutex_lock(&mu);
   test_network_slow_ms = network_slow_ms;
+  pthread_mutex_unlock(&mu);
+}
+
+void lbg_test_stream_faults(int stream, uint64_t end_at, uint64_t corrupt_at) {
+  if (stream < 0 || stream > 1) return;
+  pthread_mutex_lock(&mu);
+  test_end_at[stream] = end_at;
+  test_corrupt_at[stream] = corrupt_at;
+  pthread_mutex_unlock(&mu);
+}
+
+void lbg_test_capture(const char *dir) {
+  pthread_mutex_lock(&mu);
+  free(test_capture_dir);
+  test_capture_dir = dir ? strdup(dir) : NULL;
   pthread_mutex_unlock(&mu);
 }
 
@@ -532,7 +990,8 @@ static void write_report(const LbgDestroyReport *r) {
           "shutdown_code=%d jobs_made=%llu jobs_freed=%llu abandoned_freed=%llu "
           "queued_cancelled=%llu done_freed_at_destroy=%llu queued_dropped=%llu "
           "copies_made=%llu copies_freed=%llu copies_freed_at_destroy=%llu "
-          "copies_overflowed=%llu callbacks_after_close=%llu takes_after_close=%llu\n",
+          "copies_overflowed=%llu callbacks_after_close=%llu takes_after_close=%llu "
+          "long_refused=%llu\n",
           r->abandoned, r->wait_ms, r->shutdown_ms, r->join_ms, r->total_ms, r->shutdown_code,
           (unsigned long long)c->jobs_made, (unsigned long long)c->jobs_freed,
           (unsigned long long)c->abandoned_freed, (unsigned long long)c->queued_cancelled,
@@ -541,7 +1000,7 @@ static void write_report(const LbgDestroyReport *r) {
           (unsigned long long)c->copies_freed_at_destroy,
           (unsigned long long)c->copies_overflowed,
           (unsigned long long)c->callbacks_after_close,
-          (unsigned long long)c->takes_after_close);
+          (unsigned long long)c->takes_after_close, (unsigned long long)c->long_refused);
   fclose(f);
 }
 #endif

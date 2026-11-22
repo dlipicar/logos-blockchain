@@ -1,14 +1,22 @@
 ## The module's pure parts, with no node (stepN-3-plan.md §3.2's mapping, §3.3,
 ## §3.4): `check` and `render`, the processed-block mapping, the keystore's
-## file helpers.
+## file helpers; v2's (stepN-5-plan.md §4.2, §4.9): the strict JSON reader,
+## the JSON mappings on synthetic values of the library's shapes, and the
+## participation file's reader; I133's list of the library's environment names
+## against the pinned source.
 
-import std/[os, osproc, posix, sequtils, strutils]
+import std/[algorithm, os, osproc, posix, sequtils, sets, strutils]
 import unittest2
 import logos_sdk/testing/lockcheck
-import ../[deployment, digest, events, keystore, userconfig]
+import
+  ../[
+    deployment, digest, events, jmaps, jreads, keystore, libenv, ljson, participation,
+    userconfig,
+  ]
+import ../generated/blockchain_module_types
 import ../fixtures/flatten
 import ../generated/blockchain_module_configuration_types
-import ./support/loopback
+import ./support/[loopback, synthetic]
 
 func cfg(): BlockchainConfigRoot =
   ## Static NAT on loopback, as every suite's configuration (loopback.nim).
@@ -107,17 +115,33 @@ suite "check":
     )
     refused(c, "invalid level")
     c = cfg()
-    c.runtime_threads = Opt.some(0'u16)
-    refused(c, "runtime_threads")
-    c.runtime_threads = Opt.some(maxRuntimeThreads + 1)
-    refused(c, "runtime_threads")
-    c = cfg()
     c.deployment = BlockchainConfigRootDeploymentChoice(
       kind: BlockchainConfigRootDeploymentChoiceKind.blockchain_config_Deployment_file,
       arm_blockchain_config_Deployment_file:
         BlockchainConfigDeploymentFile(file: "relative.yaml"),
     )
     refused(c, "absolute")
+
+  test "[G474] pow bounds":
+    var c = cfg()
+    for bad in [
+      BlockchainConfigPow(max_threads: Opt.some(0'u16)),
+      BlockchainConfigPow(max_threads: Opt.some(65'u16)),
+      BlockchainConfigPow(max_tickets_per_block: Opt.some(0'u16)),
+      BlockchainConfigPow(max_tickets_per_block: Opt.some(65'u16)),
+      BlockchainConfigPow(claim_tick_seconds: Opt.some(0'u32)),
+      BlockchainConfigPow(claim_tick_seconds: Opt.some(86401'u32)),
+    ]:
+      c.pow = Opt.some(bad)
+      refused(c, "pow.")
+    c.pow = Opt.some(
+      BlockchainConfigPow(
+        max_threads: Opt.some(64'u16),
+        max_tickets_per_block: Opt.some(1'u16),
+        claim_tick_seconds: Opt.some(86400'u32),
+      )
+    )
+    check check(c).isOk
 
 suite "render":
   test "version first, the state directory's paths, standard error only":
@@ -148,6 +172,15 @@ suite "render":
     check "      prolonged_bootstrap_period: \"5s\"" in lines
     check "    server: \"127.0.0.1:9\"" in lines
     check "    update_interval: \"3600s\"" in lines
+    # [IMPL] the owner's (b): the HTTP API on loopback, a port the system picks.
+    let api = lines.find("api:")
+    check api >= 0
+    if api >= 0:
+      check lines[api + 1 .. api + 2] ==
+        @["  backend:", "    listen_address: \"127.0.0.1:0\""]
+    # cors_origins and allowed_hosts keep the library's defaults (none).
+    check "cors_origins" notin r.yaml
+    check "allowed_hosts" notin r.yaml
     for sink in ["file", "loki", "gelf", "otlp"]:
       check ("    " & sink & ": null") in lines
     check "    stdout: false" in lines
@@ -156,6 +189,32 @@ suite "render":
     check "      \"libp2p\": \"DEBUG\"" in lines
     check "      \"*\": \"INFO\"" in lines
     check r.bootstrapPeriod == Opt.some(5'u32)
+
+  test "[G474] pow: only the fields set, never a bare `pow:`":
+    check "pow:" notin render(cfg(), "/state", "v").yaml
+    var c = cfg()
+    c.pow = Opt.some(BlockchainConfigPow(mining: Opt.some(true)))
+    check "pow:" notin render(c, "/state", "v").yaml # mining is a call, not a field
+    c.pow = Opt.some(BlockchainConfigPow(auto_claim: Opt.some(true)))
+    check "pow:" notin render(c, "/state", "v").yaml # the keystore's target stands
+    c.pow = Opt.some(
+      BlockchainConfigPow(
+        max_threads: Opt.some(2'u16),
+        max_tickets_per_block: Opt.some(3'u16),
+        auto_claim: Opt.some(false),
+        claim_tick_seconds: Opt.some(30'u32),
+      )
+    )
+    let lines = render(c, "/state", "v").yaml.splitLines
+    let at = lines.find("pow:")
+    check at >= 0
+    if at >= 0:
+      check lines[at + 1 .. at + 8] ==
+        @[
+          "  mining:", "    max_threads: 2", "    max_tickets_per_block: 3",
+          "  auto_claim:", "    targets: []", "    tick:", "      unit: seconds",
+          "      value: 30",
+        ]
 
   test "quoted scalars cannot open a new key":
     var c = cfg()
@@ -449,3 +508,339 @@ suite "the installed SDK (N-3.4)":
           execCmdEx(quoteShellCommand(["git", "-C", core, "rev-parse", "HEAD"]))
         check code == 0
         check head.strip == recorded
+
+suite "I133 the library's environment names":
+  ## libenv.nim's list against the pinned library source: every clap `env =`
+  ## attribute under the node binary's sources, where the library's readers
+  ## (`InitArgs`, `build_run_config_from_env`) take them from, and under the C
+  ## bindings.
+  const moduleDir = currentSourcePath().parentDir.parentDir
+
+  func envAttributes(text: string): seq[string] =
+    ## The NAME of each `env = "NAME"` whose `env` is a whole word.
+    var i = text.find("env")
+    while i >= 0:
+      let whole =
+        (i == 0 or text[i - 1] notin IdentChars) and
+        (i + 3 >= text.len or text[i + 3] notin IdentChars)
+      var j = i + 3
+      while j < text.len and text[j] in Whitespace:
+        inc j
+      if whole and j < text.len and text[j] == '=':
+        inc j
+        while j < text.len and text[j] in Whitespace:
+          inc j
+        if j < text.len and text[j] == '"':
+          let close = text.find('"', j + 1)
+          if close > j:
+            let name = text[j + 1 ..< close]
+            if name.len > 0 and name.allCharsInSet({'A' .. 'Z', '0' .. '9', '_'}):
+              result.add name
+      i = text.find("env", i + 3)
+
+  test "the scanner: whole words only, quoted upper-case names":
+    check envAttributes("#[arg(long, env = \"NET_PORT\")]") == @["NET_PORT"]
+    check envAttributes("not(target_env = \"msvc\")").len == 0
+    check envAttributes("`#[clap(env = \"...\")]`").len == 0
+    check envAttributes("env=\"A\" env =\n \"B_2\"") == @["A", "B_2"]
+
+  test "the list is sorted, unique, and every name the source declares":
+    var sorted = @libraryEnvNames
+    sorted.sort()
+    check @libraryEnvNames == sorted
+    check sorted.deduplicate(isSorted = true).len == libraryEnvNames.len
+    var found: HashSet[string]
+    var files = 0
+    for root in ["nodes/node/binary/src", "c-bindings/src"]:
+      for path in walkDirRec(moduleDir.parentDir / root):
+        if path.endsWith(".rs") and "/tests/" notin path and
+            not path.endsWith("/tests.rs"):
+          inc files
+          for name in envAttributes(readFile(path)):
+            found.incl name
+    check files > 0
+    check found == toHashSet(libraryEnvNames)
+    let config = readFile(moduleDir.parentDir / "nodes/node/binary/src/config/mod.rs")
+    check toHashSet(envAttributes(config)) == toHashSet(libraryEnvNames)
+
+  test "presence counts, an empty value too":
+    for name in libraryEnvNames:
+      check not existsEnv(name)
+    check libraryEnvPresent().isNone
+    putEnv("NET_PORT", "")
+    check libraryEnvPresent() == Opt.some("NET_PORT")
+    check "NET_PORT" in libraryEnvRefusal("NET_PORT")
+    delEnv("NET_PORT")
+    putEnv("STATE_PATH", "/nowhere")
+    check libraryEnvPresent() == Opt.some("STATE_PATH")
+    delEnv("STATE_PATH")
+    check libraryEnvPresent().isNone
+
+# v2 (stepN-5-plan.md §4.2, §4.9) ------------------------------------------------------
+
+suite "ljson":
+  test "a u64 up to 2^64-1, and not past it":
+    check parsed("[" & u64max & "]").list("x").get[0].u64("x").get == high(uint64)
+    check parsed("[" & u64over & "]").list("x").get[0].u64("x").isErr
+    check parsed("[-1]").list("x").get[0].u64("x").isErr
+    check parsed("[1.0]").list("x").get[0].u64("x").isErr
+    check parsed("[1e3]").list("x").get[0].u64("x").isErr
+
+  test "RFC 8259 only, a duplicate key refused, the depth bounded":
+    for bad in [
+      "{\"a\":1,\"a\":2}", "[1,]", "01", "[01]", "\"\\ud800\"", "{a:1}", "[1] x", "'a'",
+      "[NaN]", "\"a\tb\"",
+    ]:
+      check parseStrict(bad).isErr
+    check parseStrict("[".repeat(maxDepth + 2) & "]".repeat(maxDepth + 2)).isErr
+    check parseStrict("[".repeat(maxDepth) & "]".repeat(maxDepth)).isOk
+
+  test "arrays of bytes kept packed; other arrays as nodes":
+    let n = parsed("{\"m\":[0,255,7],\"e\":[],\"x\":[1,256],\"f\":[1.5,2]}")
+    check n.get("m").packed and n.get("m").byteArray("m", 3).get == @[0'u8, 255, 7]
+    check n.get("m").byteArray("m", 4).isErr
+    check n.get("e").byteArray("e").get.len == 0
+    check n.get("x").byteArray("x").isErr and n.get("x").list("x").get.len == 2
+    check n.get("f").byteArray("f").isErr
+    check n.get("m").list("m").get[1].u64("m").get == 255
+
+  test "a big object's duplicate key found":
+    var o = "{"
+    for i in 0 ..< 2000:
+      o.add "\"" & $i & "\":1,"
+    check parseStrict(o & "\"17\":2}").isErr
+    check parseStrict(o & "\"x\":2}").isOk
+
+suite "jreads":
+  test "a block with every operation and proof maps field by field":
+    let b = parsed(coreBlock(@[tx()])).readBlock("block")
+    check b.isOk
+    let v = b.get
+    check v.header.parent == newSeqWith(32, 0x02'u8)
+    check v.header.slot == 7
+    check v.header.leader_proof.proof.len == 128
+    check v.uncles.len == 1 and v.uncles[0].header.slot == 6
+    check v.signature == newSeqWith(64, 0x5f'u8)
+    check v.transactions.len == 1
+    let t = v.transactions[0]
+    check t.fork_digest == newSeqWith(32, 0xfd'u8)
+    check t.ops.len == 11
+    check t.ops.mapIt(it.op.kind) ==
+      @[
+        BlockchainOpKind.blockchain_Transfer_op,
+        BlockchainOpKind.blockchain_Channel_config_op,
+        BlockchainOpKind.blockchain_Channel_inscribe_op,
+        BlockchainOpKind.blockchain_Channel_deposit_op,
+        BlockchainOpKind.blockchain_Channel_withdraw_op,
+        BlockchainOpKind.blockchain_Channel_transfer_op,
+        BlockchainOpKind.blockchain_Sdp_declare_op,
+        BlockchainOpKind.blockchain_Sdp_withdraw_op,
+        BlockchainOpKind.blockchain_Sdp_active_op,
+        BlockchainOpKind.blockchain_Leader_claim_op,
+        BlockchainOpKind.blockchain_Pow_claim_op,
+      ]
+    check t.ops[0].op.arm_blockchain_Transfer_op.outputs[0].value == high(uint64)
+    check t.ops[1].op.arm_blockchain_Channel_config_op.posting_timeframe == high(uint32)
+    check t.ops[1].op.arm_blockchain_Channel_config_op.transfer_threshold == high(
+      uint16
+    )
+    check t.ops[2].op.arm_blockchain_Channel_inscribe_op.inscription == @[0xca'u8, 0xfe]
+    check t.ops[3].op.arm_blockchain_Channel_deposit_op.metadata == @[7'u8, 7, 7]
+    check t.ops[6].op.arm_blockchain_Sdp_declare_op.service_type == "blend"
+    check t.ops[7].op.arm_blockchain_Sdp_withdraw_op.nonce == high(uint64)
+    let act = t.ops[8].op.arm_blockchain_Sdp_active_op.activity
+    check act.epoch == 9 and act.quota_proof.pi_b.len == 64
+    check t.ops[10].op.arm_blockchain_Pow_claim_op.block_hash == newSeqWith(32, 255'u8)
+    let ms = t.ops[1].proof.arm_blockchain_Channel_multi_sig_proof.signatures
+    check ms.mapIt(it.key_index) == @[0'u16, 7]
+    check t.ops[4].proof.arm_blockchain_Channel_multi_sig_proof.signatures.len == 0
+    check t.ops[5].proof.arm_blockchain_Channel_multi_sig_proof.signatures[0].key_index ==
+      65535
+    check t.ops[6].proof.kind == BlockchainOpProofKind.blockchain_Zk_and_ed25519_proof
+    check t.ops[9].proof.arm_blockchain_Leader_claim_proof.proof.len == 128
+    check t.ops[10].proof.kind == BlockchainOpProofKind.blockchain_No_proof
+    check encode(v).isOk
+
+  test "unknown or malformed output fails closed, never half filled":
+    let unknownOp = op(99, "{}")
+    check parsed(tx(@[unknownOp], @["{\"None\":null}"])).readTransaction("t").isErr
+    check parsed(tx(allOps, allProofs[0 .. ^2])).readTransaction("t").isErr
+    check parsed(tx(@[allOps[0]], @["\"None\""])).readTransaction("t").isErr
+    check parsed(tx(@[allOps[0]], @["{\"Other\":1}"])).readTransaction("t").isErr
+    check parsed(tx(@[allOps[0]], @["{\"ZkSig\":1,\"PoC\":2}"]))
+      .readTransaction("t").isErr
+    let extra = allOps[7].replace("\"nonce\":", "\"new_member\":1,\"nonce\":")
+    check parsed(tx(@[extra], @[allProofs[7]])).readTransaction("t").isErr
+    let over = allOps[7].replace(u64max, u64over)
+    check parsed(tx(@[over], @[allProofs[7]])).readTransaction("t").isErr
+    let badKey = allProofs[1].replace("\"7\"", "\"07\"")
+    check parsed(tx(@[allOps[1]], @[badKey])).readTransaction("t").isErr
+    let shortHash = allOps[10].replace(ints(32, 255), ints(31, 255))
+    check parsed(tx(@[shortHash], @[allProofs[10]])).readTransaction("t").isErr
+    let otherService = allOps[6].replace("\"BN\"", "\"DA\"")
+    check parsed(tx(@[otherService], @[allProofs[6]])).readTransaction("t").isErr
+    # the node API's form, the stream's: a `hash`, a header `id`, no signature
+    check parsed(streamTx()).readTransaction("t").isErr
+    check parsed(coreBlock(@[], streamHeader())).readBlock("b").isErr
+    check parsed(streamBlock(@[])).readBlock("b").isErr
+    # the signature: required, 64 bytes
+    check parsed(coreBlock(@[]).replace(hx("5f", 64), hx("5f", 63)))
+      .readBlock("b").isErr
+    check parsed(coreBlock(@[]).replace("\"" & hx("5f", 64) & "\"", "null"))
+      .readBlock("b").isErr
+    check parsed(coreBlock(@[]).replace(",\"signature\":\"" & hx("5f", 64) & "\"", ""))
+      .readBlock("b").isErr
+
+  test "an unreadable block keeps its slot":
+    let bad = coreBlock(@[tx(@[op(99, "{}")], @["{\"None\":null}"])], header(u64max))
+    let n = parsed(bad)
+    check n.readBlock("b").isErr
+    check n.blockSlot() == Result[uint64, string].ok(high(uint64))
+
+  test "block events, every kind":
+    let ev = blockEventsDoc()
+    let e = parsed(ev).readBlockEvents(100)
+    check e.isOk
+    check e.get.len == 5
+    check e.get[1].arm_blockchain_Sdp_reward_distributed.utxo.output_index ==
+      high(uint64)
+    check e.get[2].arm_blockchain_Deposit.amount == high(uint64)
+    check e.get[2].arm_blockchain_Deposit.op_id == newSeqWith(32, 2'u8)
+    check e.get[4].arm_blockchain_Pow_reward_claimed.pow_nullifier ==
+      newSeqWith(32, 0x59'u8)
+    check parsed(ev).readBlockEvents(4).isErr
+    check parsed("[{\"Header\":{\"Other\":{}}}]").readBlockEvents(10).isErr
+
+  test "channel state, and Blend's network info":
+    let cs = channelStateDoc()
+    let c = parsed(cs).readChannelState()
+    check c.isOk and c.get.tip_slot == high(uint64)
+    check parsed(cs.replace("[\"" & hx("60") & "\"]", "[]")).readChannelState().isErr
+    check parsed("null").readBlendInfo(10).get.isNone
+    let bi = parsed(
+        "{\"node_id\":\"12D3KooWb\",\"core_info\":{\"current_epoch_peers\":" &
+          "[[\"12D3KooWz\",true],[\"12D3KooWa\",false]],\"old_epoch_peers\":null}}"
+      )
+      .readBlendInfo(10)
+    check bi.isOk
+    let core = bi.get.get.core.get
+    check core.current_epoch_peers.mapIt(it.peer_id) == @["12D3KooWa", "12D3KooWz"]
+    check core.old_epoch_peers.isNone
+    check parsed("{\"node_id\":\"x\",\"core_info\":null}")
+      .readBlendInfo(10).get.get.core.isNone
+    check parsed(
+      "{\"node_id\":\"x\",\"core_info\":{\"current_epoch_peers\":[[\"a\"]]," &
+        "\"old_epoch_peers\":null}}"
+    )
+      .readBlendInfo(10).isErr
+
+  test "a processed block gives both events; they fail apart":
+    let tail =
+      ",\"tip\":\"" & hx("70") & "\",\"tip_slot\":" & u64max & ",\"lib\":\"" & hx("71") &
+      "\",\"lib_slot\":3"
+    let p = readProcessedBlock(
+      "{\"block\":" & streamBlock(@[streamTx(), streamTx(hash = hx("bb"))]) & tail & "}"
+    )
+    check p.isOk
+    check p.get.progress.get.transactions == 2
+    check p.get.progress.get.tip_slot == high(uint64)
+    check p.get.newBlock.get.transactions ==
+      @[newSeqWith(32, 0xaa'u8), newSeqWith(32, 0xbb'u8)]
+    check p.get.newBlock.get.header_id == p.get.progress.get.header_id
+    # v1's event needs no hash; the new one does
+    let noHash = readProcessedBlock(
+      "{\"block\":{\"header\":" & streamHeader() &
+        ",\"uncle_headers\":[],\"transactions\":[{},{}]}" & tail & "}"
+    )
+    check noHash.get.progress.isOk and noHash.get.newBlock.isErr
+    let l =
+      readLibBlock("{\"height\":" & u64max & ",\"header_id\":\"" & hx("72") & "\"}")
+    check l.isOk and l.get.height == high(uint64)
+    check readLibBlock("{\"height\":1}").isErr
+    check readLibBlock("{\"height\":1,\"header_id\":\"" & hx("72") & "\",\"x\":1}").isErr
+
+suite "participation":
+  const
+    k1 = "0a".repeat(32)
+    k2 = "0b".repeat(32)
+    k3 = "0c".repeat(32)
+    z = "1d".repeat(32)
+    digits = "12".repeat(32)
+  let withBlend =
+    "stakeholder_identities:\n- " & k1 & "\n- '" & digits & "'\n- \"" & k3 & "\"\n- " & z &
+    "\nblend:\n  provider_id: " & k2 & "\n  zk_id: " & z &
+    "\n  locators:\n  - /ip4/127.0.0.1/udp/3400/quic-v1\n  service_type: BN\n  declaration_id: " &
+    k1 & "\n"
+
+  test "the library's file, with and without Blend":
+    let p = mapParticipation(withBlend)
+    check p.isOk
+    check p.get.leader_funding_key == newSeqWith(32, 0x12'u8)
+    check p.get.blend.get.locators == @["/ip4/127.0.0.1/udp/3400/quic-v1"]
+    check p.get.blend.get.service_type == "blend"
+    let none = mapParticipation(
+      "stakeholder_identities:\n- " & k1 & "\n- " & k2 & "\n- " & k3 & "\n"
+    )
+    check none.isOk and none.get.blend.isNone
+    # sequences indented under their key, the other style
+    check mapParticipation(
+      "stakeholder_identities:\n  - " & k1 & "\n  - " & k2 & "\n  - " & k3 & "\n"
+    ).isOk
+
+  test "other YAML fails closed":
+    for bad in [
+      withBlend & "# a comment\n",
+      withBlend.replace("service_type: BN", "service_type: DA"),
+      withBlend.replace("\n- " & z & "\nblend", "\nblend"),
+      withBlend.replace("- " & k1 & "\n", "- &a " & k1 & "\n"),
+      withBlend.replace("stakeholder_identities:\n", "stakeholder_identities: [x]\n"),
+      withBlend & "---\n",
+      withBlend & "extra: 1\n",
+      withBlend.replace("  zk_id:", "\tzk_id:"),
+      withBlend.replace("  zk_id: " & z, "  zk_id: " & z & "\n  zk_id: " & z),
+      "stakeholder_identities:\n- " & k1 & "\n- " & k2 & "\n",
+      "stakeholder_identities:\n- " & k1 & "\n- " & k2 & "\n- " & k3 & "\n- " & z & "\n",
+    ]:
+      check mapParticipation(bad).isErr
+
+suite "the wallet's reads (I130)":
+  test "the library's NotFound: a key the wallet holds reads empty, another is not found":
+    let held = newSeqWith(32, 0x01'u8)
+    let other = newSeqWith(32, 0x02'u8)
+    check walletMiss([held, newSeqWith(32, 0x03'u8)], held) == wmEmpty
+    check walletMiss([held], other) == wmForeign
+    check walletMiss(newSeq[BlockchainKey](), held) == wmForeign
+
+suite "deployment_info's guard":
+  # [IMPL] stepN-5-plan.md §4.6: a recomputed answer is kept only when its four
+  # fork-scoped names carry the digest the node reported.
+  let d = newSeqWith(32, 0xab'u8)
+  let hexD = digestHex(d)
+  func names(fork, chain: string): BlockchainProtocolNames =
+    BlockchainProtocolNames(
+      blend: "/logos-blockchain/" & fork & "/blend/1.0.0",
+      cryptarchia: "/logos-blockchain/" & fork & "/cryptarchia/sync/1.0.0",
+      kademlia: "/logos-blockchain/" & chain & "/kad/1.0.0",
+      identify: "/logos-blockchain/" & chain & "/identify/1.0.0",
+      chain_sync: "/logos-blockchain/" & fork & "/chainsync/1.0.0",
+      mempool: "/logos-blockchain/" & fork & "/mempool/1.0.0",
+    )
+
+  test "the digest as the library writes it":
+    check hexD == repeat("ab", 32)
+    check digestHex(@[0x00'u8, 0x0f, 0xf0]) == "000ff0"
+    check forkDigestOf(hexD).get.fork_digest == d
+
+  test "all four fork-scoped names carry it; the chain-scoped two do not count":
+    let other = repeat("cd", 32)
+    check namesCarry(names(hexD, other), hexD)
+    check not namesCarry(names(other, hexD), hexD)
+    var n = names(hexD, other)
+    n.mempool = "/logos-blockchain/" & other & "/mempool/1.0.0"
+    check not namesCarry(n, hexD)
+    n = names(hexD, other)
+    n.blend = "/logos-blockchain/" & hexD & "/"
+    check not namesCarry(n, hexD) # a scope with no name after it
+    n = names(hexD, other)
+    n.chain_sync = "/logos-blockchain/" & repeat("AB", 32) & "/chainsync/1.0.0"
+    check not namesCarry(n, hexD) # the library's hex is lowercase

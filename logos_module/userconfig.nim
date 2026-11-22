@@ -20,7 +20,13 @@ const
   maxInitialPeers* = 64
   maxUpdateInterval* = 86400'u32
   maxBootstrapPeriod* = 86400'u32
-  maxRuntimeThreads* = 64'u16
+  # [IMPL] G474's bounds.
+  maxPowThreads* = 64'u16
+  maxPowTickets* = 64'u16
+  maxClaimTick* = 86400'u32
+  apiListenAddress* = "127.0.0.1:0"
+    ## [IMPL] the library's HTTP API (the owner's (b)): loopback, a port the
+    ## system picks at each start; the configuration has no setting for it
 
 type Rendered* = object
   yaml*: string
@@ -164,10 +170,17 @@ proc check*(c: BlockchainConfigRoot): Result[void, string] =
     let entries = filterEntries(c.log.get.filter.get)
     if entries.isErr:
       return err(entries.error)
-  if c.runtime_threads.isSome:
-    let t = c.runtime_threads.get
-    if t < 1 or t > maxRuntimeThreads:
-      return err("runtime_threads must be 1 to " & $maxRuntimeThreads)
+  if c.pow.isSome:
+    let p = c.pow.get
+    if p.max_threads.isSome and
+        (p.max_threads.get < 1 or p.max_threads.get > maxPowThreads):
+      return err("pow.max_threads must be 1 to " & $maxPowThreads)
+    if p.max_tickets_per_block.isSome and
+        (p.max_tickets_per_block.get < 1 or p.max_tickets_per_block.get > maxPowTickets):
+      return err("pow.max_tickets_per_block must be 1 to " & $maxPowTickets)
+    if p.claim_tick_seconds.isSome and
+        (p.claim_tick_seconds.get < 1 or p.claim_tick_seconds.get > maxClaimTick):
+      return err("pow.claim_tick_seconds must be 1 to " & $maxClaimTick)
   case c.deployment.kind
   of BlockchainConfigRootDeploymentChoiceKind.Built_in:
     discard
@@ -234,6 +247,15 @@ proc render*(c: BlockchainConfigRoot, stateDir, version: string): Rendered =
   line 4, "bootstrap:"
   line 6, "ibd:"
   line 8, "peers: [" & peerIds.join(", ") & "]"
+  # [IMPL] The owner's (b) of 2026-11-22: the stock start serves the
+  # library's HTTP API, which has no authentication, so it listens on a
+  # loopback port the system picks, never on an address the configuration
+  # names. `cors_origins` and `allowed_hosts` keep the library's defaults (none;
+  # both levels are `#[serde(default)]`, config/api/serde.rs). README, "The
+  # HTTP API".
+  line 0, "api:"
+  line 2, "backend:"
+  line 4, "listen_address: " & q(apiListenAddress)
   line 0, "time:"
   line 2, "backend:"
   line 4, "server: " & q(c.time.ntp_server)
@@ -257,6 +279,34 @@ proc render*(c: BlockchainConfigRoot, stateDir, version: string): Rendered =
       line 4, "filters:"
       for (target, level) in filterEntries(l.filter.get).get(@[]):
         line 6, q(target) & ": " & q(level)
+  # [G474] PoW. `mining` is no user-config field: the module calls
+  # `pow_start_mining` after the start. The library merges this file over the
+  # keystore's values, a list replacing a list (`config/mod.rs:163-171`), so
+  # `targets: []` empties the keystore's one claim target, and auto-claim,
+  # armed exactly when targets are set (`services/pow/src/service.rs:598`),
+  # never arms. Absent, the keystore's target stands.
+  # No bare `pow:`: a null there would replace the keystore's whole `pow`.
+  let pw = c.pow.get(BlockchainConfigPow())
+  let anyMining = pw.max_threads.isSome or pw.max_tickets_per_block.isSome
+  let anyClaim =
+    (pw.auto_claim.isSome and not pw.auto_claim.get) or pw.claim_tick_seconds.isSome
+  if anyMining or anyClaim:
+    let p = pw
+    line 0, "pow:"
+    if anyMining:
+      line 2, "mining:"
+      if p.max_threads.isSome:
+        line 4, "max_threads: " & $p.max_threads.get
+      if p.max_tickets_per_block.isSome:
+        line 4, "max_tickets_per_block: " & $p.max_tickets_per_block.get
+    if anyClaim:
+      line 2, "auto_claim:"
+      if p.auto_claim.isSome and not p.auto_claim.get:
+        line 4, "targets: []"
+      if p.claim_tick_seconds.isSome:
+        line 4, "tick:"
+        line 6, "unit: seconds"
+        line 6, "value: " & $p.claim_tick_seconds.get
   result.yaml = y
 
 {.pop.}

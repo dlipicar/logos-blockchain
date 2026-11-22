@@ -35,7 +35,7 @@ task rustlib, "the test archive outside Nix, as build/rustlib (rust-toolchain.to
     mkDir(o / d)
   let log = o / "cargo-stderr.log"
   exec "cd .. && cargo rustc --locked --profile ci-release -p logos-blockchain-c " &
-    "--features lcn-test-hooks --crate-type staticlib -- --print native-static-libs 2> " &
+    "--crate-type staticlib -- --print native-static-libs 2> " &
     quoteShell(log) & " || { cat " & quoteShell(log) & "; exit 1; }"
   cpFile(thisDir() / "../target/ci-release/liblogos_blockchain.a", o / "lib/liblogos_blockchain.a")
   cpFile(thisDir() / "../c-bindings/logos_blockchain.h", o / "include/logos_blockchain.h")
@@ -56,7 +56,8 @@ task kit, "regenerate generated/ with lcn-gen (LCN_GEN, or the installed SDK's)"
   exec quoteShellCommand([lcnGen(), "kit", "--confined", "--async-api",
     "--configuration:blockchain_config.cddl",
     "--configuration-root:blockchain_config.root", "--out:generated",
-    "blockchain_module.cddl"])
+    # [G469] v2 extends v1, kept frozen beside it.
+    "--extends:contracts/v1.cddl", "blockchain_module.cddl"])
 
 task lib, "the module library (orc, release): LBM_LIB names the static library":
   let ext = when defined(macosx): ".dylib" else: ".so"

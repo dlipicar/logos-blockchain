@@ -7,9 +7,30 @@
 ##
 ##   proc initModule(_: type T, init: ModuleInit, config: BlockchainConfigRoot): Result[T, InvocationFailure]
 ##   proc destroyModule(m: T) # optional
+##   proc `balance`(m: T, request: BlockchainBalanceRequest): Result[BlockchainBalanceResponse, InvocationFailure]
+##   proc `blend_info`(m: T, request: BlockchainBlendInfoRequest): Result[BlockchainBlendInfoResponse, InvocationFailure]
+##   proc `blend_requirements`(m: T, request: BlockchainBlendRequirementsRequest): Result[BlockchainBlendRequirementsResponse, InvocationFailure]
+##   proc `blend_rewards`(m: T, request: BlockchainBlendRewardsRequest): Result[BlockchainBlendRewardsResponse, InvocationFailure]
+##   proc `blend_status`(m: T, request: BlockchainBlendStatusRequest): Result[BlockchainBlendStatusResponse, InvocationFailure]
+##   proc `block`(m: T, request: BlockchainBlockRequest): Result[BlockchainBlockResponse, InvocationFailure]
+##   proc `block_events`(m: T, request: BlockchainBlockEventsRequest): Result[BlockchainBlockEventsResponse, InvocationFailure]
+##   proc `blocks`(m: T, request: BlockchainBlocksRequest): Result[BlockchainBlocksResponse, InvocationFailure]
+##   proc `channel_state`(m: T, request: BlockchainChannelStateRequest): Result[BlockchainChannelStateResponse, InvocationFailure]
+##   proc `claimable_vouchers`(m: T, request: BlockchainClaimableVouchersRequest): Result[BlockchainClaimableVouchersResponse, InvocationFailure]
 ##   proc `cryptarchia_info`(m: T, request: BlockchainCryptarchiaInfoRequest): Result[BlockchainCryptarchiaInfoResponse, InvocationFailure]
+##   proc `deployment_info`(m: T, request: BlockchainDeploymentInfoRequest): Result[BlockchainDeploymentInfoResponse, InvocationFailure]
+##   proc `fork_digest`(m: T, request: BlockchainForkDigestRequest): Result[BlockchainForkDigestResponse, InvocationFailure]
+##   proc `known_addresses`(m: T, request: BlockchainKnownAddressesRequest): Result[BlockchainKnownAddressesResponse, InvocationFailure]
+##   proc `leader_aged_notes`(m: T, request: BlockchainLeaderAgedNotesRequest): Result[BlockchainLeaderAgedNotesResponse, InvocationFailure]
 ##   proc `network_info`(m: T, request: BlockchainNetworkInfoRequest): Result[BlockchainNetworkInfoResponse, InvocationFailure]
 ##   proc `node_info`(m: T, request: BlockchainNodeInfoRequest): Result[BlockchainNodeInfoResponse, InvocationFailure]
+##   proc `open_metrics`(m: T, request: BlockchainOpenMetricsRequest): Result[BlockchainOpenMetricsResponse, InvocationFailure]
+##   proc `participation_data`(m: T, request: BlockchainParticipationDataRequest): Result[BlockchainParticipationDataResponse, InvocationFailure]
+##   proc `pow_claimable_rewards`(m: T, request: BlockchainPowClaimableRewardsRequest): Result[BlockchainPowClaimableRewardsResponse, InvocationFailure]
+##   proc `pow_status`(m: T, request: BlockchainPowStatusRequest): Result[BlockchainPowStatusResponse, InvocationFailure]
+##   proc `time_info`(m: T, request: BlockchainTimeInfoRequest): Result[BlockchainTimeInfoResponse, InvocationFailure]
+##   proc `transaction`(m: T, request: BlockchainTransactionRequest): Result[BlockchainTransactionResponse, InvocationFailure]
+##   proc `wallet_notes`(m: T, request: BlockchainWalletNotesRequest): Result[BlockchainWalletNotesResponse, InvocationFailure]
 ##
 ## Confined (DECISIONS G335-G337): every entry that uses the instance runs on
 ## the context's module thread, which runs chronos. A handler may instead be
@@ -38,188 +59,1734 @@ export confined, blockchain_module_types, blockchain_module_configuration_types
 
 const
   moduleName* = "blockchain_module"
-  primaryDocument = "; -- metadata --\x0A_module = \"blockchain_module\"\x0A\x0A; The blockchain module\'s contract, v1 (logos-core-nim\'s\x0A; tier5-plans/stepN-3-plan.md \xC2\xA73.2; DECISIONS G424). A Logos blockchain node\x0A; run as a Logos Core module: what a node needs to see of it. The rest of the\x0A; library\'s surface (wallet, keys, channels, PoW, blend, SDP) comes in a\x0A; contract that extends this one.\x0A\x0Ablockchain.header_id = bstr .size 32\x0Ablockchain.code = tstr .size (1..64)\x0Ablockchain.reason = tstr .size (0..512)\x0A\x0A; Each node method\'s second arm, `status: \"unavailable\"`, is every expected\x0A; unavailable outcome of it (RUNTIME l.614). `code` is open: v1 sends\x0A; \"node-stopped\" (the inner node ended by itself and the module has reported\x0A; its failure, RUNTIME l.3654), \"library-error\" (a call the library refused)\x0A; and \"busy\" (the module\'s job table is full). A consumer treats any other\x0A; code as unavailable too, so later versions may send new codes without\x0A; changing a declaration. `reason` is the module\'s own short text, never the\x0A; library\'s. The arm is written out in each response, since a response\'s arms\x0A; are maps (COMMITMENT \xC2\xA73.1 step 5).\x0A\x0Ablockchain.node_info_request = {}\x0A\x0Ablockchain.node_info_response = {\x0A  status: \"ok\",\x0A  version: tstr .size (1..64),\x0A  commit: tstr .size (0..64),\x0A  chain_id: tstr .size (1..256),\x0A  peer_id: tstr .size (1..128),\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.cryptarchia_info_request = {}\x0A\x0Ablockchain.cryptarchia_info_response = {\x0A  status: \"ok\",\x0A  ; \"other\" stands for any state the library adds, and for its NotStarted.\x0A  mode: \"bootstrapping\" / \"online\" / \"other\",\x0A  tip: blockchain.header_id,\x0A  lib: blockchain.header_id,\x0A  slot: uint64,\x0A  height: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.network_info_request = {}\x0A\x0Ablockchain.network_info_response = {\x0A  status: \"ok\",\x0A  peers: uint32,\x0A  connections: uint32,\x0A  pending_connections: uint32,\x0A  discovered_peers: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; One per block the node processed, in the library\'s order.\x0Ablockchain.chain_progress_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  transactions: uint32,\x0A  tip: blockchain.header_id,\x0A  tip_slot: uint64,\x0A  lib: blockchain.header_id,\x0A  lib_slot: uint64,\x0A}\x0A"
+  primaryDocument = "; -- metadata --\x0A_module = \"blockchain_module\"\x0A\x0A; The blockchain module\'s contract, v2 (logos-core-nim\'s\x0A; tier5-plans/stepN-5-plan.md \xC2\xA74.1; DECISIONS G469), extending v1\x0A; (contracts/v1.cddl, frozen; G424). Every v1 declaration below has v1\'s kind,\x0A; name and body (COMMITMENT \xC2\xA79.1); v2 adds the rest of the library\'s surface.\x0A;\x0A; v1\'s rules hold for every method (G424): each response has the open\x0A; `unavailable` arm, with `code` and the module\'s own `reason`, never the\x0A; library\'s text, and no request holds a path (G99). The one recorded\x0A; exception to the library\'s text is `open_metrics` (G470).\x0A;\x0A; Codes v2 adds in that arm, beside v1\'s \"node-stopped\", \"library-error\" and\x0A; \"busy\": \"unmapped\" (the library answered something the mapping cannot\x0A; represent: a shape or a value it does not know; G470), \"too-large\" and\x0A; \"metrics-off\" (`open_metrics`), \"not-declared\" (`blend_rewards`: the node\x0A; has no Blend declaration), \"bad-request\" (a list over the module\'s bound,\x0A; or a range that is empty). The arm stays open: a consumer treats any\x0A; other code as unavailable too.\x0A;\x0A; Bytes are bytes: the library\'s hex strings (hashes, keys, ids, proofs) are\x0A; `bstr` here. Keys and note ids are 32 bytes, as the library gives them\x0A; (little-endian field elements where the library says so).\x0A\x0Ablockchain.header_id = bstr .size 32\x0Ablockchain.code = tstr .size (1..64)\x0Ablockchain.reason = tstr .size (0..512)\x0A\x0A; Each node method\'s second arm, `status: \"unavailable\"`, is every expected\x0A; unavailable outcome of it (RUNTIME l.614). `code` is open: v1 sends\x0A; \"node-stopped\" (the inner node ended by itself and the module has reported\x0A; its failure, RUNTIME l.3654), \"library-error\" (a call the library refused)\x0A; and \"busy\" (the module\'s job table is full). A consumer treats any other\x0A; code as unavailable too, so later versions may send new codes without\x0A; changing a declaration. `reason` is the module\'s own short text, never the\x0A; library\'s. The arm is written out in each response, since a response\'s arms\x0A; are maps (COMMITMENT \xC2\xA73.1 step 5).\x0A\x0Ablockchain.node_info_request = {}\x0A\x0Ablockchain.node_info_response = {\x0A  status: \"ok\",\x0A  version: tstr .size (1..64),\x0A  commit: tstr .size (0..64),\x0A  chain_id: tstr .size (1..256),\x0A  peer_id: tstr .size (1..128),\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.cryptarchia_info_request = {}\x0A\x0Ablockchain.cryptarchia_info_response = {\x0A  status: \"ok\",\x0A  ; \"other\" stands for any state the library adds, and for its NotStarted.\x0A  mode: \"bootstrapping\" / \"online\" / \"other\",\x0A  tip: blockchain.header_id,\x0A  lib: blockchain.header_id,\x0A  slot: uint64,\x0A  height: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.network_info_request = {}\x0A\x0Ablockchain.network_info_response = {\x0A  status: \"ok\",\x0A  peers: uint32,\x0A  connections: uint32,\x0A  pending_connections: uint32,\x0A  discovered_peers: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; One per block the node processed, in the library\'s order.\x0Ablockchain.chain_progress_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  transactions: uint32,\x0A  tip: blockchain.header_id,\x0A  tip_slot: uint64,\x0A  lib: blockchain.header_id,\x0A  lib_slot: uint64,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; v2 (stepN-5-plan.md \xC2\xA73, \xC2\xA74.2; G469, G470). The types first, then the reads,\x0A; then the events.\x0A\x0Ablockchain.hash = bstr .size 32\x0Ablockchain.key = bstr .size 32\x0Ablockchain.note_id = bstr .size 32\x0A\x0A; A read of a block, a transaction, its events or a channel that the node does\x0A; not hold answers `not-found`, not `unavailable`: the node answered.\x0A\x0Ablockchain.fork_digest_request = {}\x0A\x0Ablockchain.fork_digest_response = {\x0A  status: \"ok\",\x0A  fork_digest: bstr .size 32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.era_timing = {\x0A  ; the epoch the era starts at\x0A  first_epoch: uint32,\x0A  slot_duration_ms: uint64,\x0A  slots_per_epoch: uint64,\x0A}\x0A\x0Ablockchain.time_info_request = {}\x0A\x0Ablockchain.time_info_response = {\x0A  status: \"ok\",\x0A  ; seconds since the Unix epoch\x0A  genesis_time: int64,\x0A  current_slot: uint64,\x0A  current_epoch: uint32,\x0A  ; The chain\'s eras, in order, at least one: the first starts at genesis,\x0A  ; and an era\'s position in the list is its number.\x0A  eras: [* blockchain.era_timing],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The deployment the node was started with (I127). The library describes it\x0A; for each call, from the deployment the start read: the module\'s checked copy\x0A; when `deployment.sha256` is set, the file `deployment.file` names otherwise\x0A; (as that file is at the call), the built-in one when the configuration names\x0A; none; never from the environment. `chain_id` is `node_info`\'s. The protocol\x0A; names are those in force when the call is answered: blend, cryptarchia,\x0A; chain sync and mempool follow the fork digest of the era the wall clock is\x0A; in, kademlia and identify the genesis block.\x0Ablockchain.protocol_names = {\x0A  blend: tstr .size (1..256),\x0A  cryptarchia: tstr .size (1..256),\x0A  kademlia: tstr .size (1..256),\x0A  identify: tstr .size (1..256),\x0A  chain_sync: tstr .size (1..256),\x0A  mempool: tstr .size (1..256),\x0A}\x0A\x0Ablockchain.deployment_info_request = {}\x0A\x0Ablockchain.deployment_info_response = {\x0A  status: \"ok\",\x0A  chain_id: tstr .size (1..256),\x0A  ; seconds since the Unix epoch\x0A  genesis_time: uint32,\x0A  ; the library\'s version\x0A  node_version: tstr .size (1..64),\x0A  protocol_names: blockchain.protocol_names,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `open_metrics` (G470, a recorded exception to D20 (c) and to the rule on the\x0A; library\'s text): one OpenMetrics document, whole, as the library renders\x0A; it. Over 256 KiB the call answers `unavailable` with \"too-large\", never a\x0A; cut document. With the library\'s metrics off it answers \"metrics-off\".\x0Ablockchain.open_metrics_request = {}\x0A\x0Ablockchain.open_metrics_response = {\x0A  status: \"ok\",\x0A  text: tstr,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The wallet. `tip`, when given, is the block the read is made at; absent,\x0A; the module reads the node\'s tip first. `balance` and `wallet_notes` name the\x0A; block they read at (I130 [IMPL]).\x0A;\x0A; A balance or a list of notes is what the wallet has indexed for the address\x0A; at that block. The wallet indexes a key\'s notes from the ledger at its first\x0A; start only: for a key added to the node\'s keys after that, the notes it\x0A; received before the start that first loaded it are not counted.\x0A;\x0A; An address the wallet holds with no notes at that block reads a balance of 0\x0A; and no notes. An address the wallet does not hold answers `not-found`, as a\x0A; block the node does not hold does: the node answered, and asking again does\x0A; not help until the key is added. A block the node does not hold given as\x0A; `tip` answers `unavailable` (the library refuses it), never 0.\x0A\x0Ablockchain.known_addresses_request = {}\x0A\x0Ablockchain.known_addresses_response = {\x0A  status: \"ok\",\x0A  ; the wallet\'s public keys\x0A  addresses: [* blockchain.key],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.balance_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.balance_response = {\x0A  status: \"ok\",\x0A  ; the block the balance was read at\x0A  tip: blockchain.header_id,\x0A  balance: uint64,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.wallet_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A}\x0A\x0Ablockchain.wallet_notes_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.wallet_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; the address\'s spendable notes at `tip`\x0A  notes: [* blockchain.wallet_note],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.leader_aged_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A  ; the wallet address holding the note\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.leader_aged_notes_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.leader_aged_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; The wallet\'s notes in the epoch\'s aged snapshot: an empty list means the\x0A  ; node cannot lead at `tip`.\x0A  notes: [* blockchain.leader_aged_note],\x0A  ; across `notes`, saturating\x0A  total_value: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.claimable_voucher = {\x0A  commitment: blockchain.hash,\x0A  nullifier: blockchain.hash,\x0A}\x0A\x0Ablockchain.claimable_vouchers_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.claimable_vouchers_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  vouchers: [* blockchain.claimable_voucher],\x0A  ; What one voucher pays at `tip`: a snapshot, not a promise.\x0A  reward_amount: uint64,\x0A  ; `reward_amount` times the vouchers\' count\x0A  total_claimable: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; PoW.\x0A\x0Ablockchain.pow_claim_target = {\x0A  public_key: blockchain.key,\x0A  threshold: uint64,\x0A  ; absent: the wallet could not be read\x0A  ? balance: uint64,\x0A}\x0A\x0Ablockchain.tick_unit = \"seconds\" / \"slots\"\x0A\x0Ablockchain.pow_auto_claim = {\x0A  armed: bool,\x0A  ; the period between claim attempts, in `tick_unit`\x0A  tick: uint64,\x0A  tick_unit: blockchain.tick_unit,\x0A  targets: [* blockchain.pow_claim_target],\x0A}\x0A\x0Ablockchain.pow_status_request = {}\x0A\x0Ablockchain.pow_status_response = {\x0A  status: \"ok\",\x0A  mining: bool,\x0A  rewards_enabled: bool,\x0A  auto_claim: blockchain.pow_auto_claim,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.pow_claimable_rewards_request = {}\x0A\x0Ablockchain.pow_claimable_rewards_response = {\x0A  status: \"ok\",\x0A  claimable_tickets: uint64,\x0A  ; for each claimable ticket, the slots it stays claimable\x0A  slots_until_expiry: [* uint64],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blend.\x0A\x0Ablockchain.blend_requirements_request = {}\x0A\x0Ablockchain.blend_requirements_response = {\x0A  status: \"ok\",\x0A  minimum_stake: uint64,\x0A  declaration_activation_delay_epochs: uint32,\x0A  withdrawal_unlock_delay_epochs: uint32,\x0A  inactivity_timeout_epochs: uint32,\x0A  minimum_network_size_for_rewards: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_reward_estimate = {\x0A  ; the epoch the reward is for\x0A  activity_epoch: uint32,\x0A  ; Blend income to be split\x0A  pool: uint64,\x0A  network_size: uint64,\x0A  network_proofs: uint64,\x0A  in_activity_epoch: bool,\x0A  did_submit_proof: bool,\x0A  is_premium: bool,\x0A  estimated_reward: uint64,\x0A}\x0A\x0A; A node with no Blend declaration has no rewards to give: the call answers\x0A; `unavailable` with \"not-declared\" [IMPL].\x0Ablockchain.blend_rewards_request = {}\x0A\x0Ablockchain.blend_rewards_response = {\x0A  status: \"ok\",\x0A  ; the declaration\'s zk id: rewards are minted to it\x0A  zk_id: blockchain.key,\x0A  ; absent while no epoch is being paid out\x0A  ? estimate: blockchain.blend_reward_estimate,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_declaration = {\x0A  id: blockchain.hash,\x0A  provider_id: blockchain.key,\x0A  ; the note the declaration locks\x0A  locked_note_id: blockchain.note_id,\x0A  locators: [* tstr .size (0..512)],\x0A  zk_id: blockchain.key,\x0A  created_epoch: uint32,\x0A  ; absent until the withdrawal lands\x0A  ? withdraw_at: uint32,\x0A  ; the first epoch whose snapshot includes the declaration\x0A  first_epoch_in_snapshot: uint32,\x0A}\x0A\x0Ablockchain.proof_state = \"pending\" / \"accepted\" / \"failed\" / \"not-required\"\x0A\x0Ablockchain.proof_reason = \"no-proof\" / \"declaration-not-found\" / \"funding-failed\" /\x0A  \"transaction-build-failed\" / \"mempool-rejected\" / \"first-epoch\" /\x0A  \"network-below-minimum\" / \"not-in-activity-epoch\"\x0A\x0Ablockchain.declaration_state = \"not-declared\" / \"pending\" / \"activating\" / \"active\" /\x0A  \"inactive\" / \"withdrawn\"\x0A\x0Ablockchain.blend_core = {\x0A  epoch_peers_total: uint64,\x0A  epoch_peers_healthy: uint64,\x0A  tokens_collected_in_current_epoch: uint64,\x0A}\x0A\x0Ablockchain.blend_activity = {\x0A  ; absent: no activity epoch\x0A  ? activity_epoch: uint32,\x0A  proof: blockchain.proof_state,\x0A  ; with \"failed\" and \"not-required\"\x0A  ? proof_reason: blockchain.proof_reason,\x0A  last_active_epoch: uint32,\x0A  ; the fee of the last activity proof submitted\x0A  ? last_fee: uint64,\x0A}\x0A\x0Ablockchain.blend_status_request = {}\x0A\x0Ablockchain.blend_status_response = {\x0A  status: \"ok\",\x0A  declaration_state: blockchain.declaration_state,\x0A  current_epoch: uint32,\x0A  ; absent while the declaration is not in the ledger\x0A  ? declaration: blockchain.blend_declaration,\x0A  ; absent while the declaration is not in the ledger, or activating\x0A  ? activity: blockchain.blend_activity,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blocks and transactions (Q5 (a): fully typed). The library\'s JSON is read\x0A; into these types on the module thread; a block or transaction the mapping\x0A; cannot read answers \"unmapped\", never a part of it. They are the library\'s\x0A; core form, as its reads answer it (the owner\'s rule of 2026-11-22): a header\x0A; carries no id and a transaction no hash, so the id or hash a caller asked\x0A; with is the key, and nothing names the blocks `blocks` returns or the\x0A; transactions inside a block (ISSUES.md 214).\x0A\x0Ablockchain.signature = bstr .size 64\x0A\x0Ablockchain.leader_proof = {\x0A  ; the compressed proof of leadership\x0A  proof: bstr .size 128,\x0A  entropy_contribution: blockchain.hash,\x0A  leader_key: blockchain.key,\x0A  voucher_cm: blockchain.hash,\x0A}\x0A\x0Ablockchain.header = {\x0A  parent: blockchain.header_id,\x0A  slot: uint64,\x0A  body_root: blockchain.hash,\x0A  leader_proof: blockchain.leader_proof,\x0A}\x0A\x0Ablockchain.uncle = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.note = {\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.groth16_proof = {\x0A  pi_a: bstr .size 32,\x0A  pi_b: bstr .size 64,\x0A  pi_c: bstr .size 32,\x0A}\x0A\x0A; The operations, one arm per opcode the library knows. An opcode it adds\x0A; later answers \"unmapped\" until a version maps it.\x0Ablockchain.op = blockchain.transfer_op / blockchain.channel_config_op /\x0A  blockchain.channel_inscribe_op / blockchain.channel_deposit_op /\x0A  blockchain.channel_withdraw_op / blockchain.channel_transfer_op /\x0A  blockchain.sdp_declare_op / blockchain.sdp_withdraw_op /\x0A  blockchain.sdp_active_op / blockchain.leader_claim_op /\x0A  blockchain.pow_claim_op\x0A\x0Ablockchain.transfer_op = {\x0A  kind: \"transfer\",\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0Ablockchain.channel_config_op = {\x0A  kind: \"channel-config\",\x0A  channel_id: blockchain.hash,\x0A  ; the channel message the configuration follows\x0A  parent: blockchain.hash,\x0A  keys: [* blockchain.key],\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  configuration_threshold: uint16,\x0A  transfer_threshold: uint16,\x0A}\x0A\x0Ablockchain.channel_inscribe_op = {\x0A  kind: \"channel-inscribe\",\x0A  channel_id: blockchain.hash,\x0A  inscription: bstr,\x0A  parent: blockchain.hash,\x0A  signer: blockchain.key,\x0A}\x0A\x0Ablockchain.channel_deposit_op = {\x0A  kind: \"channel-deposit\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  metadata: bstr,\x0A}\x0A\x0Ablockchain.channel_withdraw_op = {\x0A  kind: \"channel-withdraw\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A}\x0A\x0Ablockchain.channel_transfer_op = {\x0A  kind: \"channel-transfer\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0A; The one service the library declares (its \"BN\").\x0Ablockchain.service_type = \"blend\"\x0A\x0Ablockchain.sdp_declare_op = {\x0A  kind: \"sdp-declare\",\x0A  service_type: blockchain.service_type,\x0A  locators: [* tstr .size (1..512)],\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  service_note_id: blockchain.note_id,\x0A}\x0A\x0Ablockchain.sdp_withdraw_op = {\x0A  kind: \"sdp-withdraw\",\x0A  declaration_id: blockchain.hash,\x0A  ; the library\'s packed nonce: the lifecycle epoch in the high 32 bits\x0A  nonce: uint64,\x0A}\x0A\x0Ablockchain.blend_activity_proof = {\x0A  epoch: uint32,\x0A  signing_key: blockchain.key,\x0A  key_nullifier: blockchain.hash,\x0A  quota_proof: blockchain.groth16_proof,\x0A  selection_randomness: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_active_op = {\x0A  kind: \"sdp-active\",\x0A  declaration_id: blockchain.hash,\x0A  nonce: uint64,\x0A  activity: blockchain.blend_activity_proof,\x0A}\x0A\x0Ablockchain.leader_claim_op = {\x0A  kind: \"leader-claim\",\x0A  rewards_root: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.pow_claim_op = {\x0A  kind: \"pow-claim\",\x0A  epoch_nonce: blockchain.hash,\x0A  block_hash: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0A; The proof of one operation, one arm per kind the library knows.\x0Ablockchain.op_proof = blockchain.ed25519_proof / blockchain.zk_proof /\x0A  blockchain.zk_and_ed25519_proof / blockchain.leader_claim_proof /\x0A  blockchain.channel_multi_sig_proof / blockchain.no_proof\x0A\x0Ablockchain.ed25519_proof = {\x0A  kind: \"ed25519\",\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.zk_proof = {\x0A  kind: \"zk\",\x0A  signature: blockchain.groth16_proof,\x0A}\x0A\x0Ablockchain.zk_and_ed25519_proof = {\x0A  kind: \"zk-and-ed25519\",\x0A  zk_signature: blockchain.groth16_proof,\x0A  ed25519_signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.leader_claim_proof = {\x0A  kind: \"leader-claim\",\x0A  proof: bstr .size 128,\x0A}\x0A\x0Ablockchain.channel_signature = {\x0A  ; the signer\'s index in the channel\'s keys\x0A  key_index: uint16,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.channel_multi_sig_proof = {\x0A  kind: \"channel-multi-sig\",\x0A  ; in ascending `key_index`, each index once\x0A  signatures: [* blockchain.channel_signature],\x0A}\x0A\x0Ablockchain.no_proof = {\x0A  kind: \"none\",\x0A}\x0A\x0A; An operation with its proof, in the transaction\'s order.\x0Ablockchain.signed_op = {\x0A  op: blockchain.op,\x0A  proof: blockchain.op_proof,\x0A}\x0A\x0Ablockchain.transaction_data = {\x0A  fork_digest: bstr .size 32,\x0A  ; at most 255\x0A  ops: [* blockchain.signed_op],\x0A}\x0A\x0A; `signature` is the block\'s: the header signed with its `leader_key`.\x0Ablockchain.block_data = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A  uncles: [* blockchain.uncle],\x0A  transactions: [* blockchain.transaction_data],\x0A}\x0A\x0Ablockchain.block_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_response = {\x0A  status: \"ok\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `transaction` also finds a transaction still in the mempool.\x0Ablockchain.transaction_request = {\x0A  hash: blockchain.hash,\x0A}\x0A\x0Ablockchain.transaction_response = {\x0A  status: \"ok\",\x0A  transaction: blockchain.transaction_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `blocks` reads immutable blocks only: slots up to the LIB, whose slot the\x0A; response gives. Newer blocks are read one by one with `block`. The blocks\x0A; come in slot order, as many as fit 8 MiB of encoded blocks, and always one\x0A; block when the range up to `next_slot` holds any. `next_slot` is where to\x0A; continue; absent, every slot from `from_slot` to the lesser of `to_slot`\x0A; and `lib_slot` was read. A `to_slot` below `from_slot` answers\x0A; \"bad-request\".\x0Ablockchain.blocks_request = {\x0A  from_slot: uint64,\x0A  to_slot: uint64,\x0A}\x0A\x0A; A block the mapping cannot read stands in the list as `unmapped`, with its\x0A; slot, and the rest of the page is kept.\x0Ablockchain.blocks_entry = {\x0A  kind: \"block\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  kind: \"unmapped\",\x0A  slot: uint64,\x0A}\x0A\x0Ablockchain.blocks_response = {\x0A  status: \"ok\",\x0A  blocks: [* blockchain.blocks_entry],\x0A  ? next_slot: uint64,\x0A  lib_slot: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A block\'s ledger events.\x0A\x0Ablockchain.utxo = {\x0A  ; the operation that created the note\x0A  op_id: blockchain.hash,\x0A  output_index: uint64,\x0A  note: blockchain.note,\x0A}\x0A\x0Ablockchain.deposit_note = {\x0A  note_id: blockchain.note_id,\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.block_event_item = blockchain.sdp_note_unlocked /\x0A  blockchain.sdp_reward_distributed / blockchain.deposit /\x0A  blockchain.leader_reward_claimed / blockchain.pow_reward_claimed\x0A\x0Ablockchain.sdp_note_unlocked = {\x0A  kind: \"sdp-note-unlocked\",\x0A  note_id: blockchain.note_id,\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_reward_distributed = {\x0A  kind: \"sdp-reward-distributed\",\x0A  service_type: blockchain.service_type,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.deposit = {\x0A  kind: \"deposit\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  channel_id: blockchain.hash,\x0A  amount: uint64,\x0A  metadata: bstr,\x0A  notes: [* blockchain.deposit_note],\x0A}\x0A\x0Ablockchain.leader_reward_claimed = {\x0A  kind: \"leader-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.pow_reward_claimed = {\x0A  kind: \"pow-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  pow_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.block_events_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_events_response = {\x0A  status: \"ok\",\x0A  events: [* blockchain.block_event_item],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A channel, at the node\'s tip.\x0A\x0Ablockchain.channel_state_request = {\x0A  channel_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.channel_state_response = {\x0A  status: \"ok\",\x0A  accredited_keys: [* blockchain.key],\x0A  configuration_threshold: uint16,\x0A  tip_message: blockchain.hash,\x0A  config_tip_hash: blockchain.hash,\x0A  tip_slot: uint64,\x0A  tip_sequencer: uint16,\x0A  tip_sequencer_starting_slot: uint64,\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  transfer_threshold: uint16,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The Blend network as the node sees it.\x0A\x0Ablockchain.peer_id = tstr .size (1..128)\x0A\x0Ablockchain.blend_peer = {\x0A  peer_id: blockchain.peer_id,\x0A  healthy: bool,\x0A}\x0A\x0Ablockchain.blend_core_info = {\x0A  ; in `peer_id` order\x0A  current_epoch_peers: [* blockchain.blend_peer],\x0A  ; present only during an epoch transition\x0A  ? old_epoch_peers: [* blockchain.peer_id],\x0A}\x0A\x0Ablockchain.blend_info_request = {}\x0A\x0Ablockchain.blend_info_response = {\x0A  status: \"ok\",\x0A  node_id: blockchain.peer_id,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core_info,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; What a participation in the chain would declare, from the module\'s own\x0A; keystore (G470): public keys and a preview of the Blend declaration. It\x0A; holds no secret and submits nothing.\x0A\x0Ablockchain.blend_participation = {\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  locators: [* tstr .size (1..512)],\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.participation_data_request = {}\x0A\x0Ablockchain.participation_data_response = {\x0A  status: \"ok\",\x0A  stake_key: blockchain.key,\x0A  leader_funding_key: blockchain.key,\x0A  sdp_funding_key: blockchain.key,\x0A  ; absent when the keystore holds no Blend signing key\x0A  ? blend: blockchain.blend_participation,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The events v2 adds. Both come from the library\'s subscriptions; a payload\x0A; the mapping cannot read drops that one event, counted and logged.\x0A\x0A; One per block the node processed, in the library\'s order, as\x0A; `chain_progress_event`. The block itself is read with `block`.\x0Ablockchain.new_block_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  ; the block\'s transactions, in order\x0A  transactions: [* blockchain.hash],\x0A}\x0A\x0A; One per block that became irreversible.\x0Ablockchain.lib_event = {\x0A  header_id: blockchain.header_id,\x0A  height: uint64,\x0A}\x0A"
   interfaceDocuments: array[0, string] = []
   supportingDocuments: array[0, string] = []
   declaresEvents = true
-  callSurfaceBytes: array[2663, uint8] = [0xA2'u8, 0x67, 0x70, 0x72, 0x69, 0x6D, 0x61, 0x72, 0x79, 0xA3, 0x68, 0x64, 0x6F, 0x63, 0x75, 0x6D,
-  0x65, 0x6E, 0x74, 0x79, 0x09, 0x68, 0x3B, 0x20, 0x2D, 0x2D, 0x20, 0x6D, 0x65, 0x74, 0x61, 0x64,
-  0x61, 0x74, 0x61, 0x20, 0x2D, 0x2D, 0x0A, 0x5F, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x20, 0x3D,
-  0x20, 0x22, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x6D, 0x6F, 0x64,
-  0x75, 0x6C, 0x65, 0x22, 0x0A, 0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63,
-  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20,
-  0x63, 0x6F, 0x6E, 0x74, 0x72, 0x61, 0x63, 0x74, 0x2C, 0x20, 0x76, 0x31, 0x20, 0x28, 0x6C, 0x6F,
-  0x67, 0x6F, 0x73, 0x2D, 0x63, 0x6F, 0x72, 0x65, 0x2D, 0x6E, 0x69, 0x6D, 0x27, 0x73, 0x0A, 0x3B,
-  0x20, 0x74, 0x69, 0x65, 0x72, 0x35, 0x2D, 0x70, 0x6C, 0x61, 0x6E, 0x73, 0x2F, 0x73, 0x74, 0x65,
-  0x70, 0x4E, 0x2D, 0x33, 0x2D, 0x70, 0x6C, 0x61, 0x6E, 0x2E, 0x6D, 0x64, 0x20, 0xC2, 0xA7, 0x33,
-  0x2E, 0x32, 0x3B, 0x20, 0x44, 0x45, 0x43, 0x49, 0x53, 0x49, 0x4F, 0x4E, 0x53, 0x20, 0x47, 0x34,
-  0x32, 0x34, 0x29, 0x2E, 0x20, 0x41, 0x20, 0x4C, 0x6F, 0x67, 0x6F, 0x73, 0x20, 0x62, 0x6C, 0x6F,
-  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x0A, 0x3B, 0x20, 0x72,
-  0x75, 0x6E, 0x20, 0x61, 0x73, 0x20, 0x61, 0x20, 0x4C, 0x6F, 0x67, 0x6F, 0x73, 0x20, 0x43, 0x6F,
-  0x72, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x3A, 0x20, 0x77, 0x68, 0x61, 0x74, 0x20,
-  0x61, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x6E, 0x65, 0x65, 0x64, 0x73, 0x20, 0x74, 0x6F, 0x20,
-  0x73, 0x65, 0x65, 0x20, 0x6F, 0x66, 0x20, 0x69, 0x74, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x72,
-  0x65, 0x73, 0x74, 0x20, 0x6F, 0x66, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x6C, 0x69, 0x62,
-  0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x73, 0x75, 0x72, 0x66, 0x61, 0x63, 0x65, 0x20, 0x28,
-  0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x2C, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x2C, 0x20, 0x63, 0x68,
-  0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x73, 0x2C, 0x20, 0x50, 0x6F, 0x57, 0x2C, 0x20, 0x62, 0x6C, 0x65,
-  0x6E, 0x64, 0x2C, 0x20, 0x53, 0x44, 0x50, 0x29, 0x20, 0x63, 0x6F, 0x6D, 0x65, 0x73, 0x20, 0x69,
-  0x6E, 0x20, 0x61, 0x0A, 0x3B, 0x20, 0x63, 0x6F, 0x6E, 0x74, 0x72, 0x61, 0x63, 0x74, 0x20, 0x74,
-  0x68, 0x61, 0x74, 0x20, 0x65, 0x78, 0x74, 0x65, 0x6E, 0x64, 0x73, 0x20, 0x74, 0x68, 0x69, 0x73,
-  0x20, 0x6F, 0x6E, 0x65, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
-  0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x20, 0x3D, 0x20, 0x62, 0x73,
-  0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
-  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x20, 0x3D, 0x20, 0x74, 0x73,
-  0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x36, 0x34, 0x29,
-  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73,
-  0x6F, 0x6E, 0x20, 0x3D, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20,
-  0x28, 0x30, 0x2E, 0x2E, 0x35, 0x31, 0x32, 0x29, 0x0A, 0x0A, 0x3B, 0x20, 0x45, 0x61, 0x63, 0x68,
-  0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x6D, 0x65, 0x74, 0x68, 0x6F, 0x64, 0x27, 0x73, 0x20, 0x73,
-  0x65, 0x63, 0x6F, 0x6E, 0x64, 0x20, 0x61, 0x72, 0x6D, 0x2C, 0x20, 0x60, 0x73, 0x74, 0x61, 0x74,
-  0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65,
-  0x22, 0x60, 0x2C, 0x20, 0x69, 0x73, 0x20, 0x65, 0x76, 0x65, 0x72, 0x79, 0x20, 0x65, 0x78, 0x70,
-  0x65, 0x63, 0x74, 0x65, 0x64, 0x0A, 0x3B, 0x20, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61,
-  0x62, 0x6C, 0x65, 0x20, 0x6F, 0x75, 0x74, 0x63, 0x6F, 0x6D, 0x65, 0x20, 0x6F, 0x66, 0x20, 0x69,
-  0x74, 0x20, 0x28, 0x52, 0x55, 0x4E, 0x54, 0x49, 0x4D, 0x45, 0x20, 0x6C, 0x2E, 0x36, 0x31, 0x34,
-  0x29, 0x2E, 0x20, 0x60, 0x63, 0x6F, 0x64, 0x65, 0x60, 0x20, 0x69, 0x73, 0x20, 0x6F, 0x70, 0x65,
-  0x6E, 0x3A, 0x20, 0x76, 0x31, 0x20, 0x73, 0x65, 0x6E, 0x64, 0x73, 0x0A, 0x3B, 0x20, 0x22, 0x6E,
-  0x6F, 0x64, 0x65, 0x2D, 0x73, 0x74, 0x6F, 0x70, 0x70, 0x65, 0x64, 0x22, 0x20, 0x28, 0x74, 0x68,
-  0x65, 0x20, 0x69, 0x6E, 0x6E, 0x65, 0x72, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x65, 0x6E, 0x64,
-  0x65, 0x64, 0x20, 0x62, 0x79, 0x20, 0x69, 0x74, 0x73, 0x65, 0x6C, 0x66, 0x20, 0x61, 0x6E, 0x64,
-  0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x20, 0x68, 0x61, 0x73, 0x20,
-  0x72, 0x65, 0x70, 0x6F, 0x72, 0x74, 0x65, 0x64, 0x0A, 0x3B, 0x20, 0x69, 0x74, 0x73, 0x20, 0x66,
-  0x61, 0x69, 0x6C, 0x75, 0x72, 0x65, 0x2C, 0x20, 0x52, 0x55, 0x4E, 0x54, 0x49, 0x4D, 0x45, 0x20,
-  0x6C, 0x2E, 0x33, 0x36, 0x35, 0x34, 0x29, 0x2C, 0x20, 0x22, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72,
-  0x79, 0x2D, 0x65, 0x72, 0x72, 0x6F, 0x72, 0x22, 0x20, 0x28, 0x61, 0x20, 0x63, 0x61, 0x6C, 0x6C,
-  0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x72, 0x65, 0x66,
-  0x75, 0x73, 0x65, 0x64, 0x29, 0x0A, 0x3B, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x22, 0x62, 0x75, 0x73,
-  0x79, 0x22, 0x20, 0x28, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73,
-  0x20, 0x6A, 0x6F, 0x62, 0x20, 0x74, 0x61, 0x62, 0x6C, 0x65, 0x20, 0x69, 0x73, 0x20, 0x66, 0x75,
-  0x6C, 0x6C, 0x29, 0x2E, 0x20, 0x41, 0x20, 0x63, 0x6F, 0x6E, 0x73, 0x75, 0x6D, 0x65, 0x72, 0x20,
-  0x74, 0x72, 0x65, 0x61, 0x74, 0x73, 0x20, 0x61, 0x6E, 0x79, 0x20, 0x6F, 0x74, 0x68, 0x65, 0x72,
-  0x0A, 0x3B, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x20, 0x61, 0x73, 0x20, 0x75, 0x6E, 0x61, 0x76, 0x61,
-  0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x20, 0x74, 0x6F, 0x6F, 0x2C, 0x20, 0x73, 0x6F, 0x20, 0x6C,
-  0x61, 0x74, 0x65, 0x72, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x73, 0x20, 0x6D, 0x61,
-  0x79, 0x20, 0x73, 0x65, 0x6E, 0x64, 0x20, 0x6E, 0x65, 0x77, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x73,
-  0x20, 0x77, 0x69, 0x74, 0x68, 0x6F, 0x75, 0x74, 0x0A, 0x3B, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x67,
-  0x69, 0x6E, 0x67, 0x20, 0x61, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F,
-  0x6E, 0x2E, 0x20, 0x60, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x60, 0x20, 0x69, 0x73, 0x20, 0x74,
-  0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20, 0x6F, 0x77, 0x6E, 0x20,
-  0x73, 0x68, 0x6F, 0x72, 0x74, 0x20, 0x74, 0x65, 0x78, 0x74, 0x2C, 0x20, 0x6E, 0x65, 0x76, 0x65,
-  0x72, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27,
-  0x73, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x61, 0x72, 0x6D, 0x20, 0x69, 0x73, 0x20, 0x77, 0x72,
-  0x69, 0x74, 0x74, 0x65, 0x6E, 0x20, 0x6F, 0x75, 0x74, 0x20, 0x69, 0x6E, 0x20, 0x65, 0x61, 0x63,
-  0x68, 0x20, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x2C, 0x20, 0x73, 0x69, 0x6E, 0x63,
-  0x65, 0x20, 0x61, 0x20, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x27, 0x73, 0x20, 0x61,
-  0x72, 0x6D, 0x73, 0x0A, 0x3B, 0x20, 0x61, 0x72, 0x65, 0x20, 0x6D, 0x61, 0x70, 0x73, 0x20, 0x28,
-  0x43, 0x4F, 0x4D, 0x4D, 0x49, 0x54, 0x4D, 0x45, 0x4E, 0x54, 0x20, 0xC2, 0xA7, 0x33, 0x2E, 0x31,
-  0x20, 0x73, 0x74, 0x65, 0x70, 0x20, 0x35, 0x29, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
-  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F,
-  0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C,
-  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x69, 0x6E,
-  0x66, 0x6F, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
-  0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A,
-  0x20, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20,
-  0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x36, 0x34, 0x29, 0x2C, 0x0A, 0x20,
-  0x20, 0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73,
-  0x69, 0x7A, 0x65, 0x20, 0x28, 0x30, 0x2E, 0x2E, 0x36, 0x34, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x63,
-  0x68, 0x61, 0x69, 0x6E, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73,
-  0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x20, 0x20,
-  0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73,
-  0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x31, 0x32, 0x38, 0x29, 0x2C, 0x0A, 0x7D, 0x20,
-  0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75,
-  0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63,
-  0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
-  0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20,
-  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F,
-  0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
-  0x2E, 0x63, 0x72, 0x79, 0x70, 0x74, 0x61, 0x72, 0x63, 0x68, 0x69, 0x61, 0x5F, 0x69, 0x6E, 0x66,
-  0x6F, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A,
-  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x72, 0x79, 0x70, 0x74,
-  0x61, 0x72, 0x63, 0x68, 0x69, 0x61, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x73, 0x70,
-  0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75,
-  0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x22, 0x6F, 0x74,
-  0x68, 0x65, 0x72, 0x22, 0x20, 0x73, 0x74, 0x61, 0x6E, 0x64, 0x73, 0x20, 0x66, 0x6F, 0x72, 0x20,
-  0x61, 0x6E, 0x79, 0x20, 0x73, 0x74, 0x61, 0x74, 0x65, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69,
-  0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x61, 0x64, 0x64, 0x73, 0x2C, 0x20, 0x61, 0x6E, 0x64, 0x20,
-  0x66, 0x6F, 0x72, 0x20, 0x69, 0x74, 0x73, 0x20, 0x4E, 0x6F, 0x74, 0x53, 0x74, 0x61, 0x72, 0x74,
-  0x65, 0x64, 0x2E, 0x0A, 0x20, 0x20, 0x6D, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x22, 0x62, 0x6F, 0x6F,
-  0x74, 0x73, 0x74, 0x72, 0x61, 0x70, 0x70, 0x69, 0x6E, 0x67, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x6F,
-  0x6E, 0x6C, 0x69, 0x6E, 0x65, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x6F, 0x74, 0x68, 0x65, 0x72, 0x22,
-  0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
-  0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20,
-  0x20, 0x6C, 0x69, 0x62, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
-  0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x6C,
-  0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x68, 0x65,
-  0x69, 0x67, 0x68, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x20,
-  0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75,
-  0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63,
-  0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
-  0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20,
-  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F,
-  0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
-  0x2E, 0x6E, 0x65, 0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65,
-  0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
-  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x65, 0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F, 0x69,
+  callSurfaceBytes: array[27408, uint8] = [0xA3'u8, 0x67, 0x65, 0x78, 0x74, 0x65, 0x6E, 0x64, 0x73, 0x81, 0xA3, 0x68, 0x64, 0x6F, 0x63, 0x75,
+  0x6D, 0x65, 0x6E, 0x74, 0x79, 0x09, 0x68, 0x3B, 0x20, 0x2D, 0x2D, 0x20, 0x6D, 0x65, 0x74, 0x61,
+  0x64, 0x61, 0x74, 0x61, 0x20, 0x2D, 0x2D, 0x0A, 0x5F, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x20,
+  0x3D, 0x20, 0x22, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x6D, 0x6F,
+  0x64, 0x75, 0x6C, 0x65, 0x22, 0x0A, 0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73,
+  0x20, 0x63, 0x6F, 0x6E, 0x74, 0x72, 0x61, 0x63, 0x74, 0x2C, 0x20, 0x76, 0x31, 0x20, 0x28, 0x6C,
+  0x6F, 0x67, 0x6F, 0x73, 0x2D, 0x63, 0x6F, 0x72, 0x65, 0x2D, 0x6E, 0x69, 0x6D, 0x27, 0x73, 0x0A,
+  0x3B, 0x20, 0x74, 0x69, 0x65, 0x72, 0x35, 0x2D, 0x70, 0x6C, 0x61, 0x6E, 0x73, 0x2F, 0x73, 0x74,
+  0x65, 0x70, 0x4E, 0x2D, 0x33, 0x2D, 0x70, 0x6C, 0x61, 0x6E, 0x2E, 0x6D, 0x64, 0x20, 0xC2, 0xA7,
+  0x33, 0x2E, 0x32, 0x3B, 0x20, 0x44, 0x45, 0x43, 0x49, 0x53, 0x49, 0x4F, 0x4E, 0x53, 0x20, 0x47,
+  0x34, 0x32, 0x34, 0x29, 0x2E, 0x20, 0x41, 0x20, 0x4C, 0x6F, 0x67, 0x6F, 0x73, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x0A, 0x3B, 0x20,
+  0x72, 0x75, 0x6E, 0x20, 0x61, 0x73, 0x20, 0x61, 0x20, 0x4C, 0x6F, 0x67, 0x6F, 0x73, 0x20, 0x43,
+  0x6F, 0x72, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x3A, 0x20, 0x77, 0x68, 0x61, 0x74,
+  0x20, 0x61, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x6E, 0x65, 0x65, 0x64, 0x73, 0x20, 0x74, 0x6F,
+  0x20, 0x73, 0x65, 0x65, 0x20, 0x6F, 0x66, 0x20, 0x69, 0x74, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20,
+  0x72, 0x65, 0x73, 0x74, 0x20, 0x6F, 0x66, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x6C, 0x69,
+  0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x73, 0x75, 0x72, 0x66, 0x61, 0x63, 0x65, 0x20,
+  0x28, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x2C, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x2C, 0x20, 0x63,
+  0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x73, 0x2C, 0x20, 0x50, 0x6F, 0x57, 0x2C, 0x20, 0x62, 0x6C,
+  0x65, 0x6E, 0x64, 0x2C, 0x20, 0x53, 0x44, 0x50, 0x29, 0x20, 0x63, 0x6F, 0x6D, 0x65, 0x73, 0x20,
+  0x69, 0x6E, 0x20, 0x61, 0x0A, 0x3B, 0x20, 0x63, 0x6F, 0x6E, 0x74, 0x72, 0x61, 0x63, 0x74, 0x20,
+  0x74, 0x68, 0x61, 0x74, 0x20, 0x65, 0x78, 0x74, 0x65, 0x6E, 0x64, 0x73, 0x20, 0x74, 0x68, 0x69,
+  0x73, 0x20, 0x6F, 0x6E, 0x65, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x20, 0x3D, 0x20, 0x62,
+  0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x20, 0x3D, 0x20, 0x74,
+  0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x36, 0x34,
+  0x29, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61,
+  0x73, 0x6F, 0x6E, 0x20, 0x3D, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65,
+  0x20, 0x28, 0x30, 0x2E, 0x2E, 0x35, 0x31, 0x32, 0x29, 0x0A, 0x0A, 0x3B, 0x20, 0x45, 0x61, 0x63,
+  0x68, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x6D, 0x65, 0x74, 0x68, 0x6F, 0x64, 0x27, 0x73, 0x20,
+  0x73, 0x65, 0x63, 0x6F, 0x6E, 0x64, 0x20, 0x61, 0x72, 0x6D, 0x2C, 0x20, 0x60, 0x73, 0x74, 0x61,
+  0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C,
+  0x65, 0x22, 0x60, 0x2C, 0x20, 0x69, 0x73, 0x20, 0x65, 0x76, 0x65, 0x72, 0x79, 0x20, 0x65, 0x78,
+  0x70, 0x65, 0x63, 0x74, 0x65, 0x64, 0x0A, 0x3B, 0x20, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C,
+  0x61, 0x62, 0x6C, 0x65, 0x20, 0x6F, 0x75, 0x74, 0x63, 0x6F, 0x6D, 0x65, 0x20, 0x6F, 0x66, 0x20,
+  0x69, 0x74, 0x20, 0x28, 0x52, 0x55, 0x4E, 0x54, 0x49, 0x4D, 0x45, 0x20, 0x6C, 0x2E, 0x36, 0x31,
+  0x34, 0x29, 0x2E, 0x20, 0x60, 0x63, 0x6F, 0x64, 0x65, 0x60, 0x20, 0x69, 0x73, 0x20, 0x6F, 0x70,
+  0x65, 0x6E, 0x3A, 0x20, 0x76, 0x31, 0x20, 0x73, 0x65, 0x6E, 0x64, 0x73, 0x0A, 0x3B, 0x20, 0x22,
+  0x6E, 0x6F, 0x64, 0x65, 0x2D, 0x73, 0x74, 0x6F, 0x70, 0x70, 0x65, 0x64, 0x22, 0x20, 0x28, 0x74,
+  0x68, 0x65, 0x20, 0x69, 0x6E, 0x6E, 0x65, 0x72, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x65, 0x6E,
+  0x64, 0x65, 0x64, 0x20, 0x62, 0x79, 0x20, 0x69, 0x74, 0x73, 0x65, 0x6C, 0x66, 0x20, 0x61, 0x6E,
+  0x64, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x20, 0x68, 0x61, 0x73,
+  0x20, 0x72, 0x65, 0x70, 0x6F, 0x72, 0x74, 0x65, 0x64, 0x0A, 0x3B, 0x20, 0x69, 0x74, 0x73, 0x20,
+  0x66, 0x61, 0x69, 0x6C, 0x75, 0x72, 0x65, 0x2C, 0x20, 0x52, 0x55, 0x4E, 0x54, 0x49, 0x4D, 0x45,
+  0x20, 0x6C, 0x2E, 0x33, 0x36, 0x35, 0x34, 0x29, 0x2C, 0x20, 0x22, 0x6C, 0x69, 0x62, 0x72, 0x61,
+  0x72, 0x79, 0x2D, 0x65, 0x72, 0x72, 0x6F, 0x72, 0x22, 0x20, 0x28, 0x61, 0x20, 0x63, 0x61, 0x6C,
+  0x6C, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x72, 0x65,
+  0x66, 0x75, 0x73, 0x65, 0x64, 0x29, 0x0A, 0x3B, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x22, 0x62, 0x75,
+  0x73, 0x79, 0x22, 0x20, 0x28, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27,
+  0x73, 0x20, 0x6A, 0x6F, 0x62, 0x20, 0x74, 0x61, 0x62, 0x6C, 0x65, 0x20, 0x69, 0x73, 0x20, 0x66,
+  0x75, 0x6C, 0x6C, 0x29, 0x2E, 0x20, 0x41, 0x20, 0x63, 0x6F, 0x6E, 0x73, 0x75, 0x6D, 0x65, 0x72,
+  0x20, 0x74, 0x72, 0x65, 0x61, 0x74, 0x73, 0x20, 0x61, 0x6E, 0x79, 0x20, 0x6F, 0x74, 0x68, 0x65,
+  0x72, 0x0A, 0x3B, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x20, 0x61, 0x73, 0x20, 0x75, 0x6E, 0x61, 0x76,
+  0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x20, 0x74, 0x6F, 0x6F, 0x2C, 0x20, 0x73, 0x6F, 0x20,
+  0x6C, 0x61, 0x74, 0x65, 0x72, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x73, 0x20, 0x6D,
+  0x61, 0x79, 0x20, 0x73, 0x65, 0x6E, 0x64, 0x20, 0x6E, 0x65, 0x77, 0x20, 0x63, 0x6F, 0x64, 0x65,
+  0x73, 0x20, 0x77, 0x69, 0x74, 0x68, 0x6F, 0x75, 0x74, 0x0A, 0x3B, 0x20, 0x63, 0x68, 0x61, 0x6E,
+  0x67, 0x69, 0x6E, 0x67, 0x20, 0x61, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69,
+  0x6F, 0x6E, 0x2E, 0x20, 0x60, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x60, 0x20, 0x69, 0x73, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20, 0x6F, 0x77, 0x6E,
+  0x20, 0x73, 0x68, 0x6F, 0x72, 0x74, 0x20, 0x74, 0x65, 0x78, 0x74, 0x2C, 0x20, 0x6E, 0x65, 0x76,
+  0x65, 0x72, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79,
+  0x27, 0x73, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x61, 0x72, 0x6D, 0x20, 0x69, 0x73, 0x20, 0x77,
+  0x72, 0x69, 0x74, 0x74, 0x65, 0x6E, 0x20, 0x6F, 0x75, 0x74, 0x20, 0x69, 0x6E, 0x20, 0x65, 0x61,
+  0x63, 0x68, 0x20, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x2C, 0x20, 0x73, 0x69, 0x6E,
+  0x63, 0x65, 0x20, 0x61, 0x20, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x27, 0x73, 0x20,
+  0x61, 0x72, 0x6D, 0x73, 0x0A, 0x3B, 0x20, 0x61, 0x72, 0x65, 0x20, 0x6D, 0x61, 0x70, 0x73, 0x20,
+  0x28, 0x43, 0x4F, 0x4D, 0x4D, 0x49, 0x54, 0x4D, 0x45, 0x4E, 0x54, 0x20, 0xC2, 0xA7, 0x33, 0x2E,
+  0x31, 0x20, 0x73, 0x74, 0x65, 0x70, 0x20, 0x35, 0x29, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F,
+  0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x69,
   0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B,
   0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C,
-  0x0A, 0x20, 0x20, 0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32,
-  0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x6E, 0x6E, 0x65, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x3A,
-  0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x65, 0x6E, 0x64, 0x69,
-  0x6E, 0x67, 0x5F, 0x63, 0x6F, 0x6E, 0x6E, 0x65, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x3A, 0x20,
-  0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x64, 0x69, 0x73, 0x63, 0x6F, 0x76,
-  0x65, 0x72, 0x65, 0x64, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74,
-  0x33, 0x32, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74,
+  0x0A, 0x20, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72,
+  0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x36, 0x34, 0x29, 0x2C, 0x0A,
+  0x20, 0x20, 0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E,
+  0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x30, 0x2E, 0x2E, 0x36, 0x34, 0x29, 0x2C, 0x0A, 0x20, 0x20,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E,
+  0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x20,
+  0x20, 0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E,
+  0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x31, 0x32, 0x38, 0x29, 0x2C, 0x0A, 0x7D,
+  0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22,
+  0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20,
+  0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73,
+  0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x63, 0x72, 0x79, 0x70, 0x74, 0x61, 0x72, 0x63, 0x68, 0x69, 0x61, 0x5F, 0x69, 0x6E,
+  0x66, 0x6F, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x72, 0x79, 0x70,
+  0x74, 0x61, 0x72, 0x63, 0x68, 0x69, 0x61, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x73,
+  0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74,
+  0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x22, 0x6F,
+  0x74, 0x68, 0x65, 0x72, 0x22, 0x20, 0x73, 0x74, 0x61, 0x6E, 0x64, 0x73, 0x20, 0x66, 0x6F, 0x72,
+  0x20, 0x61, 0x6E, 0x79, 0x20, 0x73, 0x74, 0x61, 0x74, 0x65, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C,
+  0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x61, 0x64, 0x64, 0x73, 0x2C, 0x20, 0x61, 0x6E, 0x64,
+  0x20, 0x66, 0x6F, 0x72, 0x20, 0x69, 0x74, 0x73, 0x20, 0x4E, 0x6F, 0x74, 0x53, 0x74, 0x61, 0x72,
+  0x74, 0x65, 0x64, 0x2E, 0x0A, 0x20, 0x20, 0x6D, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x22, 0x62, 0x6F,
+  0x6F, 0x74, 0x73, 0x74, 0x72, 0x61, 0x70, 0x70, 0x69, 0x6E, 0x67, 0x22, 0x20, 0x2F, 0x20, 0x22,
+  0x6F, 0x6E, 0x6C, 0x69, 0x6E, 0x65, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x6F, 0x74, 0x68, 0x65, 0x72,
+  0x22, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A,
+  0x20, 0x20, 0x6C, 0x69, 0x62, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x73,
+  0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x68,
+  0x65, 0x69, 0x67, 0x68, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D,
+  0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22,
+  0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20,
+  0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73,
+  0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x6E, 0x65, 0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72,
+  0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x65, 0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F,
+  0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20,
+  0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22,
+  0x2C, 0x0A, 0x20, 0x20, 0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33,
+  0x32, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x6E, 0x6E, 0x65, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73,
+  0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x65, 0x6E, 0x64,
+  0x69, 0x6E, 0x67, 0x5F, 0x63, 0x6F, 0x6E, 0x6E, 0x65, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x3A,
+  0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x64, 0x69, 0x73, 0x63, 0x6F,
+  0x76, 0x65, 0x72, 0x65, 0x64, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x33, 0x32, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61,
+  0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C,
+  0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72,
+  0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x4F,
+  0x6E, 0x65, 0x20, 0x70, 0x65, 0x72, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x70, 0x72, 0x6F, 0x63, 0x65, 0x73, 0x73, 0x65, 0x64, 0x2C,
+  0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27,
+  0x73, 0x20, 0x6F, 0x72, 0x64, 0x65, 0x72, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x70, 0x72, 0x6F, 0x67, 0x72, 0x65,
+  0x73, 0x73, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68,
+  0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A,
+  0x20, 0x20, 0x70, 0x61, 0x72, 0x65, 0x6E, 0x74, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69,
+  0x64, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36,
+  0x34, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E,
+  0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61,
+  0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x5F, 0x73, 0x6C,
+  0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69,
+  0x62, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65,
+  0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69, 0x62, 0x5F, 0x73,
+  0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x6A,
+  0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65, 0x6E, 0x74, 0xA4, 0x6A, 0x68, 0x61, 0x73, 0x68,
+  0x5F, 0x73, 0x75, 0x69, 0x74, 0x65, 0x78, 0x1B, 0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x68, 0x61,
+  0x73, 0x68, 0x2D, 0x73, 0x75, 0x69, 0x74, 0x65, 0x2E, 0x62, 0x6C, 0x61, 0x6B, 0x65, 0x33, 0x2D,
+  0x32, 0x35, 0x36, 0x6B, 0x73, 0x63, 0x68, 0x65, 0x6D, 0x61, 0x5F, 0x72, 0x6F, 0x6F, 0x74, 0x58,
+  0x20, 0x03, 0x64, 0x5D, 0xA2, 0x8C, 0xFC, 0x6D, 0xDE, 0x57, 0x2D, 0x4A, 0xFB, 0xCA, 0x2A, 0x06,
+  0x2C, 0x28, 0xC7, 0x22, 0x13, 0xBE, 0x88, 0x7C, 0x16, 0x0C, 0x65, 0x6B, 0x91, 0x92, 0x3D, 0xF0,
+  0xEC, 0x6C, 0x68, 0x61, 0x73, 0x68, 0x5F, 0x70, 0x72, 0x6F, 0x66, 0x69, 0x6C, 0x65, 0x78, 0x27,
+  0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2D, 0x70, 0x72, 0x6F, 0x66, 0x69,
+  0x6C, 0x65, 0x2E, 0x32, 0x30, 0x32, 0x36, 0x2D, 0x30, 0x38, 0x2E, 0x63, 0x68, 0x6F, 0x69, 0x63,
+  0x65, 0x2D, 0x69, 0x6E, 0x64, 0x65, 0x78, 0x70, 0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65,
+  0x6E, 0x74, 0x5F, 0x6D, 0x6F, 0x64, 0x65, 0x6C, 0x78, 0x1E, 0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E,
+  0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65, 0x6E, 0x74, 0x2D, 0x6D, 0x6F, 0x64, 0x65, 0x6C,
+  0x2E, 0x32, 0x30, 0x32, 0x36, 0x2D, 0x31, 0x30, 0x72, 0x73, 0x75, 0x70, 0x70, 0x6F, 0x72, 0x74,
+  0x69, 0x6E, 0x67, 0x5F, 0x73, 0x63, 0x68, 0x65, 0x6D, 0x61, 0x73, 0x80, 0x67, 0x70, 0x72, 0x69,
+  0x6D, 0x61, 0x72, 0x79, 0xA3, 0x68, 0x64, 0x6F, 0x63, 0x75, 0x6D, 0x65, 0x6E, 0x74, 0x79, 0x5F,
+  0xB6, 0x3B, 0x20, 0x2D, 0x2D, 0x20, 0x6D, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x20, 0x2D,
+  0x2D, 0x0A, 0x5F, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x20, 0x3D, 0x20, 0x22, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x22, 0x0A,
+  0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20, 0x63, 0x6F, 0x6E, 0x74, 0x72,
+  0x61, 0x63, 0x74, 0x2C, 0x20, 0x76, 0x32, 0x20, 0x28, 0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2D, 0x63,
+  0x6F, 0x72, 0x65, 0x2D, 0x6E, 0x69, 0x6D, 0x27, 0x73, 0x0A, 0x3B, 0x20, 0x74, 0x69, 0x65, 0x72,
+  0x35, 0x2D, 0x70, 0x6C, 0x61, 0x6E, 0x73, 0x2F, 0x73, 0x74, 0x65, 0x70, 0x4E, 0x2D, 0x35, 0x2D,
+  0x70, 0x6C, 0x61, 0x6E, 0x2E, 0x6D, 0x64, 0x20, 0xC2, 0xA7, 0x34, 0x2E, 0x31, 0x3B, 0x20, 0x44,
+  0x45, 0x43, 0x49, 0x53, 0x49, 0x4F, 0x4E, 0x53, 0x20, 0x47, 0x34, 0x36, 0x39, 0x29, 0x2C, 0x20,
+  0x65, 0x78, 0x74, 0x65, 0x6E, 0x64, 0x69, 0x6E, 0x67, 0x20, 0x76, 0x31, 0x0A, 0x3B, 0x20, 0x28,
+  0x63, 0x6F, 0x6E, 0x74, 0x72, 0x61, 0x63, 0x74, 0x73, 0x2F, 0x76, 0x31, 0x2E, 0x63, 0x64, 0x64,
+  0x6C, 0x2C, 0x20, 0x66, 0x72, 0x6F, 0x7A, 0x65, 0x6E, 0x3B, 0x20, 0x47, 0x34, 0x32, 0x34, 0x29,
+  0x2E, 0x20, 0x45, 0x76, 0x65, 0x72, 0x79, 0x20, 0x76, 0x31, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61,
+  0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x62, 0x65, 0x6C, 0x6F, 0x77, 0x20, 0x68, 0x61, 0x73,
+  0x20, 0x76, 0x31, 0x27, 0x73, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x2C, 0x0A, 0x3B, 0x20, 0x6E, 0x61,
+  0x6D, 0x65, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x62, 0x6F, 0x64, 0x79, 0x20, 0x28, 0x43, 0x4F, 0x4D,
+  0x4D, 0x49, 0x54, 0x4D, 0x45, 0x4E, 0x54, 0x20, 0xC2, 0xA7, 0x39, 0x2E, 0x31, 0x29, 0x3B, 0x20,
+  0x76, 0x32, 0x20, 0x61, 0x64, 0x64, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x72, 0x65, 0x73, 0x74,
+  0x20, 0x6F, 0x66, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27,
+  0x73, 0x20, 0x73, 0x75, 0x72, 0x66, 0x61, 0x63, 0x65, 0x2E, 0x0A, 0x3B, 0x0A, 0x3B, 0x20, 0x76,
+  0x31, 0x27, 0x73, 0x20, 0x72, 0x75, 0x6C, 0x65, 0x73, 0x20, 0x68, 0x6F, 0x6C, 0x64, 0x20, 0x66,
+  0x6F, 0x72, 0x20, 0x65, 0x76, 0x65, 0x72, 0x79, 0x20, 0x6D, 0x65, 0x74, 0x68, 0x6F, 0x64, 0x20,
+  0x28, 0x47, 0x34, 0x32, 0x34, 0x29, 0x3A, 0x20, 0x65, 0x61, 0x63, 0x68, 0x20, 0x72, 0x65, 0x73,
+  0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x68, 0x61, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6F, 0x70,
+  0x65, 0x6E, 0x0A, 0x3B, 0x20, 0x60, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C,
+  0x65, 0x60, 0x20, 0x61, 0x72, 0x6D, 0x2C, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x60, 0x63, 0x6F,
+  0x64, 0x65, 0x60, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75,
+  0x6C, 0x65, 0x27, 0x73, 0x20, 0x6F, 0x77, 0x6E, 0x20, 0x60, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E,
+  0x60, 0x2C, 0x20, 0x6E, 0x65, 0x76, 0x65, 0x72, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x6C,
+  0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x74, 0x65, 0x78, 0x74, 0x2C, 0x20, 0x61,
+  0x6E, 0x64, 0x20, 0x6E, 0x6F, 0x20, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x68, 0x6F,
+  0x6C, 0x64, 0x73, 0x20, 0x61, 0x20, 0x70, 0x61, 0x74, 0x68, 0x20, 0x28, 0x47, 0x39, 0x39, 0x29,
+  0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x6F, 0x6E, 0x65, 0x20, 0x72, 0x65, 0x63, 0x6F, 0x72, 0x64,
+  0x65, 0x64, 0x0A, 0x3B, 0x20, 0x65, 0x78, 0x63, 0x65, 0x70, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x74,
+  0x6F, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20,
+  0x74, 0x65, 0x78, 0x74, 0x20, 0x69, 0x73, 0x20, 0x60, 0x6F, 0x70, 0x65, 0x6E, 0x5F, 0x6D, 0x65,
+  0x74, 0x72, 0x69, 0x63, 0x73, 0x60, 0x20, 0x28, 0x47, 0x34, 0x37, 0x30, 0x29, 0x2E, 0x0A, 0x3B,
+  0x0A, 0x3B, 0x20, 0x43, 0x6F, 0x64, 0x65, 0x73, 0x20, 0x76, 0x32, 0x20, 0x61, 0x64, 0x64, 0x73,
+  0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x61, 0x74, 0x20, 0x61, 0x72, 0x6D, 0x2C, 0x20, 0x62, 0x65,
+  0x73, 0x69, 0x64, 0x65, 0x20, 0x76, 0x31, 0x27, 0x73, 0x20, 0x22, 0x6E, 0x6F, 0x64, 0x65, 0x2D,
+  0x73, 0x74, 0x6F, 0x70, 0x70, 0x65, 0x64, 0x22, 0x2C, 0x20, 0x22, 0x6C, 0x69, 0x62, 0x72, 0x61,
+  0x72, 0x79, 0x2D, 0x65, 0x72, 0x72, 0x6F, 0x72, 0x22, 0x20, 0x61, 0x6E, 0x64, 0x0A, 0x3B, 0x20,
+  0x22, 0x62, 0x75, 0x73, 0x79, 0x22, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x6D, 0x61, 0x70, 0x70, 0x65,
+  0x64, 0x22, 0x20, 0x28, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20,
+  0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x65, 0x64, 0x20, 0x73, 0x6F, 0x6D, 0x65, 0x74, 0x68, 0x69,
+  0x6E, 0x67, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x61, 0x70, 0x70, 0x69, 0x6E, 0x67, 0x20, 0x63,
+  0x61, 0x6E, 0x6E, 0x6F, 0x74, 0x0A, 0x3B, 0x20, 0x72, 0x65, 0x70, 0x72, 0x65, 0x73, 0x65, 0x6E,
+  0x74, 0x3A, 0x20, 0x61, 0x20, 0x73, 0x68, 0x61, 0x70, 0x65, 0x20, 0x6F, 0x72, 0x20, 0x61, 0x20,
+  0x76, 0x61, 0x6C, 0x75, 0x65, 0x20, 0x69, 0x74, 0x20, 0x64, 0x6F, 0x65, 0x73, 0x20, 0x6E, 0x6F,
+  0x74, 0x20, 0x6B, 0x6E, 0x6F, 0x77, 0x3B, 0x20, 0x47, 0x34, 0x37, 0x30, 0x29, 0x2C, 0x20, 0x22,
+  0x74, 0x6F, 0x6F, 0x2D, 0x6C, 0x61, 0x72, 0x67, 0x65, 0x22, 0x20, 0x61, 0x6E, 0x64, 0x0A, 0x3B,
+  0x20, 0x22, 0x6D, 0x65, 0x74, 0x72, 0x69, 0x63, 0x73, 0x2D, 0x6F, 0x66, 0x66, 0x22, 0x20, 0x28,
+  0x60, 0x6F, 0x70, 0x65, 0x6E, 0x5F, 0x6D, 0x65, 0x74, 0x72, 0x69, 0x63, 0x73, 0x60, 0x29, 0x2C,
+  0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x65, 0x64, 0x22, 0x20,
+  0x28, 0x60, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x73, 0x60,
+  0x3A, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x0A, 0x3B, 0x20, 0x68, 0x61, 0x73,
+  0x20, 0x6E, 0x6F, 0x20, 0x42, 0x6C, 0x65, 0x6E, 0x64, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72,
+  0x61, 0x74, 0x69, 0x6F, 0x6E, 0x29, 0x2C, 0x20, 0x22, 0x62, 0x61, 0x64, 0x2D, 0x72, 0x65, 0x71,
+  0x75, 0x65, 0x73, 0x74, 0x22, 0x20, 0x28, 0x61, 0x20, 0x6C, 0x69, 0x73, 0x74, 0x20, 0x6F, 0x76,
+  0x65, 0x72, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20,
+  0x62, 0x6F, 0x75, 0x6E, 0x64, 0x2C, 0x0A, 0x3B, 0x20, 0x6F, 0x72, 0x20, 0x61, 0x20, 0x72, 0x61,
+  0x6E, 0x67, 0x65, 0x20, 0x74, 0x68, 0x61, 0x74, 0x20, 0x69, 0x73, 0x20, 0x65, 0x6D, 0x70, 0x74,
+  0x79, 0x29, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x61, 0x72, 0x6D, 0x20, 0x73, 0x74, 0x61, 0x79,
+  0x73, 0x20, 0x6F, 0x70, 0x65, 0x6E, 0x3A, 0x20, 0x61, 0x20, 0x63, 0x6F, 0x6E, 0x73, 0x75, 0x6D,
+  0x65, 0x72, 0x20, 0x74, 0x72, 0x65, 0x61, 0x74, 0x73, 0x20, 0x61, 0x6E, 0x79, 0x0A, 0x3B, 0x20,
+  0x6F, 0x74, 0x68, 0x65, 0x72, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x20, 0x61, 0x73, 0x20, 0x75, 0x6E,
+  0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x20, 0x74, 0x6F, 0x6F, 0x2E, 0x0A, 0x3B,
+  0x0A, 0x3B, 0x20, 0x42, 0x79, 0x74, 0x65, 0x73, 0x20, 0x61, 0x72, 0x65, 0x20, 0x62, 0x79, 0x74,
+  0x65, 0x73, 0x3A, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27,
+  0x73, 0x20, 0x68, 0x65, 0x78, 0x20, 0x73, 0x74, 0x72, 0x69, 0x6E, 0x67, 0x73, 0x20, 0x28, 0x68,
+  0x61, 0x73, 0x68, 0x65, 0x73, 0x2C, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x2C, 0x20, 0x69, 0x64, 0x73,
+  0x2C, 0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x73, 0x29, 0x20, 0x61, 0x72, 0x65, 0x0A, 0x3B, 0x20,
+  0x60, 0x62, 0x73, 0x74, 0x72, 0x60, 0x20, 0x68, 0x65, 0x72, 0x65, 0x2E, 0x20, 0x4B, 0x65, 0x79,
+  0x73, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x20, 0x69, 0x64, 0x73, 0x20, 0x61,
+  0x72, 0x65, 0x20, 0x33, 0x32, 0x20, 0x62, 0x79, 0x74, 0x65, 0x73, 0x2C, 0x20, 0x61, 0x73, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x67, 0x69, 0x76, 0x65,
+  0x73, 0x20, 0x74, 0x68, 0x65, 0x6D, 0x0A, 0x3B, 0x20, 0x28, 0x6C, 0x69, 0x74, 0x74, 0x6C, 0x65,
+  0x2D, 0x65, 0x6E, 0x64, 0x69, 0x61, 0x6E, 0x20, 0x66, 0x69, 0x65, 0x6C, 0x64, 0x20, 0x65, 0x6C,
+  0x65, 0x6D, 0x65, 0x6E, 0x74, 0x73, 0x20, 0x77, 0x68, 0x65, 0x72, 0x65, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x73, 0x61, 0x79, 0x73, 0x20, 0x73, 0x6F,
+  0x29, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68,
+  0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x20, 0x3D, 0x20, 0x62, 0x73, 0x74, 0x72, 0x20,
+  0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x20, 0x3D, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20,
+  0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x36, 0x34, 0x29, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x20,
+  0x3D, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x30, 0x2E,
+  0x2E, 0x35, 0x31, 0x32, 0x29, 0x0A, 0x0A, 0x3B, 0x20, 0x45, 0x61, 0x63, 0x68, 0x20, 0x6E, 0x6F,
+  0x64, 0x65, 0x20, 0x6D, 0x65, 0x74, 0x68, 0x6F, 0x64, 0x27, 0x73, 0x20, 0x73, 0x65, 0x63, 0x6F,
+  0x6E, 0x64, 0x20, 0x61, 0x72, 0x6D, 0x2C, 0x20, 0x60, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A,
+  0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x60, 0x2C,
+  0x20, 0x69, 0x73, 0x20, 0x65, 0x76, 0x65, 0x72, 0x79, 0x20, 0x65, 0x78, 0x70, 0x65, 0x63, 0x74,
+  0x65, 0x64, 0x0A, 0x3B, 0x20, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65,
+  0x20, 0x6F, 0x75, 0x74, 0x63, 0x6F, 0x6D, 0x65, 0x20, 0x6F, 0x66, 0x20, 0x69, 0x74, 0x20, 0x28,
+  0x52, 0x55, 0x4E, 0x54, 0x49, 0x4D, 0x45, 0x20, 0x6C, 0x2E, 0x36, 0x31, 0x34, 0x29, 0x2E, 0x20,
+  0x60, 0x63, 0x6F, 0x64, 0x65, 0x60, 0x20, 0x69, 0x73, 0x20, 0x6F, 0x70, 0x65, 0x6E, 0x3A, 0x20,
+  0x76, 0x31, 0x20, 0x73, 0x65, 0x6E, 0x64, 0x73, 0x0A, 0x3B, 0x20, 0x22, 0x6E, 0x6F, 0x64, 0x65,
+  0x2D, 0x73, 0x74, 0x6F, 0x70, 0x70, 0x65, 0x64, 0x22, 0x20, 0x28, 0x74, 0x68, 0x65, 0x20, 0x69,
+  0x6E, 0x6E, 0x65, 0x72, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x65, 0x6E, 0x64, 0x65, 0x64, 0x20,
+  0x62, 0x79, 0x20, 0x69, 0x74, 0x73, 0x65, 0x6C, 0x66, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x20, 0x68, 0x61, 0x73, 0x20, 0x72, 0x65, 0x70,
+  0x6F, 0x72, 0x74, 0x65, 0x64, 0x0A, 0x3B, 0x20, 0x69, 0x74, 0x73, 0x20, 0x66, 0x61, 0x69, 0x6C,
+  0x75, 0x72, 0x65, 0x2C, 0x20, 0x52, 0x55, 0x4E, 0x54, 0x49, 0x4D, 0x45, 0x20, 0x6C, 0x2E, 0x33,
+  0x36, 0x35, 0x34, 0x29, 0x2C, 0x20, 0x22, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x2D, 0x65,
+  0x72, 0x72, 0x6F, 0x72, 0x22, 0x20, 0x28, 0x61, 0x20, 0x63, 0x61, 0x6C, 0x6C, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x72, 0x65, 0x66, 0x75, 0x73, 0x65,
+  0x64, 0x29, 0x0A, 0x3B, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x22, 0x62, 0x75, 0x73, 0x79, 0x22, 0x20,
+  0x28, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20, 0x6A, 0x6F,
+  0x62, 0x20, 0x74, 0x61, 0x62, 0x6C, 0x65, 0x20, 0x69, 0x73, 0x20, 0x66, 0x75, 0x6C, 0x6C, 0x29,
+  0x2E, 0x20, 0x41, 0x20, 0x63, 0x6F, 0x6E, 0x73, 0x75, 0x6D, 0x65, 0x72, 0x20, 0x74, 0x72, 0x65,
+  0x61, 0x74, 0x73, 0x20, 0x61, 0x6E, 0x79, 0x20, 0x6F, 0x74, 0x68, 0x65, 0x72, 0x0A, 0x3B, 0x20,
+  0x63, 0x6F, 0x64, 0x65, 0x20, 0x61, 0x73, 0x20, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61,
+  0x62, 0x6C, 0x65, 0x20, 0x74, 0x6F, 0x6F, 0x2C, 0x20, 0x73, 0x6F, 0x20, 0x6C, 0x61, 0x74, 0x65,
+  0x72, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x73, 0x20, 0x6D, 0x61, 0x79, 0x20, 0x73,
+  0x65, 0x6E, 0x64, 0x20, 0x6E, 0x65, 0x77, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x73, 0x20, 0x77, 0x69,
+  0x74, 0x68, 0x6F, 0x75, 0x74, 0x0A, 0x3B, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x67, 0x69, 0x6E, 0x67,
+  0x20, 0x61, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x2E, 0x20,
+  0x60, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x60, 0x20, 0x69, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20,
+  0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20, 0x6F, 0x77, 0x6E, 0x20, 0x73, 0x68, 0x6F,
+  0x72, 0x74, 0x20, 0x74, 0x65, 0x78, 0x74, 0x2C, 0x20, 0x6E, 0x65, 0x76, 0x65, 0x72, 0x20, 0x74,
+  0x68, 0x65, 0x0A, 0x3B, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x2E, 0x20,
+  0x54, 0x68, 0x65, 0x20, 0x61, 0x72, 0x6D, 0x20, 0x69, 0x73, 0x20, 0x77, 0x72, 0x69, 0x74, 0x74,
+  0x65, 0x6E, 0x20, 0x6F, 0x75, 0x74, 0x20, 0x69, 0x6E, 0x20, 0x65, 0x61, 0x63, 0x68, 0x20, 0x72,
+  0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x2C, 0x20, 0x73, 0x69, 0x6E, 0x63, 0x65, 0x20, 0x61,
+  0x20, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x27, 0x73, 0x20, 0x61, 0x72, 0x6D, 0x73,
+  0x0A, 0x3B, 0x20, 0x61, 0x72, 0x65, 0x20, 0x6D, 0x61, 0x70, 0x73, 0x20, 0x28, 0x43, 0x4F, 0x4D,
+  0x4D, 0x49, 0x54, 0x4D, 0x45, 0x4E, 0x54, 0x20, 0xC2, 0xA7, 0x33, 0x2E, 0x31, 0x20, 0x73, 0x74,
+  0x65, 0x70, 0x20, 0x35, 0x29, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x71,
+  0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F,
+  0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73,
+  0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x76,
+  0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69,
+  0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x36, 0x34, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F,
+  0x6D, 0x6D, 0x69, 0x74, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65,
+  0x20, 0x28, 0x30, 0x2E, 0x2E, 0x36, 0x34, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65,
+  0x20, 0x28, 0x31, 0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x65, 0x65,
+  0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65,
+  0x20, 0x28, 0x31, 0x2E, 0x2E, 0x31, 0x32, 0x38, 0x29, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76,
+  0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64,
+  0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A,
+  0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x72,
+  0x79, 0x70, 0x74, 0x61, 0x72, 0x63, 0x68, 0x69, 0x61, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72,
+  0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x72, 0x79, 0x70, 0x74, 0x61, 0x72, 0x63,
+  0x68, 0x69, 0x61, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73,
+  0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20,
+  0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x22, 0x6F, 0x74, 0x68, 0x65, 0x72,
+  0x22, 0x20, 0x73, 0x74, 0x61, 0x6E, 0x64, 0x73, 0x20, 0x66, 0x6F, 0x72, 0x20, 0x61, 0x6E, 0x79,
+  0x20, 0x73, 0x74, 0x61, 0x74, 0x65, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61,
+  0x72, 0x79, 0x20, 0x61, 0x64, 0x64, 0x73, 0x2C, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x66, 0x6F, 0x72,
+  0x20, 0x69, 0x74, 0x73, 0x20, 0x4E, 0x6F, 0x74, 0x53, 0x74, 0x61, 0x72, 0x74, 0x65, 0x64, 0x2E,
+  0x0A, 0x20, 0x20, 0x6D, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x22, 0x62, 0x6F, 0x6F, 0x74, 0x73, 0x74,
+  0x72, 0x61, 0x70, 0x70, 0x69, 0x6E, 0x67, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x6F, 0x6E, 0x6C, 0x69,
+  0x6E, 0x65, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x6F, 0x74, 0x68, 0x65, 0x72, 0x22, 0x2C, 0x0A, 0x20,
+  0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69,
+  0x62, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65,
+  0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x3A,
+  0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x68, 0x65, 0x69, 0x67, 0x68,
+  0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76,
+  0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64,
+  0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A,
+  0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x65,
+  0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65,
+  0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x65, 0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F, 0x69, 0x6E, 0x66, 0x6F,
+  0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20,
+  0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20,
+  0x20, 0x63, 0x6F, 0x6E, 0x6E, 0x65, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x3A, 0x20, 0x75, 0x69,
+  0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x65, 0x6E, 0x64, 0x69, 0x6E, 0x67, 0x5F,
+  0x63, 0x6F, 0x6E, 0x6E, 0x65, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x64, 0x69, 0x73, 0x63, 0x6F, 0x76, 0x65, 0x72, 0x65,
+  0x64, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C,
+  0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A,
+  0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A,
+  0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F,
+  0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65,
+  0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x4F, 0x6E, 0x65, 0x20, 0x70,
+  0x65, 0x72, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64,
+  0x65, 0x20, 0x70, 0x72, 0x6F, 0x63, 0x65, 0x73, 0x73, 0x65, 0x64, 0x2C, 0x20, 0x69, 0x6E, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x6F, 0x72,
+  0x64, 0x65, 0x72, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x70, 0x72, 0x6F, 0x67, 0x72, 0x65, 0x73, 0x73, 0x5F, 0x65,
+  0x76, 0x65, 0x6E, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68, 0x65, 0x61, 0x64, 0x65,
+  0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x61,
+  0x72, 0x65, 0x6E, 0x74, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20,
+  0x20, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20,
+  0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x3A, 0x20, 0x75,
+  0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F,
+  0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20,
+  0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69, 0x62, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72,
+  0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69, 0x62, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A,
+  0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x2D, 0x2D,
+  0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D,
+  0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D,
+  0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D,
+  0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D,
+  0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x2D, 0x0A, 0x3B, 0x20, 0x76, 0x32, 0x20, 0x28,
+  0x73, 0x74, 0x65, 0x70, 0x4E, 0x2D, 0x35, 0x2D, 0x70, 0x6C, 0x61, 0x6E, 0x2E, 0x6D, 0x64, 0x20,
+  0xC2, 0xA7, 0x33, 0x2C, 0x20, 0xC2, 0xA7, 0x34, 0x2E, 0x32, 0x3B, 0x20, 0x47, 0x34, 0x36, 0x39,
+  0x2C, 0x20, 0x47, 0x34, 0x37, 0x30, 0x29, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x74, 0x79, 0x70,
+  0x65, 0x73, 0x20, 0x66, 0x69, 0x72, 0x73, 0x74, 0x2C, 0x20, 0x74, 0x68, 0x65, 0x6E, 0x20, 0x74,
+  0x68, 0x65, 0x20, 0x72, 0x65, 0x61, 0x64, 0x73, 0x2C, 0x0A, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x6E,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x73, 0x2E, 0x0A, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x20, 0x3D, 0x20,
+  0x62, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x20, 0x3D, 0x20, 0x62,
+  0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x20,
+  0x3D, 0x20, 0x62, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x0A,
+  0x0A, 0x3B, 0x20, 0x41, 0x20, 0x72, 0x65, 0x61, 0x64, 0x20, 0x6F, 0x66, 0x20, 0x61, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x2C, 0x20, 0x61, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74,
+  0x69, 0x6F, 0x6E, 0x2C, 0x20, 0x69, 0x74, 0x73, 0x20, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x73, 0x20,
+  0x6F, 0x72, 0x20, 0x61, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x20, 0x74, 0x68, 0x61,
+  0x74, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x64, 0x6F, 0x65, 0x73, 0x0A,
+  0x3B, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x68, 0x6F, 0x6C, 0x64, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65,
+  0x72, 0x73, 0x20, 0x60, 0x6E, 0x6F, 0x74, 0x2D, 0x66, 0x6F, 0x75, 0x6E, 0x64, 0x60, 0x2C, 0x20,
+  0x6E, 0x6F, 0x74, 0x20, 0x60, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65,
+  0x60, 0x3A, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x61, 0x6E, 0x73, 0x77,
+  0x65, 0x72, 0x65, 0x64, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x66, 0x6F, 0x72, 0x6B, 0x5F, 0x64, 0x69, 0x67, 0x65, 0x73, 0x74, 0x5F, 0x72, 0x65,
+  0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x66, 0x6F, 0x72, 0x6B, 0x5F, 0x64, 0x69, 0x67, 0x65,
+  0x73, 0x74, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A,
+  0x20, 0x20, 0x66, 0x6F, 0x72, 0x6B, 0x5F, 0x64, 0x69, 0x67, 0x65, 0x73, 0x74, 0x3A, 0x20, 0x62,
+  0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x2C, 0x0A, 0x7D, 0x20,
+  0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75,
+  0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63,
+  0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F,
+  0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x65, 0x72, 0x61, 0x5F, 0x74, 0x69, 0x6D, 0x69, 0x6E, 0x67, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x65, 0x72, 0x61, 0x20, 0x73, 0x74, 0x61, 0x72, 0x74, 0x73, 0x20, 0x61, 0x74, 0x0A,
+  0x20, 0x20, 0x66, 0x69, 0x72, 0x73, 0x74, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75,
+  0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x5F, 0x64, 0x75,
+  0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x6D, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36,
+  0x34, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x73, 0x5F, 0x70, 0x65, 0x72, 0x5F, 0x65,
+  0x70, 0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74, 0x69, 0x6D, 0x65,
+  0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20,
+  0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74,
+  0x69, 0x6D, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73,
+  0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20,
+  0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x73, 0x65, 0x63, 0x6F, 0x6E, 0x64,
+  0x73, 0x20, 0x73, 0x69, 0x6E, 0x63, 0x65, 0x20, 0x74, 0x68, 0x65, 0x20, 0x55, 0x6E, 0x69, 0x78,
+  0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x0A, 0x20, 0x20, 0x67, 0x65, 0x6E, 0x65, 0x73, 0x69, 0x73,
+  0x5F, 0x74, 0x69, 0x6D, 0x65, 0x3A, 0x20, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20,
+  0x63, 0x75, 0x72, 0x72, 0x65, 0x6E, 0x74, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69,
+  0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x75, 0x72, 0x72, 0x65, 0x6E, 0x74, 0x5F,
+  0x65, 0x70, 0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20,
+  0x20, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x27, 0x73, 0x20, 0x65,
+  0x72, 0x61, 0x73, 0x2C, 0x20, 0x69, 0x6E, 0x20, 0x6F, 0x72, 0x64, 0x65, 0x72, 0x2C, 0x20, 0x61,
+  0x74, 0x20, 0x6C, 0x65, 0x61, 0x73, 0x74, 0x20, 0x6F, 0x6E, 0x65, 0x3A, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x66, 0x69, 0x72, 0x73, 0x74, 0x20, 0x73, 0x74, 0x61, 0x72, 0x74, 0x73, 0x20, 0x61, 0x74,
+  0x20, 0x67, 0x65, 0x6E, 0x65, 0x73, 0x69, 0x73, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x61, 0x6E,
+  0x64, 0x20, 0x61, 0x6E, 0x20, 0x65, 0x72, 0x61, 0x27, 0x73, 0x20, 0x70, 0x6F, 0x73, 0x69, 0x74,
+  0x69, 0x6F, 0x6E, 0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x73, 0x74, 0x20,
+  0x69, 0x73, 0x20, 0x69, 0x74, 0x73, 0x20, 0x6E, 0x75, 0x6D, 0x62, 0x65, 0x72, 0x2E, 0x0A, 0x20,
+  0x20, 0x65, 0x72, 0x61, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x65, 0x72, 0x61, 0x5F, 0x74, 0x69, 0x6D, 0x69, 0x6E, 0x67, 0x5D,
+  0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73,
+  0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C,
+  0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73,
+  0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72,
+  0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20,
+  0x64, 0x65, 0x70, 0x6C, 0x6F, 0x79, 0x6D, 0x65, 0x6E, 0x74, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E,
+  0x6F, 0x64, 0x65, 0x20, 0x77, 0x61, 0x73, 0x20, 0x73, 0x74, 0x61, 0x72, 0x74, 0x65, 0x64, 0x20,
+  0x77, 0x69, 0x74, 0x68, 0x20, 0x28, 0x49, 0x31, 0x32, 0x37, 0x29, 0x2E, 0x20, 0x54, 0x68, 0x65,
+  0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x64, 0x65, 0x73, 0x63, 0x72, 0x69, 0x62,
+  0x65, 0x73, 0x20, 0x69, 0x74, 0x0A, 0x3B, 0x20, 0x66, 0x6F, 0x72, 0x20, 0x65, 0x61, 0x63, 0x68,
+  0x20, 0x63, 0x61, 0x6C, 0x6C, 0x2C, 0x20, 0x66, 0x72, 0x6F, 0x6D, 0x20, 0x74, 0x68, 0x65, 0x20,
+  0x64, 0x65, 0x70, 0x6C, 0x6F, 0x79, 0x6D, 0x65, 0x6E, 0x74, 0x20, 0x74, 0x68, 0x65, 0x20, 0x73,
+  0x74, 0x61, 0x72, 0x74, 0x20, 0x72, 0x65, 0x61, 0x64, 0x3A, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D,
+  0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20, 0x63, 0x68, 0x65, 0x63, 0x6B, 0x65, 0x64, 0x20,
+  0x63, 0x6F, 0x70, 0x79, 0x0A, 0x3B, 0x20, 0x77, 0x68, 0x65, 0x6E, 0x20, 0x60, 0x64, 0x65, 0x70,
+  0x6C, 0x6F, 0x79, 0x6D, 0x65, 0x6E, 0x74, 0x2E, 0x73, 0x68, 0x61, 0x32, 0x35, 0x36, 0x60, 0x20,
+  0x69, 0x73, 0x20, 0x73, 0x65, 0x74, 0x2C, 0x20, 0x74, 0x68, 0x65, 0x20, 0x66, 0x69, 0x6C, 0x65,
+  0x20, 0x60, 0x64, 0x65, 0x70, 0x6C, 0x6F, 0x79, 0x6D, 0x65, 0x6E, 0x74, 0x2E, 0x66, 0x69, 0x6C,
+  0x65, 0x60, 0x20, 0x6E, 0x61, 0x6D, 0x65, 0x73, 0x20, 0x6F, 0x74, 0x68, 0x65, 0x72, 0x77, 0x69,
+  0x73, 0x65, 0x0A, 0x3B, 0x20, 0x28, 0x61, 0x73, 0x20, 0x74, 0x68, 0x61, 0x74, 0x20, 0x66, 0x69,
+  0x6C, 0x65, 0x20, 0x69, 0x73, 0x20, 0x61, 0x74, 0x20, 0x74, 0x68, 0x65, 0x20, 0x63, 0x61, 0x6C,
+  0x6C, 0x29, 0x2C, 0x20, 0x74, 0x68, 0x65, 0x20, 0x62, 0x75, 0x69, 0x6C, 0x74, 0x2D, 0x69, 0x6E,
+  0x20, 0x6F, 0x6E, 0x65, 0x20, 0x77, 0x68, 0x65, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x63, 0x6F,
+  0x6E, 0x66, 0x69, 0x67, 0x75, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x6E, 0x61, 0x6D, 0x65,
+  0x73, 0x0A, 0x3B, 0x20, 0x6E, 0x6F, 0x6E, 0x65, 0x3B, 0x20, 0x6E, 0x65, 0x76, 0x65, 0x72, 0x20,
+  0x66, 0x72, 0x6F, 0x6D, 0x20, 0x74, 0x68, 0x65, 0x20, 0x65, 0x6E, 0x76, 0x69, 0x72, 0x6F, 0x6E,
+  0x6D, 0x65, 0x6E, 0x74, 0x2E, 0x20, 0x60, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x69, 0x64, 0x60,
+  0x20, 0x69, 0x73, 0x20, 0x60, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x60, 0x27,
+  0x73, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x70, 0x72, 0x6F, 0x74, 0x6F, 0x63, 0x6F, 0x6C, 0x0A,
+  0x3B, 0x20, 0x6E, 0x61, 0x6D, 0x65, 0x73, 0x20, 0x61, 0x72, 0x65, 0x20, 0x74, 0x68, 0x6F, 0x73,
+  0x65, 0x20, 0x69, 0x6E, 0x20, 0x66, 0x6F, 0x72, 0x63, 0x65, 0x20, 0x77, 0x68, 0x65, 0x6E, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x63, 0x61, 0x6C, 0x6C, 0x20, 0x69, 0x73, 0x20, 0x61, 0x6E, 0x73, 0x77,
+  0x65, 0x72, 0x65, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x2C, 0x20, 0x63, 0x72, 0x79,
+  0x70, 0x74, 0x61, 0x72, 0x63, 0x68, 0x69, 0x61, 0x2C, 0x0A, 0x3B, 0x20, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x20, 0x73, 0x79, 0x6E, 0x63, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x6D, 0x65, 0x6D, 0x70, 0x6F,
+  0x6F, 0x6C, 0x20, 0x66, 0x6F, 0x6C, 0x6C, 0x6F, 0x77, 0x20, 0x74, 0x68, 0x65, 0x20, 0x66, 0x6F,
+  0x72, 0x6B, 0x20, 0x64, 0x69, 0x67, 0x65, 0x73, 0x74, 0x20, 0x6F, 0x66, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x65, 0x72, 0x61, 0x20, 0x74, 0x68, 0x65, 0x20, 0x77, 0x61, 0x6C, 0x6C, 0x20, 0x63, 0x6C,
+  0x6F, 0x63, 0x6B, 0x20, 0x69, 0x73, 0x0A, 0x3B, 0x20, 0x69, 0x6E, 0x2C, 0x20, 0x6B, 0x61, 0x64,
+  0x65, 0x6D, 0x6C, 0x69, 0x61, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x69, 0x64, 0x65, 0x6E, 0x74, 0x69,
+  0x66, 0x79, 0x20, 0x74, 0x68, 0x65, 0x20, 0x67, 0x65, 0x6E, 0x65, 0x73, 0x69, 0x73, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x70, 0x72, 0x6F, 0x74, 0x6F, 0x63, 0x6F, 0x6C, 0x5F, 0x6E, 0x61, 0x6D, 0x65, 0x73, 0x20,
+  0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74,
+  0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29,
+  0x2C, 0x0A, 0x20, 0x20, 0x63, 0x72, 0x79, 0x70, 0x74, 0x61, 0x72, 0x63, 0x68, 0x69, 0x61, 0x3A,
+  0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E,
+  0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x6B, 0x61, 0x64, 0x65, 0x6D, 0x6C, 0x69, 0x61,
+  0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E,
+  0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x69, 0x64, 0x65, 0x6E, 0x74, 0x69, 0x66,
+  0x79, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31,
+  0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F,
+  0x73, 0x79, 0x6E, 0x63, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65,
+  0x20, 0x28, 0x31, 0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x6D, 0x65, 0x6D,
+  0x70, 0x6F, 0x6F, 0x6C, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65,
+  0x20, 0x28, 0x31, 0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x64, 0x65, 0x70, 0x6C, 0x6F, 0x79, 0x6D,
+  0x65, 0x6E, 0x74, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74,
+  0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x64, 0x65, 0x70, 0x6C, 0x6F, 0x79, 0x6D, 0x65, 0x6E, 0x74, 0x5F, 0x69, 0x6E, 0x66,
+  0x6F, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20,
+  0x20, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20,
+  0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x32, 0x35, 0x36, 0x29, 0x2C, 0x0A,
+  0x20, 0x20, 0x3B, 0x20, 0x73, 0x65, 0x63, 0x6F, 0x6E, 0x64, 0x73, 0x20, 0x73, 0x69, 0x6E, 0x63,
+  0x65, 0x20, 0x74, 0x68, 0x65, 0x20, 0x55, 0x6E, 0x69, 0x78, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68,
+  0x0A, 0x20, 0x20, 0x67, 0x65, 0x6E, 0x65, 0x73, 0x69, 0x73, 0x5F, 0x74, 0x69, 0x6D, 0x65, 0x3A,
+  0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69,
+  0x6F, 0x6E, 0x0A, 0x20, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x5F, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F,
+  0x6E, 0x3A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31,
+  0x2E, 0x2E, 0x36, 0x34, 0x29, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x72, 0x6F, 0x74, 0x6F, 0x63, 0x6F,
+  0x6C, 0x5F, 0x6E, 0x61, 0x6D, 0x65, 0x73, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x70, 0x72, 0x6F, 0x74, 0x6F, 0x63, 0x6F, 0x6C, 0x5F, 0x6E, 0x61, 0x6D,
+  0x65, 0x73, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74,
   0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65,
   0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
   0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65,
   0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
-  0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x4F, 0x6E,
-  0x65, 0x20, 0x70, 0x65, 0x72, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x65, 0x20,
-  0x6E, 0x6F, 0x64, 0x65, 0x20, 0x70, 0x72, 0x6F, 0x63, 0x65, 0x73, 0x73, 0x65, 0x64, 0x2C, 0x20,
-  0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73,
-  0x20, 0x6F, 0x72, 0x64, 0x65, 0x72, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
-  0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x5F, 0x70, 0x72, 0x6F, 0x67, 0x72, 0x65, 0x73,
-  0x73, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68, 0x65,
-  0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
-  0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20,
-  0x20, 0x70, 0x61, 0x72, 0x65, 0x6E, 0x74, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x60, 0x6F,
+  0x70, 0x65, 0x6E, 0x5F, 0x6D, 0x65, 0x74, 0x72, 0x69, 0x63, 0x73, 0x60, 0x20, 0x28, 0x47, 0x34,
+  0x37, 0x30, 0x2C, 0x20, 0x61, 0x20, 0x72, 0x65, 0x63, 0x6F, 0x72, 0x64, 0x65, 0x64, 0x20, 0x65,
+  0x78, 0x63, 0x65, 0x70, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x74, 0x6F, 0x20, 0x44, 0x32, 0x30, 0x20,
+  0x28, 0x63, 0x29, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x74, 0x6F, 0x20, 0x74, 0x68, 0x65, 0x20, 0x72,
+  0x75, 0x6C, 0x65, 0x20, 0x6F, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x6C, 0x69, 0x62,
+  0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x74, 0x65, 0x78, 0x74, 0x29, 0x3A, 0x20, 0x6F, 0x6E,
+  0x65, 0x20, 0x4F, 0x70, 0x65, 0x6E, 0x4D, 0x65, 0x74, 0x72, 0x69, 0x63, 0x73, 0x20, 0x64, 0x6F,
+  0x63, 0x75, 0x6D, 0x65, 0x6E, 0x74, 0x2C, 0x20, 0x77, 0x68, 0x6F, 0x6C, 0x65, 0x2C, 0x20, 0x61,
+  0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x72, 0x65,
+  0x6E, 0x64, 0x65, 0x72, 0x73, 0x0A, 0x3B, 0x20, 0x69, 0x74, 0x2E, 0x20, 0x4F, 0x76, 0x65, 0x72,
+  0x20, 0x32, 0x35, 0x36, 0x20, 0x4B, 0x69, 0x42, 0x20, 0x74, 0x68, 0x65, 0x20, 0x63, 0x61, 0x6C,
+  0x6C, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x73, 0x20, 0x60, 0x75, 0x6E, 0x61, 0x76, 0x61,
+  0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x60, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x22, 0x74, 0x6F,
+  0x6F, 0x2D, 0x6C, 0x61, 0x72, 0x67, 0x65, 0x22, 0x2C, 0x20, 0x6E, 0x65, 0x76, 0x65, 0x72, 0x20,
+  0x61, 0x0A, 0x3B, 0x20, 0x63, 0x75, 0x74, 0x20, 0x64, 0x6F, 0x63, 0x75, 0x6D, 0x65, 0x6E, 0x74,
+  0x2E, 0x20, 0x57, 0x69, 0x74, 0x68, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61,
+  0x72, 0x79, 0x27, 0x73, 0x20, 0x6D, 0x65, 0x74, 0x72, 0x69, 0x63, 0x73, 0x20, 0x6F, 0x66, 0x66,
+  0x20, 0x69, 0x74, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x73, 0x20, 0x22, 0x6D, 0x65, 0x74,
+  0x72, 0x69, 0x63, 0x73, 0x2D, 0x6F, 0x66, 0x66, 0x22, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6F, 0x70, 0x65, 0x6E, 0x5F, 0x6D, 0x65, 0x74, 0x72, 0x69,
+  0x63, 0x73, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6F, 0x70, 0x65, 0x6E,
+  0x5F, 0x6D, 0x65, 0x74, 0x72, 0x69, 0x63, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73,
+  0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20,
+  0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x65, 0x78, 0x74, 0x3A, 0x20, 0x74, 0x73,
+  0x74, 0x72, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74,
+  0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65,
+  0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65,
+  0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x54, 0x68,
+  0x65, 0x20, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x2E, 0x20, 0x60, 0x74, 0x69, 0x70, 0x60, 0x2C,
+  0x20, 0x77, 0x68, 0x65, 0x6E, 0x20, 0x67, 0x69, 0x76, 0x65, 0x6E, 0x2C, 0x20, 0x69, 0x73, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x72, 0x65,
+  0x61, 0x64, 0x20, 0x69, 0x73, 0x20, 0x6D, 0x61, 0x64, 0x65, 0x20, 0x61, 0x74, 0x3B, 0x20, 0x61,
+  0x62, 0x73, 0x65, 0x6E, 0x74, 0x2C, 0x0A, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64,
+  0x75, 0x6C, 0x65, 0x20, 0x72, 0x65, 0x61, 0x64, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F,
+  0x64, 0x65, 0x27, 0x73, 0x20, 0x74, 0x69, 0x70, 0x20, 0x66, 0x69, 0x72, 0x73, 0x74, 0x2E, 0x20,
+  0x60, 0x62, 0x61, 0x6C, 0x61, 0x6E, 0x63, 0x65, 0x60, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x60, 0x77,
+  0x61, 0x6C, 0x6C, 0x65, 0x74, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x60, 0x20, 0x6E, 0x61, 0x6D,
+  0x65, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68,
+  0x65, 0x79, 0x20, 0x72, 0x65, 0x61, 0x64, 0x20, 0x61, 0x74, 0x20, 0x28, 0x49, 0x31, 0x33, 0x30,
+  0x20, 0x5B, 0x49, 0x4D, 0x50, 0x4C, 0x5D, 0x29, 0x2E, 0x0A, 0x3B, 0x0A, 0x3B, 0x20, 0x41, 0x20,
+  0x62, 0x61, 0x6C, 0x61, 0x6E, 0x63, 0x65, 0x20, 0x6F, 0x72, 0x20, 0x61, 0x20, 0x6C, 0x69, 0x73,
+  0x74, 0x20, 0x6F, 0x66, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x20, 0x69, 0x73, 0x20, 0x77, 0x68,
+  0x61, 0x74, 0x20, 0x74, 0x68, 0x65, 0x20, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x20, 0x68, 0x61,
+  0x73, 0x20, 0x69, 0x6E, 0x64, 0x65, 0x78, 0x65, 0x64, 0x20, 0x66, 0x6F, 0x72, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x61, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x0A, 0x3B, 0x20, 0x61, 0x74, 0x20, 0x74,
+  0x68, 0x61, 0x74, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x77,
+  0x61, 0x6C, 0x6C, 0x65, 0x74, 0x20, 0x69, 0x6E, 0x64, 0x65, 0x78, 0x65, 0x73, 0x20, 0x61, 0x20,
+  0x6B, 0x65, 0x79, 0x27, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x20, 0x66, 0x72, 0x6F, 0x6D,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x65, 0x64, 0x67, 0x65, 0x72, 0x20, 0x61, 0x74, 0x20, 0x69,
+  0x74, 0x73, 0x20, 0x66, 0x69, 0x72, 0x73, 0x74, 0x0A, 0x3B, 0x20, 0x73, 0x74, 0x61, 0x72, 0x74,
+  0x20, 0x6F, 0x6E, 0x6C, 0x79, 0x3A, 0x20, 0x66, 0x6F, 0x72, 0x20, 0x61, 0x20, 0x6B, 0x65, 0x79,
+  0x20, 0x61, 0x64, 0x64, 0x65, 0x64, 0x20, 0x74, 0x6F, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F,
+  0x64, 0x65, 0x27, 0x73, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x20, 0x61, 0x66, 0x74, 0x65, 0x72, 0x20,
+  0x74, 0x68, 0x61, 0x74, 0x2C, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x20,
+  0x69, 0x74, 0x0A, 0x3B, 0x20, 0x72, 0x65, 0x63, 0x65, 0x69, 0x76, 0x65, 0x64, 0x20, 0x62, 0x65,
+  0x66, 0x6F, 0x72, 0x65, 0x20, 0x74, 0x68, 0x65, 0x20, 0x73, 0x74, 0x61, 0x72, 0x74, 0x20, 0x74,
+  0x68, 0x61, 0x74, 0x20, 0x66, 0x69, 0x72, 0x73, 0x74, 0x20, 0x6C, 0x6F, 0x61, 0x64, 0x65, 0x64,
+  0x20, 0x69, 0x74, 0x20, 0x61, 0x72, 0x65, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x63, 0x6F, 0x75, 0x6E,
+  0x74, 0x65, 0x64, 0x2E, 0x0A, 0x3B, 0x0A, 0x3B, 0x20, 0x41, 0x6E, 0x20, 0x61, 0x64, 0x64, 0x72,
+  0x65, 0x73, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x20, 0x68,
+  0x6F, 0x6C, 0x64, 0x73, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x6E, 0x6F, 0x20, 0x6E, 0x6F, 0x74,
+  0x65, 0x73, 0x20, 0x61, 0x74, 0x20, 0x74, 0x68, 0x61, 0x74, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x20, 0x72, 0x65, 0x61, 0x64, 0x73, 0x20, 0x61, 0x20, 0x62, 0x61, 0x6C, 0x61, 0x6E, 0x63, 0x65,
+  0x20, 0x6F, 0x66, 0x20, 0x30, 0x0A, 0x3B, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x6E, 0x6F, 0x20, 0x6E,
+  0x6F, 0x74, 0x65, 0x73, 0x2E, 0x20, 0x41, 0x6E, 0x20, 0x61, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x20, 0x64, 0x6F, 0x65, 0x73,
+  0x20, 0x6E, 0x6F, 0x74, 0x20, 0x68, 0x6F, 0x6C, 0x64, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72,
+  0x73, 0x20, 0x60, 0x6E, 0x6F, 0x74, 0x2D, 0x66, 0x6F, 0x75, 0x6E, 0x64, 0x60, 0x2C, 0x20, 0x61,
+  0x73, 0x20, 0x61, 0x0A, 0x3B, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x65, 0x20,
+  0x6E, 0x6F, 0x64, 0x65, 0x20, 0x64, 0x6F, 0x65, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x68, 0x6F,
+  0x6C, 0x64, 0x20, 0x64, 0x6F, 0x65, 0x73, 0x3A, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64,
+  0x65, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x65, 0x64, 0x2C, 0x20, 0x61, 0x6E, 0x64, 0x20,
+  0x61, 0x73, 0x6B, 0x69, 0x6E, 0x67, 0x20, 0x61, 0x67, 0x61, 0x69, 0x6E, 0x20, 0x64, 0x6F, 0x65,
+  0x73, 0x0A, 0x3B, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x68, 0x65, 0x6C, 0x70, 0x20, 0x75, 0x6E, 0x74,
+  0x69, 0x6C, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6B, 0x65, 0x79, 0x20, 0x69, 0x73, 0x20, 0x61, 0x64,
+  0x64, 0x65, 0x64, 0x2E, 0x20, 0x41, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x64, 0x6F, 0x65, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x68,
+  0x6F, 0x6C, 0x64, 0x20, 0x67, 0x69, 0x76, 0x65, 0x6E, 0x20, 0x61, 0x73, 0x0A, 0x3B, 0x20, 0x60,
+  0x74, 0x69, 0x70, 0x60, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x73, 0x20, 0x60, 0x75, 0x6E,
+  0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x60, 0x20, 0x28, 0x74, 0x68, 0x65, 0x20,
+  0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x72, 0x65, 0x66, 0x75, 0x73, 0x65, 0x73, 0x20,
+  0x69, 0x74, 0x29, 0x2C, 0x20, 0x6E, 0x65, 0x76, 0x65, 0x72, 0x20, 0x30, 0x2E, 0x0A, 0x0A, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x6E, 0x6F, 0x77, 0x6E, 0x5F,
+  0x61, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x65, 0x73, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73,
+  0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x6B, 0x6E, 0x6F, 0x77, 0x6E, 0x5F, 0x61, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73,
+  0x65, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A,
+  0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x27, 0x73,
+  0x20, 0x70, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x0A, 0x20, 0x20, 0x61,
+  0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x65, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x5D, 0x2C, 0x0A, 0x7D, 0x20,
+  0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75,
+  0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63,
+  0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F,
+  0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x62, 0x61, 0x6C, 0x61, 0x6E, 0x63, 0x65, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74,
+  0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x61, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A,
+  0x20, 0x20, 0x3F, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x61, 0x6C,
+  0x61, 0x6E, 0x63, 0x65, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20,
+  0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22,
+  0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x62, 0x61, 0x6C, 0x61, 0x6E, 0x63, 0x65, 0x20, 0x77, 0x61, 0x73, 0x20,
+  0x72, 0x65, 0x61, 0x64, 0x20, 0x61, 0x74, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72,
+  0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x62, 0x61, 0x6C, 0x61, 0x6E, 0x63, 0x65, 0x3A, 0x20,
+  0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x66, 0x6F, 0x75,
+  0x6E, 0x64, 0x22, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61,
+  0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C,
+  0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72,
+  0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x5F, 0x6E,
+  0x6F, 0x74, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64,
+  0x2C, 0x0A, 0x20, 0x20, 0x76, 0x61, 0x6C, 0x75, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36,
+  0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x5F, 0x72, 0x65,
+  0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x61, 0x64, 0x64, 0x72,
+  0x65, 0x73, 0x73, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F,
+  0x69, 0x64, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x5F, 0x72,
+  0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74,
+  0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69,
+  0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65,
+  0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x61, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x27, 0x73, 0x20, 0x73, 0x70, 0x65, 0x6E, 0x64,
+  0x61, 0x62, 0x6C, 0x65, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x20, 0x61, 0x74, 0x20, 0x60, 0x74,
+  0x69, 0x70, 0x60, 0x0A, 0x20, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x77, 0x61, 0x6C, 0x6C, 0x65,
+  0x74, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x5D, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x66, 0x6F,
+  0x75, 0x6E, 0x64, 0x22, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74,
+  0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62,
+  0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20,
+  0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F,
+  0x61, 0x67, 0x65, 0x64, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E,
+  0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x76, 0x61, 0x6C, 0x75, 0x65, 0x3A,
+  0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x77, 0x61, 0x6C, 0x6C, 0x65, 0x74, 0x20, 0x61, 0x64, 0x64, 0x72, 0x65, 0x73, 0x73, 0x20,
+  0x68, 0x6F, 0x6C, 0x64, 0x69, 0x6E, 0x67, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x74, 0x65,
+  0x0A, 0x20, 0x20, 0x70, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x5F, 0x6B, 0x65, 0x79, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61,
+  0x64, 0x65, 0x72, 0x5F, 0x61, 0x67, 0x65, 0x64, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x5F, 0x72,
+  0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x74,
+  0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68,
+  0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x61,
+  0x67, 0x65, 0x64, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E,
+  0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A,
+  0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F,
+  0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x77, 0x61, 0x6C, 0x6C,
+  0x65, 0x74, 0x27, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x20, 0x69, 0x6E, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x27, 0x73, 0x20, 0x61, 0x67, 0x65, 0x64, 0x20, 0x73,
+  0x6E, 0x61, 0x70, 0x73, 0x68, 0x6F, 0x74, 0x3A, 0x20, 0x61, 0x6E, 0x20, 0x65, 0x6D, 0x70, 0x74,
+  0x79, 0x20, 0x6C, 0x69, 0x73, 0x74, 0x20, 0x6D, 0x65, 0x61, 0x6E, 0x73, 0x20, 0x74, 0x68, 0x65,
+  0x0A, 0x20, 0x20, 0x3B, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x63, 0x61, 0x6E, 0x6E, 0x6F, 0x74,
+  0x20, 0x6C, 0x65, 0x61, 0x64, 0x20, 0x61, 0x74, 0x20, 0x60, 0x74, 0x69, 0x70, 0x60, 0x2E, 0x0A,
+  0x20, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x61, 0x67,
+  0x65, 0x64, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x61, 0x63,
+  0x72, 0x6F, 0x73, 0x73, 0x20, 0x60, 0x6E, 0x6F, 0x74, 0x65, 0x73, 0x60, 0x2C, 0x20, 0x73, 0x61,
+  0x74, 0x75, 0x72, 0x61, 0x74, 0x69, 0x6E, 0x67, 0x0A, 0x20, 0x20, 0x74, 0x6F, 0x74, 0x61, 0x6C,
+  0x5F, 0x76, 0x61, 0x6C, 0x75, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A,
+  0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20,
+  0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20,
+  0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61,
+  0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65, 0x5F, 0x76, 0x6F, 0x75,
+  0x63, 0x68, 0x65, 0x72, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x6D, 0x6D, 0x69,
+  0x74, 0x6D, 0x65, 0x6E, 0x74, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x6E, 0x75, 0x6C, 0x6C, 0x69, 0x66,
+  0x69, 0x65, 0x72, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65, 0x5F, 0x76, 0x6F,
+  0x75, 0x63, 0x68, 0x65, 0x72, 0x73, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
   0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64,
-  0x2C, 0x0A, 0x20, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34,
-  0x2C, 0x0A, 0x20, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73,
-  0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x3A,
+  0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65, 0x5F, 0x76, 0x6F, 0x75, 0x63, 0x68, 0x65,
+  0x72, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A,
+  0x20, 0x20, 0x74, 0x69, 0x70, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x76,
+  0x6F, 0x75, 0x63, 0x68, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65,
+  0x5F, 0x76, 0x6F, 0x75, 0x63, 0x68, 0x65, 0x72, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x57,
+  0x68, 0x61, 0x74, 0x20, 0x6F, 0x6E, 0x65, 0x20, 0x76, 0x6F, 0x75, 0x63, 0x68, 0x65, 0x72, 0x20,
+  0x70, 0x61, 0x79, 0x73, 0x20, 0x61, 0x74, 0x20, 0x60, 0x74, 0x69, 0x70, 0x60, 0x3A, 0x20, 0x61,
+  0x20, 0x73, 0x6E, 0x61, 0x70, 0x73, 0x68, 0x6F, 0x74, 0x2C, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x61,
+  0x20, 0x70, 0x72, 0x6F, 0x6D, 0x69, 0x73, 0x65, 0x2E, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x77, 0x61,
+  0x72, 0x64, 0x5F, 0x61, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36,
+  0x34, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x60, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x61,
+  0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x60, 0x20, 0x74, 0x69, 0x6D, 0x65, 0x73, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x76, 0x6F, 0x75, 0x63, 0x68, 0x65, 0x72, 0x73, 0x27, 0x20, 0x63, 0x6F, 0x75, 0x6E, 0x74,
+  0x0A, 0x20, 0x20, 0x74, 0x6F, 0x74, 0x61, 0x6C, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62,
+  0x6C, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20,
+  0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61,
+  0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64,
+  0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F,
+  0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C,
+  0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x50, 0x6F, 0x57, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D,
+  0x5F, 0x74, 0x61, 0x72, 0x67, 0x65, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x70, 0x75,
+  0x62, 0x6C, 0x69, 0x63, 0x5F, 0x6B, 0x65, 0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x68, 0x72, 0x65,
+  0x73, 0x68, 0x6F, 0x6C, 0x64, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20,
+  0x20, 0x3B, 0x20, 0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x3A, 0x20, 0x74, 0x68, 0x65, 0x20, 0x77,
+  0x61, 0x6C, 0x6C, 0x65, 0x74, 0x20, 0x63, 0x6F, 0x75, 0x6C, 0x64, 0x20, 0x6E, 0x6F, 0x74, 0x20,
+  0x62, 0x65, 0x20, 0x72, 0x65, 0x61, 0x64, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x62, 0x61, 0x6C, 0x61,
+  0x6E, 0x63, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74, 0x69, 0x63, 0x6B, 0x5F,
+  0x75, 0x6E, 0x69, 0x74, 0x20, 0x3D, 0x20, 0x22, 0x73, 0x65, 0x63, 0x6F, 0x6E, 0x64, 0x73, 0x22,
+  0x20, 0x2F, 0x20, 0x22, 0x73, 0x6C, 0x6F, 0x74, 0x73, 0x22, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F, 0x61, 0x75, 0x74, 0x6F, 0x5F,
+  0x63, 0x6C, 0x61, 0x69, 0x6D, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x61, 0x72, 0x6D, 0x65,
+  0x64, 0x3A, 0x20, 0x62, 0x6F, 0x6F, 0x6C, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x70, 0x65, 0x72, 0x69, 0x6F, 0x64, 0x20, 0x62, 0x65, 0x74, 0x77, 0x65, 0x65, 0x6E, 0x20,
+  0x63, 0x6C, 0x61, 0x69, 0x6D, 0x20, 0x61, 0x74, 0x74, 0x65, 0x6D, 0x70, 0x74, 0x73, 0x2C, 0x20,
+  0x69, 0x6E, 0x20, 0x60, 0x74, 0x69, 0x63, 0x6B, 0x5F, 0x75, 0x6E, 0x69, 0x74, 0x60, 0x0A, 0x20,
+  0x20, 0x74, 0x69, 0x63, 0x6B, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20,
+  0x20, 0x74, 0x69, 0x63, 0x6B, 0x5F, 0x75, 0x6E, 0x69, 0x74, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74, 0x69, 0x63, 0x6B, 0x5F, 0x75, 0x6E, 0x69, 0x74,
+  0x2C, 0x0A, 0x20, 0x20, 0x74, 0x61, 0x72, 0x67, 0x65, 0x74, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F, 0x63,
+  0x6C, 0x61, 0x69, 0x6D, 0x5F, 0x74, 0x61, 0x72, 0x67, 0x65, 0x74, 0x5D, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F,
+  0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D,
+  0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x70, 0x6F, 0x77, 0x5F, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F,
+  0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73,
+  0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x6D, 0x69, 0x6E, 0x69, 0x6E, 0x67,
+  0x3A, 0x20, 0x62, 0x6F, 0x6F, 0x6C, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64,
+  0x73, 0x5F, 0x65, 0x6E, 0x61, 0x62, 0x6C, 0x65, 0x64, 0x3A, 0x20, 0x62, 0x6F, 0x6F, 0x6C, 0x2C,
+  0x0A, 0x20, 0x20, 0x61, 0x75, 0x74, 0x6F, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F, 0x61, 0x75,
+  0x74, 0x6F, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61,
+  0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65,
+  0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77,
+  0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72,
+  0x64, 0x73, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F,
+  0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64,
+  0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20,
+  0x20, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65, 0x5F, 0x74, 0x69, 0x63, 0x6B, 0x65,
+  0x74, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20,
+  0x66, 0x6F, 0x72, 0x20, 0x65, 0x61, 0x63, 0x68, 0x20, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x61, 0x62,
+  0x6C, 0x65, 0x20, 0x74, 0x69, 0x63, 0x6B, 0x65, 0x74, 0x2C, 0x20, 0x74, 0x68, 0x65, 0x20, 0x73,
+  0x6C, 0x6F, 0x74, 0x73, 0x20, 0x69, 0x74, 0x20, 0x73, 0x74, 0x61, 0x79, 0x73, 0x20, 0x63, 0x6C,
+  0x61, 0x69, 0x6D, 0x61, 0x62, 0x6C, 0x65, 0x0A, 0x20, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x73, 0x5F,
+  0x75, 0x6E, 0x74, 0x69, 0x6C, 0x5F, 0x65, 0x78, 0x70, 0x69, 0x72, 0x79, 0x3A, 0x20, 0x5B, 0x2A,
+  0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x5D, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61,
+  0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65,
+  0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x3B, 0x20, 0x42, 0x6C, 0x65, 0x6E, 0x64, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x72, 0x65, 0x71,
+  0x75, 0x69, 0x72, 0x65, 0x6D, 0x65, 0x6E, 0x74, 0x73, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73,
+  0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x69, 0x72, 0x65,
+  0x6D, 0x65, 0x6E, 0x74, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B,
+  0x22, 0x2C, 0x0A, 0x20, 0x20, 0x6D, 0x69, 0x6E, 0x69, 0x6D, 0x75, 0x6D, 0x5F, 0x73, 0x74, 0x61,
+  0x6B, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x64, 0x65,
+  0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x61,
+  0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x64, 0x65, 0x6C, 0x61, 0x79, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68,
+  0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x77, 0x69, 0x74,
+  0x68, 0x64, 0x72, 0x61, 0x77, 0x61, 0x6C, 0x5F, 0x75, 0x6E, 0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x64,
+  0x65, 0x6C, 0x61, 0x79, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x69, 0x6E, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74,
+  0x79, 0x5F, 0x74, 0x69, 0x6D, 0x65, 0x6F, 0x75, 0x74, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x73,
+  0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x6D, 0x69, 0x6E, 0x69,
+  0x6D, 0x75, 0x6D, 0x5F, 0x6E, 0x65, 0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F, 0x73, 0x69, 0x7A, 0x65,
+  0x5F, 0x66, 0x6F, 0x72, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x73, 0x3A, 0x20, 0x75, 0x69,
+  0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74,
+  0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62,
+  0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20,
+  0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x72,
+  0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x65, 0x73, 0x74, 0x69, 0x6D, 0x61, 0x74, 0x65, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x20, 0x69, 0x73, 0x20, 0x66,
+  0x6F, 0x72, 0x0A, 0x20, 0x20, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x5F, 0x65, 0x70,
+  0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x3B,
+  0x20, 0x42, 0x6C, 0x65, 0x6E, 0x64, 0x20, 0x69, 0x6E, 0x63, 0x6F, 0x6D, 0x65, 0x20, 0x74, 0x6F,
+  0x20, 0x62, 0x65, 0x20, 0x73, 0x70, 0x6C, 0x69, 0x74, 0x0A, 0x20, 0x20, 0x70, 0x6F, 0x6F, 0x6C,
+  0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x6E, 0x65, 0x74, 0x77,
+  0x6F, 0x72, 0x6B, 0x5F, 0x73, 0x69, 0x7A, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34,
+  0x2C, 0x0A, 0x20, 0x20, 0x6E, 0x65, 0x74, 0x77, 0x6F, 0x72, 0x6B, 0x5F, 0x70, 0x72, 0x6F, 0x6F,
+  0x66, 0x73, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x69, 0x6E,
+  0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x3A,
+  0x20, 0x62, 0x6F, 0x6F, 0x6C, 0x2C, 0x0A, 0x20, 0x20, 0x64, 0x69, 0x64, 0x5F, 0x73, 0x75, 0x62,
+  0x6D, 0x69, 0x74, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x3A, 0x20, 0x62, 0x6F, 0x6F, 0x6C, 0x2C,
+  0x0A, 0x20, 0x20, 0x69, 0x73, 0x5F, 0x70, 0x72, 0x65, 0x6D, 0x69, 0x75, 0x6D, 0x3A, 0x20, 0x62,
+  0x6F, 0x6F, 0x6C, 0x2C, 0x0A, 0x20, 0x20, 0x65, 0x73, 0x74, 0x69, 0x6D, 0x61, 0x74, 0x65, 0x64,
+  0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C,
+  0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x41, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x77, 0x69, 0x74,
+  0x68, 0x20, 0x6E, 0x6F, 0x20, 0x42, 0x6C, 0x65, 0x6E, 0x64, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61,
+  0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x68, 0x61, 0x73, 0x20, 0x6E, 0x6F, 0x20, 0x72, 0x65,
+  0x77, 0x61, 0x72, 0x64, 0x73, 0x20, 0x74, 0x6F, 0x20, 0x67, 0x69, 0x76, 0x65, 0x3A, 0x20, 0x74,
+  0x68, 0x65, 0x20, 0x63, 0x61, 0x6C, 0x6C, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x73, 0x0A,
+  0x3B, 0x20, 0x60, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x60, 0x20,
+  0x77, 0x69, 0x74, 0x68, 0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72,
+  0x65, 0x64, 0x22, 0x20, 0x5B, 0x49, 0x4D, 0x50, 0x4C, 0x5D, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x72, 0x65, 0x77,
+  0x61, 0x72, 0x64, 0x73, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B,
+  0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C,
+  0x65, 0x6E, 0x64, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70,
+  0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75,
+  0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x27, 0x73, 0x20, 0x7A,
+  0x6B, 0x20, 0x69, 0x64, 0x3A, 0x20, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x73, 0x20, 0x61, 0x72,
+  0x65, 0x20, 0x6D, 0x69, 0x6E, 0x74, 0x65, 0x64, 0x20, 0x74, 0x6F, 0x20, 0x69, 0x74, 0x0A, 0x20,
+  0x20, 0x7A, 0x6B, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x61, 0x62, 0x73, 0x65,
+  0x6E, 0x74, 0x20, 0x77, 0x68, 0x69, 0x6C, 0x65, 0x20, 0x6E, 0x6F, 0x20, 0x65, 0x70, 0x6F, 0x63,
+  0x68, 0x20, 0x69, 0x73, 0x20, 0x62, 0x65, 0x69, 0x6E, 0x67, 0x20, 0x70, 0x61, 0x69, 0x64, 0x20,
+  0x6F, 0x75, 0x74, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x65, 0x73, 0x74, 0x69, 0x6D, 0x61, 0x74, 0x65,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65,
+  0x6E, 0x64, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x65, 0x73, 0x74, 0x69, 0x6D, 0x61,
+  0x74, 0x65, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74,
+  0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65,
+  0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65,
+  0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x64, 0x65, 0x63,
+  0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x69,
+  0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61,
+  0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x72, 0x6F, 0x76, 0x69, 0x64, 0x65, 0x72, 0x5F, 0x69,
+  0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65,
+  0x79, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20,
+  0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x0A, 0x20, 0x20, 0x6C, 0x6F, 0x63, 0x6B, 0x65, 0x64, 0x5F, 0x6E,
+  0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x6F,
+  0x63, 0x61, 0x74, 0x6F, 0x72, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20,
+  0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x30, 0x2E, 0x2E, 0x35, 0x31, 0x32, 0x29, 0x5D, 0x2C,
+  0x0A, 0x20, 0x20, 0x7A, 0x6B, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x72, 0x65, 0x61,
+  0x74, 0x65, 0x64, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33,
+  0x32, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x20, 0x75, 0x6E,
+  0x74, 0x69, 0x6C, 0x20, 0x74, 0x68, 0x65, 0x20, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77,
+  0x61, 0x6C, 0x20, 0x6C, 0x61, 0x6E, 0x64, 0x73, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x77, 0x69, 0x74,
+  0x68, 0x64, 0x72, 0x61, 0x77, 0x5F, 0x61, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32,
+  0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x66, 0x69, 0x72, 0x73, 0x74, 0x20,
+  0x65, 0x70, 0x6F, 0x63, 0x68, 0x20, 0x77, 0x68, 0x6F, 0x73, 0x65, 0x20, 0x73, 0x6E, 0x61, 0x70,
+  0x73, 0x68, 0x6F, 0x74, 0x20, 0x69, 0x6E, 0x63, 0x6C, 0x75, 0x64, 0x65, 0x73, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x0A, 0x20, 0x20,
+  0x66, 0x69, 0x72, 0x73, 0x74, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x5F, 0x69, 0x6E, 0x5F, 0x73,
+  0x6E, 0x61, 0x70, 0x73, 0x68, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C,
+  0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70,
+  0x72, 0x6F, 0x6F, 0x66, 0x5F, 0x73, 0x74, 0x61, 0x74, 0x65, 0x20, 0x3D, 0x20, 0x22, 0x70, 0x65,
+  0x6E, 0x64, 0x69, 0x6E, 0x67, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x61, 0x63, 0x63, 0x65, 0x70, 0x74,
+  0x65, 0x64, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x66, 0x61, 0x69, 0x6C, 0x65, 0x64, 0x22, 0x20, 0x2F,
+  0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x72, 0x65, 0x71, 0x75, 0x69, 0x72, 0x65, 0x64, 0x22, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x72, 0x6F, 0x6F,
+  0x66, 0x5F, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x20, 0x3D, 0x20, 0x22, 0x6E, 0x6F, 0x2D, 0x70,
+  0x72, 0x6F, 0x6F, 0x66, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61,
+  0x74, 0x69, 0x6F, 0x6E, 0x2D, 0x6E, 0x6F, 0x74, 0x2D, 0x66, 0x6F, 0x75, 0x6E, 0x64, 0x22, 0x20,
+  0x2F, 0x20, 0x22, 0x66, 0x75, 0x6E, 0x64, 0x69, 0x6E, 0x67, 0x2D, 0x66, 0x61, 0x69, 0x6C, 0x65,
+  0x64, 0x22, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x22, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74,
+  0x69, 0x6F, 0x6E, 0x2D, 0x62, 0x75, 0x69, 0x6C, 0x64, 0x2D, 0x66, 0x61, 0x69, 0x6C, 0x65, 0x64,
+  0x22, 0x20, 0x2F, 0x20, 0x22, 0x6D, 0x65, 0x6D, 0x70, 0x6F, 0x6F, 0x6C, 0x2D, 0x72, 0x65, 0x6A,
+  0x65, 0x63, 0x74, 0x65, 0x64, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x66, 0x69, 0x72, 0x73, 0x74, 0x2D,
+  0x65, 0x70, 0x6F, 0x63, 0x68, 0x22, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x22, 0x6E, 0x65, 0x74, 0x77,
+  0x6F, 0x72, 0x6B, 0x2D, 0x62, 0x65, 0x6C, 0x6F, 0x77, 0x2D, 0x6D, 0x69, 0x6E, 0x69, 0x6D, 0x75,
+  0x6D, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x69, 0x6E, 0x2D, 0x61, 0x63, 0x74,
+  0x69, 0x76, 0x69, 0x74, 0x79, 0x2D, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x22, 0x0A, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61,
+  0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x73, 0x74, 0x61, 0x74, 0x65, 0x20, 0x3D, 0x20, 0x22, 0x6E, 0x6F,
+  0x74, 0x2D, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x65, 0x64, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x70,
+  0x65, 0x6E, 0x64, 0x69, 0x6E, 0x67, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x61, 0x63, 0x74, 0x69, 0x76,
+  0x61, 0x74, 0x69, 0x6E, 0x67, 0x22, 0x20, 0x2F, 0x20, 0x22, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65,
+  0x22, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x22, 0x69, 0x6E, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65, 0x22,
+  0x20, 0x2F, 0x20, 0x22, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x6E, 0x22, 0x0A, 0x0A,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64,
+  0x5F, 0x63, 0x6F, 0x72, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x65, 0x70, 0x6F, 0x63,
+  0x68, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x73, 0x5F, 0x74, 0x6F, 0x74, 0x61, 0x6C, 0x3A, 0x20, 0x75,
+  0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x5F, 0x70,
+  0x65, 0x65, 0x72, 0x73, 0x5F, 0x68, 0x65, 0x61, 0x6C, 0x74, 0x68, 0x79, 0x3A, 0x20, 0x75, 0x69,
+  0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x6F, 0x6B, 0x65, 0x6E, 0x73, 0x5F, 0x63,
+  0x6F, 0x6C, 0x6C, 0x65, 0x63, 0x74, 0x65, 0x64, 0x5F, 0x69, 0x6E, 0x5F, 0x63, 0x75, 0x72, 0x72,
+  0x65, 0x6E, 0x74, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36,
+  0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x20,
+  0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x3A, 0x20,
+  0x6E, 0x6F, 0x20, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x20, 0x65, 0x70, 0x6F, 0x63,
+  0x68, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x5F, 0x65,
+  0x70, 0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20,
+  0x70, 0x72, 0x6F, 0x6F, 0x66, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x5F, 0x73, 0x74, 0x61, 0x74, 0x65, 0x2C, 0x0A, 0x20,
+  0x20, 0x3B, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x22, 0x66, 0x61, 0x69, 0x6C, 0x65, 0x64, 0x22,
+  0x20, 0x61, 0x6E, 0x64, 0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x72, 0x65, 0x71, 0x75, 0x69, 0x72,
+  0x65, 0x64, 0x22, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x5F, 0x72, 0x65,
+  0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x5F, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x20,
+  0x20, 0x6C, 0x61, 0x73, 0x74, 0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65, 0x5F, 0x65, 0x70, 0x6F,
+  0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x66, 0x65, 0x65, 0x20, 0x6F, 0x66, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C,
+  0x61, 0x73, 0x74, 0x20, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x20, 0x70, 0x72, 0x6F,
+  0x6F, 0x66, 0x20, 0x73, 0x75, 0x62, 0x6D, 0x69, 0x74, 0x74, 0x65, 0x64, 0x0A, 0x20, 0x20, 0x3F,
+  0x20, 0x6C, 0x61, 0x73, 0x74, 0x5F, 0x66, 0x65, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36,
+  0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x5F, 0x72, 0x65,
+  0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x73, 0x74, 0x61,
+  0x74, 0x75, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C,
+  0x0A, 0x20, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x73,
+  0x74, 0x61, 0x74, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x73, 0x74, 0x61,
+  0x74, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x75, 0x72, 0x72, 0x65, 0x6E, 0x74, 0x5F, 0x65, 0x70,
+  0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x3B,
+  0x20, 0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x20, 0x77, 0x68, 0x69, 0x6C, 0x65, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x69, 0x73,
+  0x20, 0x6E, 0x6F, 0x74, 0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x65, 0x64, 0x67,
+  0x65, 0x72, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69,
+  0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62,
+  0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E,
+  0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x20, 0x77, 0x68, 0x69,
+  0x6C, 0x65, 0x20, 0x74, 0x68, 0x65, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69,
+  0x6F, 0x6E, 0x20, 0x69, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x6C, 0x65, 0x64, 0x67, 0x65, 0x72, 0x2C, 0x20, 0x6F, 0x72, 0x20, 0x61, 0x63, 0x74, 0x69,
+  0x76, 0x61, 0x74, 0x69, 0x6E, 0x67, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x61, 0x63, 0x74, 0x69, 0x76,
+  0x69, 0x74, 0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x2C, 0x0A,
+  0x20, 0x20, 0x3B, 0x20, 0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x20, 0x77, 0x68, 0x65, 0x6E, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x20, 0x69, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x20,
+  0x61, 0x20, 0x63, 0x6F, 0x72, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x0A, 0x20, 0x20, 0x3F, 0x20,
+  0x63, 0x6F, 0x72, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x63, 0x6F, 0x72, 0x65, 0x2C, 0x0A, 0x7D, 0x20, 0x2F,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E,
+  0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F,
+  0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63,
+  0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E,
+  0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x42, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x20, 0x61, 0x6E,
+  0x64, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x20, 0x28,
+  0x51, 0x35, 0x20, 0x28, 0x61, 0x29, 0x3A, 0x20, 0x66, 0x75, 0x6C, 0x6C, 0x79, 0x20, 0x74, 0x79,
+  0x70, 0x65, 0x64, 0x29, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72,
+  0x79, 0x27, 0x73, 0x20, 0x4A, 0x53, 0x4F, 0x4E, 0x20, 0x69, 0x73, 0x20, 0x72, 0x65, 0x61, 0x64,
+  0x0A, 0x3B, 0x20, 0x69, 0x6E, 0x74, 0x6F, 0x20, 0x74, 0x68, 0x65, 0x73, 0x65, 0x20, 0x74, 0x79,
+  0x70, 0x65, 0x73, 0x20, 0x6F, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C,
+  0x65, 0x20, 0x74, 0x68, 0x72, 0x65, 0x61, 0x64, 0x3B, 0x20, 0x61, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x20, 0x6F, 0x72, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x61, 0x70, 0x70, 0x69, 0x6E, 0x67, 0x0A, 0x3B, 0x20, 0x63,
+  0x61, 0x6E, 0x6E, 0x6F, 0x74, 0x20, 0x72, 0x65, 0x61, 0x64, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65,
+  0x72, 0x73, 0x20, 0x22, 0x75, 0x6E, 0x6D, 0x61, 0x70, 0x70, 0x65, 0x64, 0x22, 0x2C, 0x20, 0x6E,
+  0x65, 0x76, 0x65, 0x72, 0x20, 0x61, 0x20, 0x70, 0x61, 0x72, 0x74, 0x20, 0x6F, 0x66, 0x20, 0x69,
+  0x74, 0x2E, 0x20, 0x54, 0x68, 0x65, 0x79, 0x20, 0x61, 0x72, 0x65, 0x20, 0x74, 0x68, 0x65, 0x20,
+  0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x0A, 0x3B, 0x20, 0x63, 0x6F, 0x72, 0x65,
+  0x20, 0x66, 0x6F, 0x72, 0x6D, 0x2C, 0x20, 0x61, 0x73, 0x20, 0x69, 0x74, 0x73, 0x20, 0x72, 0x65,
+  0x61, 0x64, 0x73, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x20, 0x69, 0x74, 0x20, 0x28, 0x74,
+  0x68, 0x65, 0x20, 0x6F, 0x77, 0x6E, 0x65, 0x72, 0x27, 0x73, 0x20, 0x72, 0x75, 0x6C, 0x65, 0x20,
+  0x6F, 0x66, 0x20, 0x32, 0x30, 0x32, 0x36, 0x2D, 0x31, 0x31, 0x2D, 0x32, 0x32, 0x29, 0x3A, 0x20,
+  0x61, 0x20, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x0A, 0x3B, 0x20, 0x63, 0x61, 0x72, 0x72, 0x69,
+  0x65, 0x73, 0x20, 0x6E, 0x6F, 0x20, 0x69, 0x64, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x61, 0x20, 0x74,
+  0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x6E, 0x6F, 0x20, 0x68, 0x61,
+  0x73, 0x68, 0x2C, 0x20, 0x73, 0x6F, 0x20, 0x74, 0x68, 0x65, 0x20, 0x69, 0x64, 0x20, 0x6F, 0x72,
+  0x20, 0x68, 0x61, 0x73, 0x68, 0x20, 0x61, 0x20, 0x63, 0x61, 0x6C, 0x6C, 0x65, 0x72, 0x20, 0x61,
+  0x73, 0x6B, 0x65, 0x64, 0x0A, 0x3B, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x69, 0x73, 0x20, 0x74,
+  0x68, 0x65, 0x20, 0x6B, 0x65, 0x79, 0x2C, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x6E, 0x6F, 0x74, 0x68,
+  0x69, 0x6E, 0x67, 0x20, 0x6E, 0x61, 0x6D, 0x65, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x73, 0x20, 0x60, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x60, 0x20, 0x72, 0x65,
+  0x74, 0x75, 0x72, 0x6E, 0x73, 0x20, 0x6F, 0x72, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x74,
+  0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x20, 0x69, 0x6E, 0x73, 0x69,
+  0x64, 0x65, 0x20, 0x61, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x28, 0x49, 0x53, 0x53, 0x55,
+  0x45, 0x53, 0x2E, 0x6D, 0x64, 0x20, 0x32, 0x31, 0x34, 0x29, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72,
+  0x65, 0x20, 0x3D, 0x20, 0x62, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x36,
+  0x34, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65,
+  0x61, 0x64, 0x65, 0x72, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x63, 0x6F, 0x6D, 0x70, 0x72, 0x65, 0x73, 0x73, 0x65,
+  0x64, 0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x6F, 0x66, 0x20, 0x6C, 0x65, 0x61, 0x64, 0x65,
+  0x72, 0x73, 0x68, 0x69, 0x70, 0x0A, 0x20, 0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x3A, 0x20, 0x62,
+  0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x31, 0x32, 0x38, 0x2C, 0x0A, 0x20,
+  0x20, 0x65, 0x6E, 0x74, 0x72, 0x6F, 0x70, 0x79, 0x5F, 0x63, 0x6F, 0x6E, 0x74, 0x72, 0x69, 0x62,
+  0x75, 0x74, 0x69, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72,
+  0x5F, 0x6B, 0x65, 0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x76, 0x6F, 0x75, 0x63, 0x68, 0x65, 0x72, 0x5F,
+  0x63, 0x6D, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68,
+  0x61, 0x73, 0x68, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x70, 0x61, 0x72, 0x65, 0x6E, 0x74, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20,
+  0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20,
+  0x62, 0x6F, 0x64, 0x79, 0x5F, 0x72, 0x6F, 0x6F, 0x74, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x65,
+  0x61, 0x64, 0x65, 0x72, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x70, 0x72,
+  0x6F, 0x6F, 0x66, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x75, 0x6E, 0x63, 0x6C, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68,
+  0x65, 0x61, 0x64, 0x65, 0x72, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x69, 0x67, 0x6E,
+  0x61, 0x74, 0x75, 0x72, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x20,
+  0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x76, 0x61, 0x6C, 0x75, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x5F, 0x6B, 0x65,
+  0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65,
+  0x79, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x67, 0x72, 0x6F, 0x74, 0x68, 0x31, 0x36, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x70, 0x69, 0x5F, 0x61, 0x3A, 0x20, 0x62, 0x73, 0x74, 0x72, 0x20,
+  0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x69, 0x5F, 0x62,
+  0x3A, 0x20, 0x62, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x36, 0x34, 0x2C,
+  0x0A, 0x20, 0x20, 0x70, 0x69, 0x5F, 0x63, 0x3A, 0x20, 0x62, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73,
+  0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65,
+  0x20, 0x6F, 0x70, 0x65, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x2C, 0x20, 0x6F, 0x6E, 0x65,
+  0x20, 0x61, 0x72, 0x6D, 0x20, 0x70, 0x65, 0x72, 0x20, 0x6F, 0x70, 0x63, 0x6F, 0x64, 0x65, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x6B, 0x6E, 0x6F, 0x77,
+  0x73, 0x2E, 0x20, 0x41, 0x6E, 0x20, 0x6F, 0x70, 0x63, 0x6F, 0x64, 0x65, 0x20, 0x69, 0x74, 0x20,
+  0x61, 0x64, 0x64, 0x73, 0x0A, 0x3B, 0x20, 0x6C, 0x61, 0x74, 0x65, 0x72, 0x20, 0x61, 0x6E, 0x73,
+  0x77, 0x65, 0x72, 0x73, 0x20, 0x22, 0x75, 0x6E, 0x6D, 0x61, 0x70, 0x70, 0x65, 0x64, 0x22, 0x20,
+  0x75, 0x6E, 0x74, 0x69, 0x6C, 0x20, 0x61, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x20,
+  0x6D, 0x61, 0x70, 0x73, 0x20, 0x69, 0x74, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x66, 0x65, 0x72, 0x5F, 0x6F, 0x70, 0x20,
+  0x2F, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61,
+  0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x63, 0x6F, 0x6E, 0x66, 0x69, 0x67, 0x5F, 0x6F, 0x70, 0x20, 0x2F,
+  0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68,
+  0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x69, 0x6E, 0x73, 0x63, 0x72, 0x69, 0x62, 0x65, 0x5F, 0x6F,
+  0x70, 0x20, 0x2F, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63,
+  0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74, 0x5F, 0x6F,
+  0x70, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61,
+  0x77, 0x5F, 0x6F, 0x70, 0x20, 0x2F, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x66,
+  0x65, 0x72, 0x5F, 0x6F, 0x70, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x64, 0x70, 0x5F, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x65,
+  0x5F, 0x6F, 0x70, 0x20, 0x2F, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x73, 0x64, 0x70, 0x5F, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x5F, 0x6F, 0x70,
+  0x20, 0x2F, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x73, 0x64, 0x70, 0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65, 0x5F, 0x6F, 0x70, 0x20, 0x2F, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65,
+  0x72, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x5F, 0x6F, 0x70, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F, 0x63, 0x6C,
+  0x61, 0x69, 0x6D, 0x5F, 0x6F, 0x70, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x66, 0x65, 0x72, 0x5F, 0x6F, 0x70, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x74, 0x72, 0x61, 0x6E,
+  0x73, 0x66, 0x65, 0x72, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x69, 0x6E, 0x70, 0x75, 0x74, 0x73, 0x3A,
+  0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E,
+  0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x6F, 0x75, 0x74, 0x70, 0x75,
+  0x74, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5D, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x63,
+  0x6F, 0x6E, 0x66, 0x69, 0x67, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B,
+  0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x2D, 0x63, 0x6F,
+  0x6E, 0x66, 0x69, 0x67, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C,
+  0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x63, 0x68,
+  0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x20, 0x6D, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x63, 0x6F, 0x6E, 0x66, 0x69, 0x67, 0x75, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20,
+  0x66, 0x6F, 0x6C, 0x6C, 0x6F, 0x77, 0x73, 0x0A, 0x20, 0x20, 0x70, 0x61, 0x72, 0x65, 0x6E, 0x74,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73,
+  0x68, 0x2C, 0x0A, 0x20, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x5D, 0x2C, 0x0A, 0x20,
+  0x20, 0x3B, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x73, 0x3B, 0x20, 0x30, 0x3A, 0x20, 0x6E, 0x6F, 0x20,
+  0x62, 0x6F, 0x75, 0x6E, 0x64, 0x0A, 0x20, 0x20, 0x70, 0x6F, 0x73, 0x74, 0x69, 0x6E, 0x67, 0x5F,
+  0x74, 0x69, 0x6D, 0x65, 0x66, 0x72, 0x61, 0x6D, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33,
+  0x32, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x73, 0x3B, 0x20, 0x30, 0x3A,
+  0x20, 0x6E, 0x6F, 0x20, 0x74, 0x69, 0x6D, 0x65, 0x6F, 0x75, 0x74, 0x0A, 0x20, 0x20, 0x70, 0x6F,
+  0x73, 0x74, 0x69, 0x6E, 0x67, 0x5F, 0x74, 0x69, 0x6D, 0x65, 0x6F, 0x75, 0x74, 0x3A, 0x20, 0x75,
+  0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x6E, 0x66, 0x69, 0x67, 0x75,
+  0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x74, 0x68, 0x72, 0x65, 0x73, 0x68, 0x6F, 0x6C, 0x64,
+  0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x31, 0x36, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x72, 0x61, 0x6E,
+  0x73, 0x66, 0x65, 0x72, 0x5F, 0x74, 0x68, 0x72, 0x65, 0x73, 0x68, 0x6F, 0x6C, 0x64, 0x3A, 0x20,
+  0x75, 0x69, 0x6E, 0x74, 0x31, 0x36, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x69, 0x6E,
+  0x73, 0x63, 0x72, 0x69, 0x62, 0x65, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x2D, 0x69,
+  0x6E, 0x73, 0x63, 0x72, 0x69, 0x62, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61, 0x6E,
+  0x6E, 0x65, 0x6C, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x69, 0x6E, 0x73, 0x63, 0x72,
+  0x69, 0x70, 0x74, 0x69, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x73, 0x74, 0x72, 0x2C, 0x0A, 0x20, 0x20,
+  0x70, 0x61, 0x72, 0x65, 0x6E, 0x74, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x65,
+  0x72, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65,
+  0x79, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74,
+  0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20,
+  0x22, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x2D, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74,
+  0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x69, 0x64, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68,
+  0x2C, 0x0A, 0x20, 0x20, 0x69, 0x6E, 0x70, 0x75, 0x74, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69,
+  0x64, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x6D, 0x65, 0x74, 0x61, 0x64, 0x61, 0x74, 0x61, 0x3A, 0x20,
+  0x62, 0x73, 0x74, 0x72, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x77, 0x69, 0x74, 0x68,
+  0x64, 0x72, 0x61, 0x77, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69,
+  0x6E, 0x64, 0x3A, 0x20, 0x22, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x2D, 0x77, 0x69, 0x74,
+  0x68, 0x64, 0x72, 0x61, 0x77, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65,
+  0x6C, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x69, 0x6E, 0x70, 0x75, 0x74, 0x73, 0x3A,
+  0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E,
+  0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x5D, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x74,
+  0x72, 0x61, 0x6E, 0x73, 0x66, 0x65, 0x72, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x2D,
+  0x74, 0x72, 0x61, 0x6E, 0x73, 0x66, 0x65, 0x72, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61,
+  0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x69, 0x6E, 0x70, 0x75,
+  0x74, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x6F, 0x75,
+  0x74, 0x70, 0x75, 0x74, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5D, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B,
+  0x20, 0x54, 0x68, 0x65, 0x20, 0x6F, 0x6E, 0x65, 0x20, 0x73, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x64, 0x65, 0x63,
+  0x6C, 0x61, 0x72, 0x65, 0x73, 0x20, 0x28, 0x69, 0x74, 0x73, 0x20, 0x22, 0x42, 0x4E, 0x22, 0x29,
+  0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x65, 0x72,
+  0x76, 0x69, 0x63, 0x65, 0x5F, 0x74, 0x79, 0x70, 0x65, 0x20, 0x3D, 0x20, 0x22, 0x62, 0x6C, 0x65,
+  0x6E, 0x64, 0x22, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x73, 0x64, 0x70, 0x5F, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x65, 0x5F, 0x6F, 0x70, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x73, 0x64, 0x70, 0x2D,
+  0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x65, 0x72, 0x76,
+  0x69, 0x63, 0x65, 0x5F, 0x74, 0x79, 0x70, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F, 0x74, 0x79, 0x70,
+  0x65, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x6F, 0x63, 0x61, 0x74, 0x6F, 0x72, 0x73, 0x3A, 0x20, 0x5B,
+  0x2A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E,
+  0x2E, 0x35, 0x31, 0x32, 0x29, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x72, 0x6F, 0x76, 0x69, 0x64,
+  0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x7A, 0x6B, 0x5F, 0x69, 0x64, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A,
+  0x20, 0x20, 0x73, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69,
+  0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F,
+  0x74, 0x65, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x64, 0x70, 0x5F, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61,
+  0x77, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A,
+  0x20, 0x22, 0x73, 0x64, 0x70, 0x2D, 0x77, 0x69, 0x74, 0x68, 0x64, 0x72, 0x61, 0x77, 0x22, 0x2C,
+  0x0A, 0x20, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x69,
+  0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61,
+  0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72,
+  0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x70, 0x61, 0x63, 0x6B, 0x65, 0x64, 0x20, 0x6E, 0x6F, 0x6E,
+  0x63, 0x65, 0x3A, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x66, 0x65, 0x63, 0x79, 0x63, 0x6C,
+  0x65, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x68,
+  0x69, 0x67, 0x68, 0x20, 0x33, 0x32, 0x20, 0x62, 0x69, 0x74, 0x73, 0x0A, 0x20, 0x20, 0x6E, 0x6F,
+  0x6E, 0x63, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64,
+  0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20,
+  0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x69, 0x6E, 0x67, 0x5F, 0x6B,
+  0x65, 0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B,
+  0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x6B, 0x65, 0x79, 0x5F, 0x6E, 0x75, 0x6C, 0x6C, 0x69, 0x66,
+  0x69, 0x65, 0x72, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x71, 0x75, 0x6F, 0x74, 0x61, 0x5F, 0x70, 0x72,
+  0x6F, 0x6F, 0x66, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x67, 0x72, 0x6F, 0x74, 0x68, 0x31, 0x36, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x2C, 0x0A, 0x20,
+  0x20, 0x73, 0x65, 0x6C, 0x65, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x72, 0x61, 0x6E, 0x64, 0x6F,
+  0x6D, 0x6E, 0x65, 0x73, 0x73, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x64, 0x70, 0x5F, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65,
+  0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20,
+  0x22, 0x73, 0x64, 0x70, 0x2D, 0x61, 0x63, 0x74, 0x69, 0x76, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20,
+  0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x69, 0x64, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C,
+  0x0A, 0x20, 0x20, 0x6E, 0x6F, 0x6E, 0x63, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34,
+  0x2C, 0x0A, 0x20, 0x20, 0x61, 0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x61,
+  0x63, 0x74, 0x69, 0x76, 0x69, 0x74, 0x79, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61,
+  0x64, 0x65, 0x72, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72,
+  0x2D, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x77, 0x61, 0x72,
+  0x64, 0x73, 0x5F, 0x72, 0x6F, 0x6F, 0x74, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x76, 0x6F, 0x75, 0x63,
+  0x68, 0x65, 0x72, 0x5F, 0x6E, 0x75, 0x6C, 0x6C, 0x69, 0x66, 0x69, 0x65, 0x72, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A,
+  0x20, 0x20, 0x70, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x5F, 0x6B, 0x65, 0x79, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F,
+  0x63, 0x6C, 0x61, 0x69, 0x6D, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B,
+  0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x70, 0x6F, 0x77, 0x2D, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x22,
+  0x2C, 0x0A, 0x20, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x5F, 0x6E, 0x6F, 0x6E, 0x63, 0x65, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68,
+  0x2C, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x68, 0x61, 0x73, 0x68, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C,
+  0x0A, 0x20, 0x20, 0x70, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x5F, 0x6B, 0x65, 0x79, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x6F, 0x66,
+  0x20, 0x6F, 0x6E, 0x65, 0x20, 0x6F, 0x70, 0x65, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x2C, 0x20,
+  0x6F, 0x6E, 0x65, 0x20, 0x61, 0x72, 0x6D, 0x20, 0x70, 0x65, 0x72, 0x20, 0x6B, 0x69, 0x6E, 0x64,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x20, 0x6B, 0x6E, 0x6F,
+  0x77, 0x73, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6F,
+  0x70, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x3D, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x65, 0x64, 0x32, 0x35, 0x35, 0x31, 0x39, 0x5F, 0x70, 0x72, 0x6F,
+  0x6F, 0x66, 0x20, 0x2F, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x7A, 0x6B, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x7A, 0x6B, 0x5F, 0x61, 0x6E, 0x64, 0x5F, 0x65,
+  0x64, 0x32, 0x35, 0x35, 0x31, 0x39, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x2F, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72,
+  0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x2F, 0x0A, 0x20,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E,
+  0x6E, 0x65, 0x6C, 0x5F, 0x6D, 0x75, 0x6C, 0x74, 0x69, 0x5F, 0x73, 0x69, 0x67, 0x5F, 0x70, 0x72,
+  0x6F, 0x6F, 0x66, 0x20, 0x2F, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x6E, 0x6F, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x65, 0x64, 0x32, 0x35, 0x35, 0x31, 0x39, 0x5F, 0x70, 0x72,
+  0x6F, 0x6F, 0x66, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20,
+  0x22, 0x65, 0x64, 0x32, 0x35, 0x35, 0x31, 0x39, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x69, 0x67,
+  0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x7A, 0x6B, 0x5F, 0x70,
+  0x72, 0x6F, 0x6F, 0x66, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A,
+  0x20, 0x22, 0x7A, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75,
+  0x72, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x67,
+  0x72, 0x6F, 0x74, 0x68, 0x31, 0x36, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x7A, 0x6B, 0x5F, 0x61,
+  0x6E, 0x64, 0x5F, 0x65, 0x64, 0x32, 0x35, 0x35, 0x31, 0x39, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66,
+  0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x7A, 0x6B,
+  0x2D, 0x61, 0x6E, 0x64, 0x2D, 0x65, 0x64, 0x32, 0x35, 0x35, 0x31, 0x39, 0x22, 0x2C, 0x0A, 0x20,
+  0x20, 0x7A, 0x6B, 0x5F, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x67, 0x72, 0x6F, 0x74, 0x68, 0x31,
+  0x36, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x2C, 0x0A, 0x20, 0x20, 0x65, 0x64, 0x32, 0x35, 0x35,
+  0x31, 0x39, 0x5F, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75,
+  0x72, 0x65, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x5F, 0x70,
+  0x72, 0x6F, 0x6F, 0x66, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A,
+  0x20, 0x22, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x2D, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x22, 0x2C,
+  0x0A, 0x20, 0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x3A, 0x20, 0x62, 0x73, 0x74, 0x72, 0x20, 0x2E,
+  0x73, 0x69, 0x7A, 0x65, 0x20, 0x31, 0x32, 0x38, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F,
+  0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x65, 0x72, 0x27, 0x73, 0x20, 0x69,
+  0x6E, 0x64, 0x65, 0x78, 0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x63, 0x68, 0x61, 0x6E,
+  0x6E, 0x65, 0x6C, 0x27, 0x73, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x0A, 0x20, 0x20, 0x6B, 0x65, 0x79,
+  0x5F, 0x69, 0x6E, 0x64, 0x65, 0x78, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x31, 0x36, 0x2C, 0x0A,
+  0x20, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72,
+  0x65, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x6D, 0x75, 0x6C, 0x74, 0x69, 0x5F, 0x73,
+  0x69, 0x67, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B,
+  0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x2D, 0x6D, 0x75,
+  0x6C, 0x74, 0x69, 0x2D, 0x73, 0x69, 0x67, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x69, 0x6E,
+  0x20, 0x61, 0x73, 0x63, 0x65, 0x6E, 0x64, 0x69, 0x6E, 0x67, 0x20, 0x60, 0x6B, 0x65, 0x79, 0x5F,
+  0x69, 0x6E, 0x64, 0x65, 0x78, 0x60, 0x2C, 0x20, 0x65, 0x61, 0x63, 0x68, 0x20, 0x69, 0x6E, 0x64,
+  0x65, 0x78, 0x20, 0x6F, 0x6E, 0x63, 0x65, 0x0A, 0x20, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74,
+  0x75, 0x72, 0x65, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x73, 0x69, 0x67, 0x6E,
+  0x61, 0x74, 0x75, 0x72, 0x65, 0x5D, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x6E, 0x6F, 0x6E, 0x65,
+  0x22, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x41, 0x6E, 0x20, 0x6F, 0x70, 0x65, 0x72, 0x61,
+  0x74, 0x69, 0x6F, 0x6E, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x69, 0x74, 0x73, 0x20, 0x70, 0x72,
+  0x6F, 0x6F, 0x66, 0x2C, 0x20, 0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x74, 0x72, 0x61, 0x6E,
+  0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x27, 0x73, 0x20, 0x6F, 0x72, 0x64, 0x65, 0x72, 0x2E,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E,
+  0x65, 0x64, 0x5F, 0x6F, 0x70, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6F, 0x70, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6F, 0x70, 0x2C, 0x0A, 0x20,
+  0x20, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x6F, 0x70, 0x5F, 0x70, 0x72, 0x6F, 0x6F, 0x66, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74, 0x72, 0x61, 0x6E, 0x73,
+  0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x64, 0x61, 0x74, 0x61, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x66, 0x6F, 0x72, 0x6B, 0x5F, 0x64, 0x69, 0x67, 0x65, 0x73, 0x74, 0x3A, 0x20, 0x62,
+  0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20,
+  0x3B, 0x20, 0x61, 0x74, 0x20, 0x6D, 0x6F, 0x73, 0x74, 0x20, 0x32, 0x35, 0x35, 0x0A, 0x20, 0x20,
+  0x6F, 0x70, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E, 0x65, 0x64, 0x5F, 0x6F, 0x70, 0x5D, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x3B, 0x20, 0x60, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x60, 0x20,
+  0x69, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x27, 0x73, 0x3A, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x65,
+  0x64, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x69, 0x74, 0x73, 0x20, 0x60, 0x6C, 0x65, 0x61, 0x64,
+  0x65, 0x72, 0x5F, 0x6B, 0x65, 0x79, 0x60, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x64, 0x61, 0x74, 0x61, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x2C, 0x0A,
+  0x20, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x69, 0x67, 0x6E, 0x61, 0x74, 0x75, 0x72,
+  0x65, 0x2C, 0x0A, 0x20, 0x20, 0x75, 0x6E, 0x63, 0x6C, 0x65, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x75, 0x6E, 0x63, 0x6C, 0x65,
+  0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E,
+  0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x64, 0x61, 0x74,
+  0x61, 0x5D, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20,
+  0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A,
   0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64,
-  0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x5F, 0x73, 0x6C, 0x6F,
-  0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69, 0x62,
-  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61,
-  0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69, 0x62, 0x5F, 0x73, 0x6C,
-  0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x6A, 0x63,
-  0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65, 0x6E, 0x74, 0xA4, 0x6A, 0x68, 0x61, 0x73, 0x68, 0x5F,
-  0x73, 0x75, 0x69, 0x74, 0x65, 0x78, 0x1B, 0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x68, 0x61, 0x73,
-  0x68, 0x2D, 0x73, 0x75, 0x69, 0x74, 0x65, 0x2E, 0x62, 0x6C, 0x61, 0x6B, 0x65, 0x33, 0x2D, 0x32,
-  0x35, 0x36, 0x6B, 0x73, 0x63, 0x68, 0x65, 0x6D, 0x61, 0x5F, 0x72, 0x6F, 0x6F, 0x74, 0x58, 0x20,
-  0x03, 0x64, 0x5D, 0xA2, 0x8C, 0xFC, 0x6D, 0xDE, 0x57, 0x2D, 0x4A, 0xFB, 0xCA, 0x2A, 0x06, 0x2C,
-  0x28, 0xC7, 0x22, 0x13, 0xBE, 0x88, 0x7C, 0x16, 0x0C, 0x65, 0x6B, 0x91, 0x92, 0x3D, 0xF0, 0xEC,
-  0x6C, 0x68, 0x61, 0x73, 0x68, 0x5F, 0x70, 0x72, 0x6F, 0x66, 0x69, 0x6C, 0x65, 0x78, 0x27, 0x6C,
-  0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2D, 0x70, 0x72, 0x6F, 0x66, 0x69, 0x6C,
-  0x65, 0x2E, 0x32, 0x30, 0x32, 0x36, 0x2D, 0x30, 0x38, 0x2E, 0x63, 0x68, 0x6F, 0x69, 0x63, 0x65,
-  0x2D, 0x69, 0x6E, 0x64, 0x65, 0x78, 0x70, 0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65, 0x6E,
-  0x74, 0x5F, 0x6D, 0x6F, 0x64, 0x65, 0x6C, 0x78, 0x1E, 0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x63,
-  0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65, 0x6E, 0x74, 0x2D, 0x6D, 0x6F, 0x64, 0x65, 0x6C, 0x2E,
-  0x32, 0x30, 0x32, 0x36, 0x2D, 0x31, 0x30, 0x72, 0x73, 0x75, 0x70, 0x70, 0x6F, 0x72, 0x74, 0x69,
-  0x6E, 0x67, 0x5F, 0x73, 0x63, 0x68, 0x65, 0x6D, 0x61, 0x73, 0x80, 0x6A, 0x69, 0x6E, 0x74, 0x65,
-  0x72, 0x66, 0x61, 0x63, 0x65, 0x73, 0x80]
+  0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F,
+  0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73,
+  0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x5F, 0x64, 0x61, 0x74, 0x61, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x66, 0x6F, 0x75,
+  0x6E, 0x64, 0x22, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61,
+  0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C,
+  0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72,
+  0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x60,
+  0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x60, 0x20, 0x61, 0x6C, 0x73,
+  0x6F, 0x20, 0x66, 0x69, 0x6E, 0x64, 0x73, 0x20, 0x61, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61,
+  0x63, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x73, 0x74, 0x69, 0x6C, 0x6C, 0x20, 0x69, 0x6E, 0x20, 0x74,
+  0x68, 0x65, 0x20, 0x6D, 0x65, 0x6D, 0x70, 0x6F, 0x6F, 0x6C, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69,
+  0x6F, 0x6E, 0x5F, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x68, 0x61, 0x73, 0x68, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F,
+  0x6E, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20,
+  0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63,
+  0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x64, 0x61, 0x74, 0x61, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D,
+  0x66, 0x6F, 0x75, 0x6E, 0x64, 0x22, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20,
+  0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C,
+  0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A,
+  0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A,
+  0x3B, 0x20, 0x60, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x60, 0x20, 0x72, 0x65, 0x61, 0x64, 0x73,
+  0x20, 0x69, 0x6D, 0x6D, 0x75, 0x74, 0x61, 0x62, 0x6C, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x73, 0x20, 0x6F, 0x6E, 0x6C, 0x79, 0x3A, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x73, 0x20, 0x75, 0x70,
+  0x20, 0x74, 0x6F, 0x20, 0x74, 0x68, 0x65, 0x20, 0x4C, 0x49, 0x42, 0x2C, 0x20, 0x77, 0x68, 0x6F,
+  0x73, 0x65, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x20, 0x74, 0x68, 0x65, 0x0A, 0x3B, 0x20, 0x72, 0x65,
+  0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x67, 0x69, 0x76, 0x65, 0x73, 0x2E, 0x20, 0x4E, 0x65,
+  0x77, 0x65, 0x72, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x20, 0x61, 0x72, 0x65, 0x20, 0x72,
+  0x65, 0x61, 0x64, 0x20, 0x6F, 0x6E, 0x65, 0x20, 0x62, 0x79, 0x20, 0x6F, 0x6E, 0x65, 0x20, 0x77,
+  0x69, 0x74, 0x68, 0x20, 0x60, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x60, 0x2E, 0x20, 0x54, 0x68, 0x65,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x0A, 0x3B, 0x20, 0x63, 0x6F, 0x6D, 0x65, 0x20, 0x69,
+  0x6E, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x20, 0x6F, 0x72, 0x64, 0x65, 0x72, 0x2C, 0x20, 0x61, 0x73,
+  0x20, 0x6D, 0x61, 0x6E, 0x79, 0x20, 0x61, 0x73, 0x20, 0x66, 0x69, 0x74, 0x20, 0x38, 0x20, 0x4D,
+  0x69, 0x42, 0x20, 0x6F, 0x66, 0x20, 0x65, 0x6E, 0x63, 0x6F, 0x64, 0x65, 0x64, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x73, 0x2C, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x61, 0x6C, 0x77, 0x61, 0x79, 0x73,
+  0x20, 0x6F, 0x6E, 0x65, 0x0A, 0x3B, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x77, 0x68, 0x65,
+  0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x72, 0x61, 0x6E, 0x67, 0x65, 0x20, 0x75, 0x70, 0x20, 0x74,
+  0x6F, 0x20, 0x60, 0x6E, 0x65, 0x78, 0x74, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x60, 0x20, 0x68, 0x6F,
+  0x6C, 0x64, 0x73, 0x20, 0x61, 0x6E, 0x79, 0x2E, 0x20, 0x60, 0x6E, 0x65, 0x78, 0x74, 0x5F, 0x73,
+  0x6C, 0x6F, 0x74, 0x60, 0x20, 0x69, 0x73, 0x20, 0x77, 0x68, 0x65, 0x72, 0x65, 0x20, 0x74, 0x6F,
+  0x0A, 0x3B, 0x20, 0x63, 0x6F, 0x6E, 0x74, 0x69, 0x6E, 0x75, 0x65, 0x3B, 0x20, 0x61, 0x62, 0x73,
+  0x65, 0x6E, 0x74, 0x2C, 0x20, 0x65, 0x76, 0x65, 0x72, 0x79, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x20,
+  0x66, 0x72, 0x6F, 0x6D, 0x20, 0x60, 0x66, 0x72, 0x6F, 0x6D, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x60,
+  0x20, 0x74, 0x6F, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x65, 0x73, 0x73, 0x65, 0x72, 0x20, 0x6F,
+  0x66, 0x20, 0x60, 0x74, 0x6F, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x60, 0x0A, 0x3B, 0x20, 0x61, 0x6E,
+  0x64, 0x20, 0x60, 0x6C, 0x69, 0x62, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x60, 0x20, 0x77, 0x61, 0x73,
+  0x20, 0x72, 0x65, 0x61, 0x64, 0x2E, 0x20, 0x41, 0x20, 0x60, 0x74, 0x6F, 0x5F, 0x73, 0x6C, 0x6F,
+  0x74, 0x60, 0x20, 0x62, 0x65, 0x6C, 0x6F, 0x77, 0x20, 0x60, 0x66, 0x72, 0x6F, 0x6D, 0x5F, 0x73,
+  0x6C, 0x6F, 0x74, 0x60, 0x20, 0x61, 0x6E, 0x73, 0x77, 0x65, 0x72, 0x73, 0x0A, 0x3B, 0x20, 0x22,
+  0x62, 0x61, 0x64, 0x2D, 0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x22, 0x2E, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x5F,
+  0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x66, 0x72,
+  0x6F, 0x6D, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C,
+  0x0A, 0x20, 0x20, 0x74, 0x6F, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74,
+  0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x41, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x61, 0x70, 0x70, 0x69, 0x6E, 0x67, 0x20, 0x63, 0x61, 0x6E,
+  0x6E, 0x6F, 0x74, 0x20, 0x72, 0x65, 0x61, 0x64, 0x20, 0x73, 0x74, 0x61, 0x6E, 0x64, 0x73, 0x20,
+  0x69, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x73, 0x74, 0x20, 0x61, 0x73, 0x20, 0x60,
+  0x75, 0x6E, 0x6D, 0x61, 0x70, 0x70, 0x65, 0x64, 0x60, 0x2C, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20,
+  0x69, 0x74, 0x73, 0x0A, 0x3B, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x2C, 0x20, 0x61, 0x6E, 0x64, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x72, 0x65, 0x73, 0x74, 0x20, 0x6F, 0x66, 0x20, 0x74, 0x68, 0x65, 0x20,
+  0x70, 0x61, 0x67, 0x65, 0x20, 0x69, 0x73, 0x20, 0x6B, 0x65, 0x70, 0x74, 0x2E, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x5F,
+  0x65, 0x6E, 0x74, 0x72, 0x79, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64,
+  0x3A, 0x20, 0x22, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x64, 0x61, 0x74, 0x61, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x6D, 0x61, 0x70, 0x70,
+  0x65, 0x64, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E,
+  0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A,
+  0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x3A,
+  0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x73, 0x5F, 0x65, 0x6E, 0x74, 0x72, 0x79, 0x5D, 0x2C, 0x0A, 0x20, 0x20,
+  0x3F, 0x20, 0x6E, 0x65, 0x78, 0x74, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x69, 0x62, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A,
+  0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69,
+  0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C,
+  0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x3B, 0x20, 0x41, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x27, 0x73, 0x20, 0x6C, 0x65, 0x64,
+  0x67, 0x65, 0x72, 0x20, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x73, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x75, 0x74, 0x78, 0x6F, 0x20, 0x3D, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6F, 0x70, 0x65, 0x72, 0x61, 0x74, 0x69,
+  0x6F, 0x6E, 0x20, 0x74, 0x68, 0x61, 0x74, 0x20, 0x63, 0x72, 0x65, 0x61, 0x74, 0x65, 0x64, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x0A, 0x20, 0x20, 0x6F, 0x70, 0x5F, 0x69, 0x64,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73,
+  0x68, 0x2C, 0x0A, 0x20, 0x20, 0x6F, 0x75, 0x74, 0x70, 0x75, 0x74, 0x5F, 0x69, 0x6E, 0x64, 0x65,
+  0x78, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x6E, 0x6F, 0x74,
+  0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F,
+  0x74, 0x65, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x20, 0x3D,
+  0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64,
+  0x2C, 0x0A, 0x20, 0x20, 0x76, 0x61, 0x6C, 0x75, 0x65, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36,
+  0x34, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x5F, 0x6B, 0x65, 0x79, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C,
+  0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x5F, 0x69, 0x74, 0x65, 0x6D, 0x20,
+  0x3D, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x64, 0x70,
+  0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x75, 0x6E, 0x6C, 0x6F, 0x63, 0x6B, 0x65, 0x64, 0x20, 0x2F,
+  0x0A, 0x20, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x64,
+  0x70, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x64, 0x69, 0x73, 0x74, 0x72, 0x69, 0x62,
+  0x75, 0x74, 0x65, 0x64, 0x20, 0x2F, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74, 0x20, 0x2F, 0x0A, 0x20, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F,
+  0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x65, 0x64, 0x20, 0x2F,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F, 0x77, 0x5F,
+  0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x65, 0x64, 0x0A, 0x0A,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x64, 0x70, 0x5F, 0x6E,
+  0x6F, 0x74, 0x65, 0x5F, 0x75, 0x6E, 0x6C, 0x6F, 0x63, 0x6B, 0x65, 0x64, 0x20, 0x3D, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x73, 0x64, 0x70, 0x2D, 0x6E, 0x6F,
+  0x74, 0x65, 0x2D, 0x75, 0x6E, 0x6C, 0x6F, 0x63, 0x6B, 0x65, 0x64, 0x22, 0x2C, 0x0A, 0x20, 0x20,
+  0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x6F, 0x74, 0x65, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x73,
+  0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F, 0x74, 0x79, 0x70, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F,
+  0x74, 0x79, 0x70, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61, 0x74,
+  0x69, 0x6F, 0x6E, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x64, 0x70, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72,
+  0x64, 0x5F, 0x64, 0x69, 0x73, 0x74, 0x72, 0x69, 0x62, 0x75, 0x74, 0x65, 0x64, 0x20, 0x3D, 0x20,
+  0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x73, 0x64, 0x70, 0x2D, 0x72,
+  0x65, 0x77, 0x61, 0x72, 0x64, 0x2D, 0x64, 0x69, 0x73, 0x74, 0x72, 0x69, 0x62, 0x75, 0x74, 0x65,
+  0x64, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F, 0x74, 0x79,
+  0x70, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73,
+  0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F, 0x74, 0x79, 0x70, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x75,
+  0x74, 0x78, 0x6F, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x75, 0x74, 0x78, 0x6F, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74,
+  0x22, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x78, 0x5F, 0x68, 0x61, 0x73, 0x68, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20,
+  0x20, 0x6F, 0x70, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x6E,
+  0x65, 0x6C, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x61, 0x6D, 0x6F, 0x75, 0x6E, 0x74,
+  0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x6D, 0x65, 0x74, 0x61,
+  0x64, 0x61, 0x74, 0x61, 0x3A, 0x20, 0x62, 0x73, 0x74, 0x72, 0x2C, 0x0A, 0x20, 0x20, 0x6E, 0x6F,
+  0x74, 0x65, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x64, 0x65, 0x70, 0x6F, 0x73, 0x69, 0x74, 0x5F, 0x6E, 0x6F, 0x74, 0x65, 0x5D,
+  0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x63, 0x6C,
+  0x61, 0x69, 0x6D, 0x65, 0x64, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64,
+  0x3A, 0x20, 0x22, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x2D, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64,
+  0x2D, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x65, 0x64, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x78, 0x5F,
+  0x68, 0x61, 0x73, 0x68, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x6F, 0x70, 0x5F, 0x69, 0x64, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C,
+  0x0A, 0x20, 0x20, 0x76, 0x6F, 0x75, 0x63, 0x68, 0x65, 0x72, 0x5F, 0x6E, 0x75, 0x6C, 0x6C, 0x69,
+  0x66, 0x69, 0x65, 0x72, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x75, 0x74, 0x78, 0x6F, 0x3A, 0x20, 0x62,
+  0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x75, 0x74, 0x78, 0x6F, 0x2C, 0x0A,
+  0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x6F,
+  0x77, 0x5F, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x5F, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x65, 0x64,
+  0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x6B, 0x69, 0x6E, 0x64, 0x3A, 0x20, 0x22, 0x70, 0x6F,
+  0x77, 0x2D, 0x72, 0x65, 0x77, 0x61, 0x72, 0x64, 0x2D, 0x63, 0x6C, 0x61, 0x69, 0x6D, 0x65, 0x64,
+  0x22, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x78, 0x5F, 0x68, 0x61, 0x73, 0x68, 0x3A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20,
+  0x20, 0x6F, 0x70, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x6F, 0x77, 0x5F, 0x6E,
+  0x75, 0x6C, 0x6C, 0x69, 0x66, 0x69, 0x65, 0x72, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20, 0x75, 0x74, 0x78,
+  0x6F, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x75, 0x74,
+  0x78, 0x6F, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x73, 0x5F, 0x72,
+  0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68, 0x65, 0x61,
+  0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x73, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73,
+  0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20,
+  0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x73, 0x3A, 0x20,
+  0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x5F, 0x69, 0x74, 0x65, 0x6D, 0x5D, 0x2C,
+  0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A,
+  0x20, 0x22, 0x6E, 0x6F, 0x74, 0x2D, 0x66, 0x6F, 0x75, 0x6E, 0x64, 0x22, 0x2C, 0x0A, 0x7D, 0x20,
+  0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75,
+  0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63,
+  0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F,
+  0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x41, 0x20, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65,
+  0x6C, 0x2C, 0x20, 0x61, 0x74, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x27, 0x73,
+  0x20, 0x74, 0x69, 0x70, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x73, 0x74, 0x61, 0x74, 0x65, 0x5F,
+  0x72, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x63, 0x68,
+  0x61, 0x6E, 0x6E, 0x65, 0x6C, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x68, 0x61, 0x6E, 0x6E, 0x65, 0x6C,
+  0x5F, 0x73, 0x74, 0x61, 0x74, 0x65, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20,
+  0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F,
+  0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x61, 0x63, 0x63, 0x72, 0x65, 0x64, 0x69, 0x74, 0x65, 0x64,
+  0x5F, 0x6B, 0x65, 0x79, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x6E,
+  0x66, 0x69, 0x67, 0x75, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x74, 0x68, 0x72, 0x65, 0x73,
+  0x68, 0x6F, 0x6C, 0x64, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x31, 0x36, 0x2C, 0x0A, 0x20, 0x20,
+  0x74, 0x69, 0x70, 0x5F, 0x6D, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x20, 0x20,
+  0x63, 0x6F, 0x6E, 0x66, 0x69, 0x67, 0x5F, 0x74, 0x69, 0x70, 0x5F, 0x68, 0x61, 0x73, 0x68, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68,
+  0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69,
+  0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x74, 0x69, 0x70, 0x5F, 0x73, 0x65, 0x71, 0x75,
+  0x65, 0x6E, 0x63, 0x65, 0x72, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x31, 0x36, 0x2C, 0x0A, 0x20,
+  0x20, 0x74, 0x69, 0x70, 0x5F, 0x73, 0x65, 0x71, 0x75, 0x65, 0x6E, 0x63, 0x65, 0x72, 0x5F, 0x73,
+  0x74, 0x61, 0x72, 0x74, 0x69, 0x6E, 0x67, 0x5F, 0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69,
+  0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x73, 0x6C, 0x6F, 0x74, 0x73, 0x3B,
+  0x20, 0x30, 0x3A, 0x20, 0x6E, 0x6F, 0x20, 0x62, 0x6F, 0x75, 0x6E, 0x64, 0x0A, 0x20, 0x20, 0x70,
+  0x6F, 0x73, 0x74, 0x69, 0x6E, 0x67, 0x5F, 0x74, 0x69, 0x6D, 0x65, 0x66, 0x72, 0x61, 0x6D, 0x65,
+  0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x73, 0x6C,
+  0x6F, 0x74, 0x73, 0x3B, 0x20, 0x30, 0x3A, 0x20, 0x6E, 0x6F, 0x20, 0x74, 0x69, 0x6D, 0x65, 0x6F,
+  0x75, 0x74, 0x0A, 0x20, 0x20, 0x70, 0x6F, 0x73, 0x74, 0x69, 0x6E, 0x67, 0x5F, 0x74, 0x69, 0x6D,
+  0x65, 0x6F, 0x75, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x33, 0x32, 0x2C, 0x0A, 0x20, 0x20,
+  0x74, 0x72, 0x61, 0x6E, 0x73, 0x66, 0x65, 0x72, 0x5F, 0x74, 0x68, 0x72, 0x65, 0x73, 0x68, 0x6F,
+  0x6C, 0x64, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x31, 0x36, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20,
+  0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6E, 0x6F, 0x74,
+  0x2D, 0x66, 0x6F, 0x75, 0x6E, 0x64, 0x22, 0x2C, 0x0A, 0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69,
+  0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C,
+  0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A,
+  0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x42, 0x6C, 0x65, 0x6E, 0x64, 0x20, 0x6E, 0x65, 0x74,
+  0x77, 0x6F, 0x72, 0x6B, 0x20, 0x61, 0x73, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65,
+  0x20, 0x73, 0x65, 0x65, 0x73, 0x20, 0x69, 0x74, 0x2E, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B,
+  0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x20, 0x3D, 0x20,
+  0x74, 0x73, 0x74, 0x72, 0x20, 0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x31,
+  0x32, 0x38, 0x29, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20,
+  0x20, 0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20,
+  0x68, 0x65, 0x61, 0x6C, 0x74, 0x68, 0x79, 0x3A, 0x20, 0x62, 0x6F, 0x6F, 0x6C, 0x2C, 0x0A, 0x7D,
+  0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65,
+  0x6E, 0x64, 0x5F, 0x63, 0x6F, 0x72, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x20, 0x3D, 0x20, 0x7B,
+  0x0A, 0x20, 0x20, 0x3B, 0x20, 0x69, 0x6E, 0x20, 0x60, 0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64,
+  0x60, 0x20, 0x6F, 0x72, 0x64, 0x65, 0x72, 0x0A, 0x20, 0x20, 0x63, 0x75, 0x72, 0x72, 0x65, 0x6E,
+  0x74, 0x5F, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x5B,
+  0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65,
+  0x6E, 0x64, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x5D, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20, 0x70, 0x72,
+  0x65, 0x73, 0x65, 0x6E, 0x74, 0x20, 0x6F, 0x6E, 0x6C, 0x79, 0x20, 0x64, 0x75, 0x72, 0x69, 0x6E,
+  0x67, 0x20, 0x61, 0x6E, 0x20, 0x65, 0x70, 0x6F, 0x63, 0x68, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73,
+  0x69, 0x74, 0x69, 0x6F, 0x6E, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x6F, 0x6C, 0x64, 0x5F, 0x65, 0x70,
+  0x6F, 0x63, 0x68, 0x5F, 0x70, 0x65, 0x65, 0x72, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C,
+  0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64,
+  0x5D, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F, 0x72, 0x65, 0x71, 0x75,
+  0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x5F,
+  0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E, 0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73,
+  0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x6E,
+  0x6F, 0x64, 0x65, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x70, 0x65, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x3B, 0x20,
+  0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x20, 0x77, 0x68, 0x65, 0x6E, 0x20, 0x74, 0x68, 0x65, 0x20,
+  0x6E, 0x6F, 0x64, 0x65, 0x20, 0x69, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x61, 0x20, 0x63, 0x6F,
+  0x72, 0x65, 0x20, 0x6E, 0x6F, 0x64, 0x65, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x63, 0x6F, 0x72, 0x65,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65,
+  0x6E, 0x64, 0x5F, 0x63, 0x6F, 0x72, 0x65, 0x5F, 0x69, 0x6E, 0x66, 0x6F, 0x2C, 0x0A, 0x7D, 0x20,
+  0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20, 0x22, 0x75,
+  0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x63,
+  0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61, 0x73, 0x6F,
+  0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x57, 0x68, 0x61, 0x74, 0x20, 0x61, 0x20, 0x70,
+  0x61, 0x72, 0x74, 0x69, 0x63, 0x69, 0x70, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20, 0x69, 0x6E, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x20, 0x77, 0x6F, 0x75, 0x6C, 0x64, 0x20,
+  0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x65, 0x2C, 0x20, 0x66, 0x72, 0x6F, 0x6D, 0x20, 0x74, 0x68,
+  0x65, 0x20, 0x6D, 0x6F, 0x64, 0x75, 0x6C, 0x65, 0x27, 0x73, 0x20, 0x6F, 0x77, 0x6E, 0x0A, 0x3B,
+  0x20, 0x6B, 0x65, 0x79, 0x73, 0x74, 0x6F, 0x72, 0x65, 0x20, 0x28, 0x47, 0x34, 0x37, 0x30, 0x29,
+  0x3A, 0x20, 0x70, 0x75, 0x62, 0x6C, 0x69, 0x63, 0x20, 0x6B, 0x65, 0x79, 0x73, 0x20, 0x61, 0x6E,
+  0x64, 0x20, 0x61, 0x20, 0x70, 0x72, 0x65, 0x76, 0x69, 0x65, 0x77, 0x20, 0x6F, 0x66, 0x20, 0x74,
+  0x68, 0x65, 0x20, 0x42, 0x6C, 0x65, 0x6E, 0x64, 0x20, 0x64, 0x65, 0x63, 0x6C, 0x61, 0x72, 0x61,
+  0x74, 0x69, 0x6F, 0x6E, 0x2E, 0x20, 0x49, 0x74, 0x0A, 0x3B, 0x20, 0x68, 0x6F, 0x6C, 0x64, 0x73,
+  0x20, 0x6E, 0x6F, 0x20, 0x73, 0x65, 0x63, 0x72, 0x65, 0x74, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x73,
+  0x75, 0x62, 0x6D, 0x69, 0x74, 0x73, 0x20, 0x6E, 0x6F, 0x74, 0x68, 0x69, 0x6E, 0x67, 0x2E, 0x0A,
+  0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E,
+  0x64, 0x5F, 0x70, 0x61, 0x72, 0x74, 0x69, 0x63, 0x69, 0x70, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x20,
+  0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x70, 0x72, 0x6F, 0x76, 0x69, 0x64, 0x65, 0x72, 0x5F, 0x69,
+  0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65,
+  0x79, 0x2C, 0x0A, 0x20, 0x20, 0x7A, 0x6B, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x6F,
+  0x63, 0x61, 0x74, 0x6F, 0x72, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x74, 0x73, 0x74, 0x72, 0x20,
+  0x2E, 0x73, 0x69, 0x7A, 0x65, 0x20, 0x28, 0x31, 0x2E, 0x2E, 0x35, 0x31, 0x32, 0x29, 0x5D, 0x2C,
+  0x0A, 0x20, 0x20, 0x73, 0x65, 0x72, 0x76, 0x69, 0x63, 0x65, 0x5F, 0x74, 0x79, 0x70, 0x65, 0x3A,
+  0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x73, 0x65, 0x72, 0x76,
+  0x69, 0x63, 0x65, 0x5F, 0x74, 0x79, 0x70, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x64, 0x65, 0x63, 0x6C,
+  0x61, 0x72, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x61, 0x72, 0x74, 0x69,
+  0x63, 0x69, 0x70, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x64, 0x61, 0x74, 0x61, 0x5F, 0x72, 0x65,
+  0x71, 0x75, 0x65, 0x73, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x7D, 0x0A, 0x0A, 0x62, 0x6C, 0x6F, 0x63,
+  0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x70, 0x61, 0x72, 0x74, 0x69, 0x63, 0x69, 0x70, 0x61,
+  0x74, 0x69, 0x6F, 0x6E, 0x5F, 0x64, 0x61, 0x74, 0x61, 0x5F, 0x72, 0x65, 0x73, 0x70, 0x6F, 0x6E,
+  0x73, 0x65, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A,
+  0x20, 0x22, 0x6F, 0x6B, 0x22, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x6B, 0x65, 0x5F, 0x6B,
+  0x65, 0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B,
+  0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x6C, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x66, 0x75, 0x6E,
+  0x64, 0x69, 0x6E, 0x67, 0x5F, 0x6B, 0x65, 0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63,
+  0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x73, 0x64, 0x70, 0x5F,
+  0x66, 0x75, 0x6E, 0x64, 0x69, 0x6E, 0x67, 0x5F, 0x6B, 0x65, 0x79, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x6B, 0x65, 0x79, 0x2C, 0x0A, 0x20, 0x20, 0x3B,
+  0x20, 0x61, 0x62, 0x73, 0x65, 0x6E, 0x74, 0x20, 0x77, 0x68, 0x65, 0x6E, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x6B, 0x65, 0x79, 0x73, 0x74, 0x6F, 0x72, 0x65, 0x20, 0x68, 0x6F, 0x6C, 0x64, 0x73, 0x20,
+  0x6E, 0x6F, 0x20, 0x42, 0x6C, 0x65, 0x6E, 0x64, 0x20, 0x73, 0x69, 0x67, 0x6E, 0x69, 0x6E, 0x67,
+  0x20, 0x6B, 0x65, 0x79, 0x0A, 0x20, 0x20, 0x3F, 0x20, 0x62, 0x6C, 0x65, 0x6E, 0x64, 0x3A, 0x20,
+  0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x62, 0x6C, 0x65, 0x6E, 0x64,
+  0x5F, 0x70, 0x61, 0x72, 0x74, 0x69, 0x63, 0x69, 0x70, 0x61, 0x74, 0x69, 0x6F, 0x6E, 0x2C, 0x0A,
+  0x7D, 0x20, 0x2F, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x73, 0x74, 0x61, 0x74, 0x75, 0x73, 0x3A, 0x20,
+  0x22, 0x75, 0x6E, 0x61, 0x76, 0x61, 0x69, 0x6C, 0x61, 0x62, 0x6C, 0x65, 0x22, 0x2C, 0x0A, 0x20,
+  0x20, 0x63, 0x6F, 0x64, 0x65, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x63, 0x6F, 0x64, 0x65, 0x2C, 0x0A, 0x20, 0x20, 0x72, 0x65, 0x61, 0x73, 0x6F, 0x6E,
+  0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x72, 0x65, 0x61,
+  0x73, 0x6F, 0x6E, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x54, 0x68, 0x65, 0x20, 0x65, 0x76,
+  0x65, 0x6E, 0x74, 0x73, 0x20, 0x76, 0x32, 0x20, 0x61, 0x64, 0x64, 0x73, 0x2E, 0x20, 0x42, 0x6F,
+  0x74, 0x68, 0x20, 0x63, 0x6F, 0x6D, 0x65, 0x20, 0x66, 0x72, 0x6F, 0x6D, 0x20, 0x74, 0x68, 0x65,
+  0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x73, 0x75, 0x62, 0x73, 0x63,
+  0x72, 0x69, 0x70, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x3B, 0x20, 0x61, 0x20, 0x70, 0x61, 0x79, 0x6C,
+  0x6F, 0x61, 0x64, 0x0A, 0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6D, 0x61, 0x70, 0x70, 0x69, 0x6E,
+  0x67, 0x20, 0x63, 0x61, 0x6E, 0x6E, 0x6F, 0x74, 0x20, 0x72, 0x65, 0x61, 0x64, 0x20, 0x64, 0x72,
+  0x6F, 0x70, 0x73, 0x20, 0x74, 0x68, 0x61, 0x74, 0x20, 0x6F, 0x6E, 0x65, 0x20, 0x65, 0x76, 0x65,
+  0x6E, 0x74, 0x2C, 0x20, 0x63, 0x6F, 0x75, 0x6E, 0x74, 0x65, 0x64, 0x20, 0x61, 0x6E, 0x64, 0x20,
+  0x6C, 0x6F, 0x67, 0x67, 0x65, 0x64, 0x2E, 0x0A, 0x0A, 0x3B, 0x20, 0x4F, 0x6E, 0x65, 0x20, 0x70,
+  0x65, 0x72, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x6E, 0x6F, 0x64,
+  0x65, 0x20, 0x70, 0x72, 0x6F, 0x63, 0x65, 0x73, 0x73, 0x65, 0x64, 0x2C, 0x20, 0x69, 0x6E, 0x20,
+  0x74, 0x68, 0x65, 0x20, 0x6C, 0x69, 0x62, 0x72, 0x61, 0x72, 0x79, 0x27, 0x73, 0x20, 0x6F, 0x72,
+  0x64, 0x65, 0x72, 0x2C, 0x20, 0x61, 0x73, 0x0A, 0x3B, 0x20, 0x60, 0x63, 0x68, 0x61, 0x69, 0x6E,
+  0x5F, 0x70, 0x72, 0x6F, 0x67, 0x72, 0x65, 0x73, 0x73, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x60,
+  0x2E, 0x20, 0x54, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x69, 0x74, 0x73, 0x65,
+  0x6C, 0x66, 0x20, 0x69, 0x73, 0x20, 0x72, 0x65, 0x61, 0x64, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20,
+  0x60, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x60, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68,
+  0x61, 0x69, 0x6E, 0x2E, 0x6E, 0x65, 0x77, 0x5F, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x5F, 0x65, 0x76,
+  0x65, 0x6E, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A, 0x20, 0x20, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72,
+  0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E,
+  0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20, 0x70, 0x61, 0x72,
+  0x65, 0x6E, 0x74, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x2C, 0x0A, 0x20, 0x20,
+  0x73, 0x6C, 0x6F, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E, 0x74, 0x36, 0x34, 0x2C, 0x0A, 0x20, 0x20,
+  0x3B, 0x20, 0x74, 0x68, 0x65, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x27, 0x73, 0x20, 0x74, 0x72,
+  0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69, 0x6F, 0x6E, 0x73, 0x2C, 0x20, 0x69, 0x6E, 0x20, 0x6F,
+  0x72, 0x64, 0x65, 0x72, 0x0A, 0x20, 0x20, 0x74, 0x72, 0x61, 0x6E, 0x73, 0x61, 0x63, 0x74, 0x69,
+  0x6F, 0x6E, 0x73, 0x3A, 0x20, 0x5B, 0x2A, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61,
+  0x69, 0x6E, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x5D, 0x2C, 0x0A, 0x7D, 0x0A, 0x0A, 0x3B, 0x20, 0x4F,
+  0x6E, 0x65, 0x20, 0x70, 0x65, 0x72, 0x20, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x20, 0x74, 0x68, 0x61,
+  0x74, 0x20, 0x62, 0x65, 0x63, 0x61, 0x6D, 0x65, 0x20, 0x69, 0x72, 0x72, 0x65, 0x76, 0x65, 0x72,
+  0x73, 0x69, 0x62, 0x6C, 0x65, 0x2E, 0x0A, 0x62, 0x6C, 0x6F, 0x63, 0x6B, 0x63, 0x68, 0x61, 0x69,
+  0x6E, 0x2E, 0x6C, 0x69, 0x62, 0x5F, 0x65, 0x76, 0x65, 0x6E, 0x74, 0x20, 0x3D, 0x20, 0x7B, 0x0A,
+  0x20, 0x20, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69, 0x64, 0x3A, 0x20, 0x62, 0x6C, 0x6F,
+  0x63, 0x6B, 0x63, 0x68, 0x61, 0x69, 0x6E, 0x2E, 0x68, 0x65, 0x61, 0x64, 0x65, 0x72, 0x5F, 0x69,
+  0x64, 0x2C, 0x0A, 0x20, 0x20, 0x68, 0x65, 0x69, 0x67, 0x68, 0x74, 0x3A, 0x20, 0x75, 0x69, 0x6E,
+  0x74, 0x36, 0x34, 0x2C, 0x0A, 0x7D, 0x0A, 0x6A, 0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65,
+  0x6E, 0x74, 0xA4, 0x6A, 0x68, 0x61, 0x73, 0x68, 0x5F, 0x73, 0x75, 0x69, 0x74, 0x65, 0x78, 0x1B,
+  0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x68, 0x61, 0x73, 0x68, 0x2D, 0x73, 0x75, 0x69, 0x74, 0x65,
+  0x2E, 0x62, 0x6C, 0x61, 0x6B, 0x65, 0x33, 0x2D, 0x32, 0x35, 0x36, 0x6B, 0x73, 0x63, 0x68, 0x65,
+  0x6D, 0x61, 0x5F, 0x72, 0x6F, 0x6F, 0x74, 0x58, 0x20, 0x6B, 0x9B, 0x5E, 0x68, 0x5D, 0x1C, 0x36,
+  0x98, 0x9A, 0x09, 0x86, 0xC3, 0x23, 0x7F, 0xC9, 0xAE, 0xFE, 0x20, 0x15, 0xC3, 0x22, 0xF1, 0x7D,
+  0x77, 0x75, 0xC1, 0x8D, 0x7D, 0xED, 0xCA, 0xE4, 0x2B, 0x6C, 0x68, 0x61, 0x73, 0x68, 0x5F, 0x70,
+  0x72, 0x6F, 0x66, 0x69, 0x6C, 0x65, 0x78, 0x27, 0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x68, 0x61,
+  0x73, 0x68, 0x2D, 0x70, 0x72, 0x6F, 0x66, 0x69, 0x6C, 0x65, 0x2E, 0x32, 0x30, 0x32, 0x36, 0x2D,
+  0x30, 0x38, 0x2E, 0x63, 0x68, 0x6F, 0x69, 0x63, 0x65, 0x2D, 0x69, 0x6E, 0x64, 0x65, 0x78, 0x70,
+  0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65, 0x6E, 0x74, 0x5F, 0x6D, 0x6F, 0x64, 0x65, 0x6C,
+  0x78, 0x1E, 0x6C, 0x6F, 0x67, 0x6F, 0x73, 0x2E, 0x63, 0x6F, 0x6D, 0x6D, 0x69, 0x74, 0x6D, 0x65,
+  0x6E, 0x74, 0x2D, 0x6D, 0x6F, 0x64, 0x65, 0x6C, 0x2E, 0x32, 0x30, 0x32, 0x36, 0x2D, 0x31, 0x30,
+  0x72, 0x73, 0x75, 0x70, 0x70, 0x6F, 0x72, 0x74, 0x69, 0x6E, 0x67, 0x5F, 0x73, 0x63, 0x68, 0x65,
+  0x6D, 0x61, 0x73, 0x80, 0x6A, 0x69, 0x6E, 0x74, 0x65, 0x72, 0x66, 0x61, 0x63, 0x65, 0x73, 0x80]
 
 let callSurfaceData = callSurfaceBytes ## [SPEC INTERFACE §2.6] static bytes
 
 const
-  configurationDocument = "; The blockchain module\'s configuration (logos-core-nim\'s\x0A; tier5-plans/stepN-3-plan.md \xC2\xA73.3; DECISIONS G422). A new value takes effect\x0A; at the module\'s next start. The bounds in the comments are checked at start:\x0A; the schema language maps no integer range outside its prelude.\x0A\x0Ablockchain_config.root = {\x0A  ; The chain: the library\'s own deployment, or a deployment file (YAML:\x0A  ; genesis and chain parameters) in the filesystem of the module\'s\x0A  ; realization.\x0A  deployment: \"built-in\" / blockchain_config.deployment_file,\x0A  network: blockchain_config.network,\x0A  blend: blockchain_config.blend,\x0A  time: blockchain_config.time,\x0A  ? cryptarchia: blockchain_config.cryptarchia,\x0A  ? log: blockchain_config.log,\x0A  ; tokio worker threads, 1 to 64; absent: one per CPU.\x0A  ? runtime_threads: uint16,\x0A}\x0A\x0Ablockchain_config.deployment_file = {\x0A  file: blockchain_config.path,\x0A  ; The file\'s SHA-256, as sha256sum gives it. With `sha256` set, the file\x0A  ; must be self-contained: no include, directive, verbatim tag, escaped tag,\x0A  ; BOM or NUL, and at most 4 MiB. A file whose digest differs is refused,\x0A  ; and the node reads the module\'s copy of the bytes checked (DECISIONS\x0A  ; G441).\x0A  ? sha256: bstr .size 32,\x0A}\x0A\x0A; An absolute path.\x0Ablockchain_config.path = tstr .size (1..4096)\x0A\x0Ablockchain_config.network = {\x0A  ; An IP literal: the address the node listens on (127.0.0.1 in tests).\x0A  listen_host: tstr .size (1..64),\x0A  ; 1 to 65535\x0A  port: uint16,\x0A  ; Multiaddrs of the peers to dial at start, at most 64 (checked at start:\x0A  ; the schema language takes no occurrence bounds, DECISIONS G10).\x0A  ? initial_peers: [* tstr .size (1..256)],\x0A  ; A multiaddr other nodes reach this one at.\x0A  ? external_address: tstr .size (1..256),\x0A  nat: \"static\" / \"traversal\",\x0A}\x0A\x0Ablockchain_config.blend = {\x0A  ; 1 to 65535 (the library refuses 0)\x0A  port: uint16,\x0A}\x0A\x0A; The node\'s time source: an NTP server, asked at start and every\x0A; `update_interval`. Offline and test value: 127.0.0.1:9, an IP literal, so no\x0A; resolver is asked and nothing answers.\x0Ablockchain_config.time = {\x0A  ; host:port\x0A  ntp_server: tstr .size (1..255),\x0A  ; seconds, 1 to 86400; absent: the library\'s default (15 s).\x0A  ? update_interval: uint32,\x0A}\x0A\x0Ablockchain_config.cryptarchia = {\x0A  ; seconds, 0 to 86400; absent: the library\'s default (1 h).\x0A  prolonged_bootstrap_period: uint32,\x0A}\x0A\x0Ablockchain_config.log = {\x0A  level: \"error\" / \"warn\" / \"info\" / \"debug\" / \"trace\",\x0A  ? filter: tstr .size (1..512),\x0A}\x0A"
+  configurationDocument = "; The blockchain module\'s configuration (logos-core-nim\'s\x0A; tier5-plans/stepN-3-plan.md \xC2\xA73.3; DECISIONS G422; widened once by\x0A; stepN-5-plan.md \xC2\xA74.6, G474). A new value takes effect at the module\'s next\x0A; start. The bounds in the comments are checked at start: the schema language\x0A; maps no integer range outside its prelude. Every field G474 added is\x0A; optional, and `runtime_threads` is gone (the library\'s stock start has no\x0A; worker count; draft 3d, [IMPL]), so a value of the first schema without\x0A; `runtime_threads` is a value of this one.\x0A\x0Ablockchain_config.root = {\x0A  ; The chain: the library\'s own deployment, or a deployment file (YAML:\x0A  ; genesis and chain parameters) in the filesystem of the module\'s\x0A  ; realization.\x0A  deployment: \"built-in\" / blockchain_config.deployment_file,\x0A  network: blockchain_config.network,\x0A  blend: blockchain_config.blend,\x0A  time: blockchain_config.time,\x0A  ? cryptarchia: blockchain_config.cryptarchia,\x0A  ? log: blockchain_config.log,\x0A  ? pow: blockchain_config.pow,\x0A}\x0A\x0Ablockchain_config.deployment_file = {\x0A  file: blockchain_config.path,\x0A  ; The file\'s SHA-256, as sha256sum gives it. With `sha256` set, the file\x0A  ; must be self-contained: no include, directive, verbatim tag, escaped tag,\x0A  ; BOM or NUL, and at most 4 MiB. A file whose digest differs is refused,\x0A  ; and the node reads the module\'s copy of the bytes checked (DECISIONS\x0A  ; G441).\x0A  ? sha256: bstr .size 32,\x0A}\x0A\x0A; An absolute path.\x0Ablockchain_config.path = tstr .size (1..4096)\x0A\x0Ablockchain_config.network = {\x0A  ; An IP literal: the address the node listens on (127.0.0.1 in tests).\x0A  listen_host: tstr .size (1..64),\x0A  ; 1 to 65535\x0A  port: uint16,\x0A  ; Multiaddrs of the peers to dial at start, at most 64 (checked at start:\x0A  ; the schema language takes no occurrence bounds, DECISIONS G10).\x0A  ? initial_peers: [* tstr .size (1..256)],\x0A  ; A multiaddr other nodes reach this one at.\x0A  ? external_address: tstr .size (1..256),\x0A  nat: \"static\" / \"traversal\",\x0A}\x0A\x0Ablockchain_config.blend = {\x0A  ; 1 to 65535 (the library refuses 0)\x0A  port: uint16,\x0A}\x0A\x0A; The node\'s time source: an NTP server, asked at start and every\x0A; `update_interval`. Offline and test value: 127.0.0.1:9, an IP literal, so no\x0A; resolver is asked and nothing answers.\x0Ablockchain_config.time = {\x0A  ; host:port\x0A  ntp_server: tstr .size (1..255),\x0A  ; seconds, 1 to 86400; absent: the library\'s default (15 s).\x0A  ? update_interval: uint32,\x0A}\x0A\x0Ablockchain_config.cryptarchia = {\x0A  ; seconds, 0 to 86400; absent: the library\'s default (1 h).\x0A  prolonged_bootstrap_period: uint32,\x0A}\x0A\x0Ablockchain_config.log = {\x0A  level: \"error\" / \"warn\" / \"info\" / \"debug\" / \"trace\",\x0A  ? filter: tstr .size (1..512),\x0A}\x0A\x0A; Proof of work (G474; Q3 (a)): applied at start, so turning mining on or off\x0A; is a new value and a restart. The claim targets stay the keystore\'s PoW\x0A; claim key, as the library sets it, at the library\'s threshold.\x0Ablockchain_config.pow = {\x0A  ; Mine from the start. Absent: false, as the library starts. A start told\x0A  ; to mine that cannot fails.\x0A  ? mining: bool,\x0A  ; ticket-search threads, 1 to 64; absent: 1, the library\'s default\x0A  ? max_threads: uint16,\x0A  ; ticket searches in flight per block, 1 to 64; absent: 1\x0A  ? max_tickets_per_block: uint16,\x0A  ; Pay the keystore\'s PoW claim key unattended. Absent: true, the library\'s\x0A  ; default. False: auto-claim is never armed.\x0A  ? auto_claim: bool,\x0A  ; seconds between claim attempts, 1 to 86400; absent: 10, the library\'s\x0A  ? claim_tick_seconds: uint32,\x0A}\x0A"
   configurationRoot* = "blockchain_config.root" ## [SPEC CONFIG §2] the configuration value's type
   configurationRoots* = ConfigurationRoots(
-    schemaRoot: [0x9E'u8, 0x41, 0xBD, 0x8E, 0x16, 0xE4, 0xA1, 0x91, 0x53, 0x35, 0x95, 0xE3, 0xCF, 0x67, 0x53, 0x99,
-  0xC2, 0x20, 0x09, 0x2F, 0xC3, 0x2F, 0x8D, 0xE8, 0x95, 0x68, 0x7C, 0xCC, 0x2E, 0x5B, 0x9F, 0x85],
-    subtreeRoot: [0xE5'u8, 0x76, 0xDE, 0xAD, 0xC2, 0x29, 0x88, 0xCE, 0xEC, 0x6F, 0xB0, 0xF1, 0x9E, 0x79, 0x51, 0x9B,
-  0xD9, 0x74, 0x56, 0x31, 0x85, 0x5D, 0x23, 0x98, 0x2D, 0xE7, 0xDB, 0x66, 0xF1, 0x31, 0xA6, 0x6C],
+    schemaRoot: [0x0C'u8, 0x6C, 0xBB, 0x31, 0x65, 0x18, 0x07, 0x83, 0x96, 0x9A, 0x94, 0x05, 0x23, 0x0C, 0x9C, 0x7E,
+  0x8C, 0x7C, 0x14, 0xF0, 0x49, 0xCD, 0x61, 0x16, 0x8E, 0xD0, 0x8B, 0x4D, 0x38, 0x3E, 0xC0, 0xF0],
+    subtreeRoot: [0x0D'u8, 0xA7, 0x0C, 0x1F, 0xC8, 0x3F, 0xE7, 0x0E, 0x7D, 0x6F, 0xFF, 0x0A, 0x65, 0x3B, 0x4A, 0x91,
+  0xF1, 0x70, 0x88, 0xC8, 0x3C, 0x25, 0x48, 0x62, 0xC6, 0xCF, 0xCC, 0x39, 0xCD, 0xE6, 0xE9, 0x2B],
   ) ## recomputed by lcn-gen from the document
   liveReconfiguration* = false
   noDocuments: array[0, string] = []
@@ -268,11 +1835,203 @@ proc publishScoped*(inv: Invocation, event: BlockchainChainProgressEvent): Futur
     return Result[void, InvocationFailure].err(moduleError("the event does not match its schema: " & data.unsafeError))
   await inv.publishScopedEncodedAsync("blockchain.chain_progress_event", data.unsafeGet)
 
+proc publish*(s: ModuleServices, event: BlockchainLibEvent): Result[void, InvocationFailure] =
+  ## Publishes `blockchain.lib_event` through the instance's publish callback.
+  let data = encode(event).valueOr:
+    return err(moduleError("the event does not match its schema: " & error))
+  s.publishEncoded("blockchain.lib_event", data)
+
+proc publishScoped*(s: ModuleServices, event: BlockchainLibEvent): Result[void, InvocationFailure] =
+  ## Publishes `blockchain.lib_event` through the active provider entry (INTERFACE §2.9.3).
+  let data = encode(event).valueOr:
+    return err(moduleError("the event does not match its schema: " & error))
+  s.publishScopedEncoded("blockchain.lib_event", data)
+
+proc publishAsync*(s: ModuleServices, event: BlockchainLibEvent): Future[Result[void, InvocationFailure]] {.async: (raises: []).} =
+  ## Publishes `blockchain.lib_event` through the instance's publish callback; completes with its result.
+  let data = encode(event)
+  if data.isErr:
+    return Result[void, InvocationFailure].err(moduleError("the event does not match its schema: " & data.unsafeError))
+  await s.publishEncodedAsync("blockchain.lib_event", data.unsafeGet)
+
+proc publishScoped*(inv: Invocation, event: BlockchainLibEvent): Future[Result[void, InvocationFailure]] {.async: (raises: []).} =
+  ## Publishes `blockchain.lib_event` in `inv`'s scope (INTERFACE §2.9.3); completes with the context's status.
+  let data = encode(event)
+  if data.isErr:
+    return Result[void, InvocationFailure].err(moduleError("the event does not match its schema: " & data.unsafeError))
+  await inv.publishScopedEncodedAsync("blockchain.lib_event", data.unsafeGet)
+
+proc publish*(s: ModuleServices, event: BlockchainNewBlockEvent): Result[void, InvocationFailure] =
+  ## Publishes `blockchain.new_block_event` through the instance's publish callback.
+  let data = encode(event).valueOr:
+    return err(moduleError("the event does not match its schema: " & error))
+  s.publishEncoded("blockchain.new_block_event", data)
+
+proc publishScoped*(s: ModuleServices, event: BlockchainNewBlockEvent): Result[void, InvocationFailure] =
+  ## Publishes `blockchain.new_block_event` through the active provider entry (INTERFACE §2.9.3).
+  let data = encode(event).valueOr:
+    return err(moduleError("the event does not match its schema: " & error))
+  s.publishScopedEncoded("blockchain.new_block_event", data)
+
+proc publishAsync*(s: ModuleServices, event: BlockchainNewBlockEvent): Future[Result[void, InvocationFailure]] {.async: (raises: []).} =
+  ## Publishes `blockchain.new_block_event` through the instance's publish callback; completes with its result.
+  let data = encode(event)
+  if data.isErr:
+    return Result[void, InvocationFailure].err(moduleError("the event does not match its schema: " & data.unsafeError))
+  await s.publishEncodedAsync("blockchain.new_block_event", data.unsafeGet)
+
+proc publishScoped*(inv: Invocation, event: BlockchainNewBlockEvent): Future[Result[void, InvocationFailure]] {.async: (raises: []).} =
+  ## Publishes `blockchain.new_block_event` in `inv`'s scope (INTERFACE §2.9.3); completes with the context's status.
+  let data = encode(event)
+  if data.isErr:
+    return Result[void, InvocationFailure].err(moduleError("the event does not match its schema: " & data.unsafeError))
+  await inv.publishScopedEncodedAsync("blockchain.new_block_event", data.unsafeGet)
+
 proc routeConfinedBlockchainModule[T](instance: T, bare: string, params: ptr UncheckedArray[uint8], len: int, inv: Invocation): Future[Result[seq[byte], InvocationFailure]] {.async: (raises: []).} =
-  mixin `cryptarchia_info`, `network_info`, `node_info`
+  mixin `balance`, `blend_info`, `blend_requirements`, `blend_rewards`, `blend_status`, `block`, `block_events`, `blocks`, `channel_state`, `claimable_vouchers`, `cryptarchia_info`, `deployment_info`, `fork_digest`, `known_addresses`, `leader_aged_notes`, `network_info`, `node_info`, `open_metrics`, `participation_data`, `pow_claimable_rewards`, `pow_status`, `time_info`, `transaction`, `wallet_notes`
   var request = kitValidator().checkedRequestAt(bare, params, len)
   if request.isErr:
     return Result[seq[byte], InvocationFailure].err(request.unsafeError)
+  if bare == "balance":
+    var typed = fromChecked(BlockchainBalanceRequest, request.unsafeGet)
+    var response: Result[BlockchainBalanceResponse, InvocationFailure]
+    when compiles(`balance`(instance, typed, inv)):
+      settleHandler(response, `balance`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `balance`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "blend_info":
+    var typed = fromChecked(BlockchainBlendInfoRequest, request.unsafeGet)
+    var response: Result[BlockchainBlendInfoResponse, InvocationFailure]
+    when compiles(`blend_info`(instance, typed, inv)):
+      settleHandler(response, `blend_info`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `blend_info`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "blend_requirements":
+    var typed = fromChecked(BlockchainBlendRequirementsRequest, request.unsafeGet)
+    var response: Result[BlockchainBlendRequirementsResponse, InvocationFailure]
+    when compiles(`blend_requirements`(instance, typed, inv)):
+      settleHandler(response, `blend_requirements`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `blend_requirements`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "blend_rewards":
+    var typed = fromChecked(BlockchainBlendRewardsRequest, request.unsafeGet)
+    var response: Result[BlockchainBlendRewardsResponse, InvocationFailure]
+    when compiles(`blend_rewards`(instance, typed, inv)):
+      settleHandler(response, `blend_rewards`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `blend_rewards`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "blend_status":
+    var typed = fromChecked(BlockchainBlendStatusRequest, request.unsafeGet)
+    var response: Result[BlockchainBlendStatusResponse, InvocationFailure]
+    when compiles(`blend_status`(instance, typed, inv)):
+      settleHandler(response, `blend_status`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `blend_status`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "block":
+    var typed = fromChecked(BlockchainBlockRequest, request.unsafeGet)
+    var response: Result[BlockchainBlockResponse, InvocationFailure]
+    when compiles(`block`(instance, typed, inv)):
+      settleHandler(response, `block`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `block`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "block_events":
+    var typed = fromChecked(BlockchainBlockEventsRequest, request.unsafeGet)
+    var response: Result[BlockchainBlockEventsResponse, InvocationFailure]
+    when compiles(`block_events`(instance, typed, inv)):
+      settleHandler(response, `block_events`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `block_events`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "blocks":
+    var typed = fromChecked(BlockchainBlocksRequest, request.unsafeGet)
+    var response: Result[BlockchainBlocksResponse, InvocationFailure]
+    when compiles(`blocks`(instance, typed, inv)):
+      settleHandler(response, `blocks`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `blocks`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "channel_state":
+    var typed = fromChecked(BlockchainChannelStateRequest, request.unsafeGet)
+    var response: Result[BlockchainChannelStateResponse, InvocationFailure]
+    when compiles(`channel_state`(instance, typed, inv)):
+      settleHandler(response, `channel_state`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `channel_state`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "claimable_vouchers":
+    var typed = fromChecked(BlockchainClaimableVouchersRequest, request.unsafeGet)
+    var response: Result[BlockchainClaimableVouchersResponse, InvocationFailure]
+    when compiles(`claimable_vouchers`(instance, typed, inv)):
+      settleHandler(response, `claimable_vouchers`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `claimable_vouchers`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
   if bare == "cryptarchia_info":
     var typed = fromChecked(BlockchainCryptarchiaInfoRequest, request.unsafeGet)
     var response: Result[BlockchainCryptarchiaInfoResponse, InvocationFailure]
@@ -281,6 +2040,62 @@ proc routeConfinedBlockchainModule[T](instance: T, bare: string, params: ptr Unc
     else:
       let saved = enterPlain(inv)
       response = `cryptarchia_info`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "deployment_info":
+    var typed = fromChecked(BlockchainDeploymentInfoRequest, request.unsafeGet)
+    var response: Result[BlockchainDeploymentInfoResponse, InvocationFailure]
+    when compiles(`deployment_info`(instance, typed, inv)):
+      settleHandler(response, `deployment_info`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `deployment_info`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "fork_digest":
+    var typed = fromChecked(BlockchainForkDigestRequest, request.unsafeGet)
+    var response: Result[BlockchainForkDigestResponse, InvocationFailure]
+    when compiles(`fork_digest`(instance, typed, inv)):
+      settleHandler(response, `fork_digest`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `fork_digest`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "known_addresses":
+    var typed = fromChecked(BlockchainKnownAddressesRequest, request.unsafeGet)
+    var response: Result[BlockchainKnownAddressesResponse, InvocationFailure]
+    when compiles(`known_addresses`(instance, typed, inv)):
+      settleHandler(response, `known_addresses`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `known_addresses`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "leader_aged_notes":
+    var typed = fromChecked(BlockchainLeaderAgedNotesRequest, request.unsafeGet)
+    var response: Result[BlockchainLeaderAgedNotesResponse, InvocationFailure]
+    when compiles(`leader_aged_notes`(instance, typed, inv)):
+      settleHandler(response, `leader_aged_notes`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `leader_aged_notes`(instance, typed)
       leavePlain(saved)
     if response.isErr:
       result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
@@ -315,6 +2130,104 @@ proc routeConfinedBlockchainModule[T](instance: T, bare: string, params: ptr Unc
       return
     result = encodedResponse(encode(response.unsafeGet))
     return
+  if bare == "open_metrics":
+    var typed = fromChecked(BlockchainOpenMetricsRequest, request.unsafeGet)
+    var response: Result[BlockchainOpenMetricsResponse, InvocationFailure]
+    when compiles(`open_metrics`(instance, typed, inv)):
+      settleHandler(response, `open_metrics`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `open_metrics`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "participation_data":
+    var typed = fromChecked(BlockchainParticipationDataRequest, request.unsafeGet)
+    var response: Result[BlockchainParticipationDataResponse, InvocationFailure]
+    when compiles(`participation_data`(instance, typed, inv)):
+      settleHandler(response, `participation_data`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `participation_data`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "pow_claimable_rewards":
+    var typed = fromChecked(BlockchainPowClaimableRewardsRequest, request.unsafeGet)
+    var response: Result[BlockchainPowClaimableRewardsResponse, InvocationFailure]
+    when compiles(`pow_claimable_rewards`(instance, typed, inv)):
+      settleHandler(response, `pow_claimable_rewards`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `pow_claimable_rewards`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "pow_status":
+    var typed = fromChecked(BlockchainPowStatusRequest, request.unsafeGet)
+    var response: Result[BlockchainPowStatusResponse, InvocationFailure]
+    when compiles(`pow_status`(instance, typed, inv)):
+      settleHandler(response, `pow_status`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `pow_status`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "time_info":
+    var typed = fromChecked(BlockchainTimeInfoRequest, request.unsafeGet)
+    var response: Result[BlockchainTimeInfoResponse, InvocationFailure]
+    when compiles(`time_info`(instance, typed, inv)):
+      settleHandler(response, `time_info`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `time_info`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "transaction":
+    var typed = fromChecked(BlockchainTransactionRequest, request.unsafeGet)
+    var response: Result[BlockchainTransactionResponse, InvocationFailure]
+    when compiles(`transaction`(instance, typed, inv)):
+      settleHandler(response, `transaction`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `transaction`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
+  if bare == "wallet_notes":
+    var typed = fromChecked(BlockchainWalletNotesRequest, request.unsafeGet)
+    var response: Result[BlockchainWalletNotesResponse, InvocationFailure]
+    when compiles(`wallet_notes`(instance, typed, inv)):
+      settleHandler(response, `wallet_notes`(instance, typed, inv), inv)
+    else:
+      let saved = enterPlain(inv)
+      response = `wallet_notes`(instance, typed)
+      leavePlain(saved)
+    if response.isErr:
+      result = Result[seq[byte], InvocationFailure].err(response.unsafeError)
+      return
+    result = encodedResponse(encode(response.unsafeGet))
+    return
   return Result[seq[byte], InvocationFailure].err(failure(ecMethodNotFound, "unknown method " & bare))
 
 type
@@ -326,7 +2239,296 @@ type
 
   logos_tstr_size_1_256_t* = cstring
 
+  logos_tstr_size_1_512_t* = cstring
+
   logos_tstr_size_1_64_t* = cstring
+
+  logos_blockchain_Balance_response_KIND_t* = uint32
+
+  logos_blockchain_Balance_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Balance_response_AR_Not_found_t ## arm_Not_found
+    m1*: logos_blockchain_Balance_response_AR_Ok_t ## arm_Ok
+    m2*: logos_blockchain_Balance_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Balance_response_t* = object ## `logos_blockchain_Balance_response_CHOICE`
+    kind*: logos_blockchain_Balance_response_KIND_t
+    value*: logos_blockchain_Balance_response_t_value
+
+  logos_blockchain_Balance_response_AR_Not_found_t* = object ## `logos_blockchain_Balance_response_AR_Not_found_MAP`
+    m0*: cstring ## status
+
+  logos_blockchain_Balance_response_AR_Ok_t* = object ## `logos_blockchain_Balance_response_AR_Ok_MAP`
+    m0*: uint64 ## balance
+    m1*: cstring ## status
+    m2*: logos_blockchain_Header_id_t ## tip
+
+  logos_blockchain_Balance_response_AR_Unavailable_t* = object ## `logos_blockchain_Balance_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Blend_activity_t* = object ## `logos_blockchain_Blend_activity_MAP`
+    m0*: bool ## has_activity_epoch
+    m1*: uint32 ## activity_epoch
+    m2*: uint32 ## last_active_epoch
+    m3*: bool ## has_last_fee
+    m4*: uint64 ## last_fee
+    m5*: logos_blockchain_Proof_state_t ## proof
+    m6*: bool ## has_proof_reason
+    m7*: logos_blockchain_Proof_reason_t ## proof_reason
+
+  logos_blockchain_Blend_activity_proof_t* = object ## `logos_blockchain_Blend_activity_proof_MAP`
+    m0*: uint32 ## epoch
+    m1*: logos_blockchain_Hash_t ## key_nullifier
+    m2*: logos_blockchain_Groth16_proof_t ## quota_proof
+    m3*: logos_blockchain_Hash_t ## selection_randomness
+    m4*: logos_blockchain_Key_t ## signing_key
+
+  logos_blockchain_Blend_core_t* = object ## `logos_blockchain_Blend_core_MAP`
+    m0*: uint64 ## epoch_peers_healthy
+    m1*: uint64 ## epoch_peers_total
+    m2*: uint64 ## tokens_collected_in_current_epoch
+
+  logos_blockchain_Blend_core_info_t* = object ## `logos_blockchain_Blend_core_info_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Blend_peer_t] ## current_epoch_peers
+    m1*: csize_t ## current_epoch_peers_count
+    m2*: bool ## has_old_epoch_peers
+    m3*: ptr UncheckedArray[logos_blockchain_Peer_id_t] ## old_epoch_peers
+    m4*: csize_t ## old_epoch_peers_count
+
+  logos_blockchain_Blend_declaration_t* = object ## `logos_blockchain_Blend_declaration_MAP`
+    m0*: uint32 ## created_epoch
+    m1*: uint32 ## first_epoch_in_snapshot
+    m2*: logos_blockchain_Hash_t ## id
+    m3*: ptr UncheckedArray[logos_tstr_size_0_512_t] ## locators
+    m4*: csize_t ## locators_count
+    m5*: logos_blockchain_Note_id_t ## locked_note_id
+    m6*: logos_blockchain_Key_t ## provider_id
+    m7*: bool ## has_withdraw_at
+    m8*: uint32 ## withdraw_at
+    m9*: logos_blockchain_Key_t ## zk_id
+
+  logos_blockchain_Blend_info_response_KIND_t* = uint32
+
+  logos_blockchain_Blend_info_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Blend_info_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Blend_info_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Blend_info_response_t* = object ## `logos_blockchain_Blend_info_response_CHOICE`
+    kind*: logos_blockchain_Blend_info_response_KIND_t
+    value*: logos_blockchain_Blend_info_response_t_value
+
+  logos_blockchain_Blend_info_response_AR_Ok_t* = object ## `logos_blockchain_Blend_info_response_AR_Ok_MAP`
+    m0*: bool ## has_core
+    m1*: logos_blockchain_Blend_core_info_t ## core
+    m2*: logos_blockchain_Peer_id_t ## node_id
+    m3*: cstring ## status
+
+  logos_blockchain_Blend_info_response_AR_Unavailable_t* = object ## `logos_blockchain_Blend_info_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Blend_participation_t* = object ## `logos_blockchain_Blend_participation_MAP`
+    m0*: logos_blockchain_Hash_t ## declaration_id
+    m1*: ptr UncheckedArray[logos_tstr_size_1_512_t] ## locators
+    m2*: csize_t ## locators_count
+    m3*: logos_blockchain_Key_t ## provider_id
+    m4*: logos_blockchain_Service_type_t ## service_type
+    m5*: logos_blockchain_Key_t ## zk_id
+
+  logos_blockchain_Blend_peer_t* = object ## `logos_blockchain_Blend_peer_MAP`
+    m0*: bool ## healthy
+    m1*: logos_blockchain_Peer_id_t ## peer_id
+
+  logos_blockchain_Blend_requirements_response_KIND_t* = uint32
+
+  logos_blockchain_Blend_requirements_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Blend_requirements_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Blend_requirements_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Blend_requirements_response_t* = object ## `logos_blockchain_Blend_requirements_response_CHOICE`
+    kind*: logos_blockchain_Blend_requirements_response_KIND_t
+    value*: logos_blockchain_Blend_requirements_response_t_value
+
+  logos_blockchain_Blend_requirements_response_AR_Ok_t* = object ## `logos_blockchain_Blend_requirements_response_AR_Ok_MAP`
+    m0*: uint32 ## declaration_activation_delay_epochs
+    m1*: uint32 ## inactivity_timeout_epochs
+    m2*: uint64 ## minimum_network_size_for_rewards
+    m3*: uint64 ## minimum_stake
+    m4*: cstring ## status
+    m5*: uint32 ## withdrawal_unlock_delay_epochs
+
+  logos_blockchain_Blend_requirements_response_AR_Unavailable_t* = object ## `logos_blockchain_Blend_requirements_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Blend_reward_estimate_t* = object ## `logos_blockchain_Blend_reward_estimate_MAP`
+    m0*: uint32 ## activity_epoch
+    m1*: bool ## did_submit_proof
+    m2*: uint64 ## estimated_reward
+    m3*: bool ## in_activity_epoch
+    m4*: bool ## is_premium
+    m5*: uint64 ## network_proofs
+    m6*: uint64 ## network_size
+    m7*: uint64 ## pool
+
+  logos_blockchain_Blend_rewards_response_KIND_t* = uint32
+
+  logos_blockchain_Blend_rewards_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Blend_rewards_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Blend_rewards_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Blend_rewards_response_t* = object ## `logos_blockchain_Blend_rewards_response_CHOICE`
+    kind*: logos_blockchain_Blend_rewards_response_KIND_t
+    value*: logos_blockchain_Blend_rewards_response_t_value
+
+  logos_blockchain_Blend_rewards_response_AR_Ok_t* = object ## `logos_blockchain_Blend_rewards_response_AR_Ok_MAP`
+    m0*: bool ## has_estimate
+    m1*: logos_blockchain_Blend_reward_estimate_t ## estimate
+    m2*: cstring ## status
+    m3*: logos_blockchain_Key_t ## zk_id
+
+  logos_blockchain_Blend_rewards_response_AR_Unavailable_t* = object ## `logos_blockchain_Blend_rewards_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Blend_status_response_KIND_t* = uint32
+
+  logos_blockchain_Blend_status_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Blend_status_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Blend_status_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Blend_status_response_t* = object ## `logos_blockchain_Blend_status_response_CHOICE`
+    kind*: logos_blockchain_Blend_status_response_KIND_t
+    value*: logos_blockchain_Blend_status_response_t_value
+
+  logos_blockchain_Blend_status_response_AR_Ok_t* = object ## `logos_blockchain_Blend_status_response_AR_Ok_MAP`
+    m0*: bool ## has_activity
+    m1*: logos_blockchain_Blend_activity_t ## activity
+    m2*: bool ## has_core
+    m3*: logos_blockchain_Blend_core_t ## core
+    m4*: uint32 ## current_epoch
+    m5*: bool ## has_declaration
+    m6*: logos_blockchain_Blend_declaration_t ## declaration
+    m7*: logos_blockchain_Declaration_state_t ## declaration_state
+    m8*: cstring ## status
+
+  logos_blockchain_Blend_status_response_AR_Unavailable_t* = object ## `logos_blockchain_Blend_status_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Block_data_t* = object ## `logos_blockchain_Block_data_MAP`
+    m0*: logos_blockchain_Header_t ## header
+    m1*: logos_blockchain_Signature_t ## signature
+    m2*: ptr UncheckedArray[logos_blockchain_Transaction_data_t] ## transactions
+    m3*: csize_t ## transactions_count
+    m4*: ptr UncheckedArray[logos_blockchain_Uncle_t] ## uncles
+    m5*: csize_t ## uncles_count
+
+  logos_blockchain_Block_event_item_KIND_t* = uint32
+
+  logos_blockchain_Block_event_item_t_value* {.union.} = object
+    m0*: logos_blockchain_Deposit_t ## arm_blockchain_Deposit
+    m1*: logos_blockchain_Leader_reward_claimed_t ## arm_blockchain_Leader_reward_claimed
+    m2*: logos_blockchain_Pow_reward_claimed_t ## arm_blockchain_Pow_reward_claimed
+    m3*: logos_blockchain_Sdp_note_unlocked_t ## arm_blockchain_Sdp_note_unlocked
+    m4*: logos_blockchain_Sdp_reward_distributed_t ## arm_blockchain_Sdp_reward_distributed
+
+  logos_blockchain_Block_event_item_t* = object ## `logos_blockchain_Block_event_item_CHOICE`
+    kind*: logos_blockchain_Block_event_item_KIND_t
+    value*: logos_blockchain_Block_event_item_t_value
+
+  logos_blockchain_Block_events_response_KIND_t* = uint32
+
+  logos_blockchain_Block_events_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Block_events_response_AR_Not_found_t ## arm_Not_found
+    m1*: logos_blockchain_Block_events_response_AR_Ok_t ## arm_Ok
+    m2*: logos_blockchain_Block_events_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Block_events_response_t* = object ## `logos_blockchain_Block_events_response_CHOICE`
+    kind*: logos_blockchain_Block_events_response_KIND_t
+    value*: logos_blockchain_Block_events_response_t_value
+
+  logos_blockchain_Block_events_response_AR_Not_found_t* = object ## `logos_blockchain_Block_events_response_AR_Not_found_MAP`
+    m0*: cstring ## status
+
+  logos_blockchain_Block_events_response_AR_Ok_t* = object ## `logos_blockchain_Block_events_response_AR_Ok_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Block_event_item_t] ## events
+    m1*: csize_t ## events_count
+    m2*: cstring ## status
+
+  logos_blockchain_Block_events_response_AR_Unavailable_t* = object ## `logos_blockchain_Block_events_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Block_response_KIND_t* = uint32
+
+  logos_blockchain_Block_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Block_response_AR_Not_found_t ## arm_Not_found
+    m1*: logos_blockchain_Block_response_AR_Ok_t ## arm_Ok
+    m2*: logos_blockchain_Block_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Block_response_t* = object ## `logos_blockchain_Block_response_CHOICE`
+    kind*: logos_blockchain_Block_response_KIND_t
+    value*: logos_blockchain_Block_response_t_value
+
+  logos_blockchain_Block_response_AR_Not_found_t* = object ## `logos_blockchain_Block_response_AR_Not_found_MAP`
+    m0*: cstring ## status
+
+  logos_blockchain_Block_response_AR_Ok_t* = object ## `logos_blockchain_Block_response_AR_Ok_MAP`
+    m0*: logos_blockchain_Block_data_t ## block
+    m1*: cstring ## status
+
+  logos_blockchain_Block_response_AR_Unavailable_t* = object ## `logos_blockchain_Block_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Blocks_entry_KIND_t* = uint32
+
+  logos_blockchain_Blocks_entry_t_value* {.union.} = object
+    m0*: logos_blockchain_Blocks_entry_AR_Block_t ## arm_Block
+    m1*: logos_blockchain_Blocks_entry_AR_Unmapped_t ## arm_Unmapped
+
+  logos_blockchain_Blocks_entry_t* = object ## `logos_blockchain_Blocks_entry_CHOICE`
+    kind*: logos_blockchain_Blocks_entry_KIND_t
+    value*: logos_blockchain_Blocks_entry_t_value
+
+  logos_blockchain_Blocks_entry_AR_Block_t* = object ## `logos_blockchain_Blocks_entry_AR_Block_MAP`
+    m0*: logos_blockchain_Block_data_t ## block
+    m1*: cstring ## kind
+
+  logos_blockchain_Blocks_entry_AR_Unmapped_t* = object ## `logos_blockchain_Blocks_entry_AR_Unmapped_MAP`
+    m0*: cstring ## kind
+    m1*: uint64 ## slot
+
+  logos_blockchain_Blocks_response_KIND_t* = uint32
+
+  logos_blockchain_Blocks_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Blocks_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Blocks_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Blocks_response_t* = object ## `logos_blockchain_Blocks_response_CHOICE`
+    kind*: logos_blockchain_Blocks_response_KIND_t
+    value*: logos_blockchain_Blocks_response_t_value
+
+  logos_blockchain_Blocks_response_AR_Ok_t* = object ## `logos_blockchain_Blocks_response_AR_Ok_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Blocks_entry_t] ## blocks
+    m1*: csize_t ## blocks_count
+    m2*: uint64 ## lib_slot
+    m3*: bool ## has_next_slot
+    m4*: uint64 ## next_slot
+    m5*: cstring ## status
+
+  logos_blockchain_Blocks_response_AR_Unavailable_t* = object ## `logos_blockchain_Blocks_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
 
   logos_blockchain_Chain_progress_event_t* = object ## `logos_blockchain_Chain_progress_event_EVENT`
     m0*: logos_blockchain_Header_id_t ## header_id
@@ -337,6 +2539,116 @@ type
     m5*: logos_blockchain_Header_id_t ## tip
     m6*: uint64 ## tip_slot
     m7*: uint32 ## transactions
+
+  logos_blockchain_Channel_config_op_t* = object ## `logos_blockchain_Channel_config_op_MAP`
+    m0*: logos_blockchain_Hash_t ## channel_id
+    m1*: uint16 ## configuration_threshold
+    m2*: ptr UncheckedArray[logos_blockchain_Key_t] ## keys
+    m3*: csize_t ## keys_count
+    m4*: cstring ## kind
+    m5*: logos_blockchain_Hash_t ## parent
+    m6*: uint32 ## posting_timeframe
+    m7*: uint32 ## posting_timeout
+    m8*: uint16 ## transfer_threshold
+
+  logos_blockchain_Channel_deposit_op_t* = object ## `logos_blockchain_Channel_deposit_op_MAP`
+    m0*: logos_blockchain_Hash_t ## channel_id
+    m1*: ptr UncheckedArray[logos_blockchain_Note_id_t] ## inputs
+    m2*: csize_t ## inputs_count
+    m3*: cstring ## kind
+    m4*: ptr UncheckedArray[uint8] ## metadata
+    m5*: csize_t ## metadata_len
+
+  logos_blockchain_Channel_inscribe_op_t* = object ## `logos_blockchain_Channel_inscribe_op_MAP`
+    m0*: logos_blockchain_Hash_t ## channel_id
+    m1*: ptr UncheckedArray[uint8] ## inscription
+    m2*: csize_t ## inscription_len
+    m3*: cstring ## kind
+    m4*: logos_blockchain_Hash_t ## parent
+    m5*: logos_blockchain_Key_t ## signer
+
+  logos_blockchain_Channel_multi_sig_proof_t* = object ## `logos_blockchain_Channel_multi_sig_proof_MAP`
+    m0*: cstring ## kind
+    m1*: ptr UncheckedArray[logos_blockchain_Channel_signature_t] ## signatures
+    m2*: csize_t ## signatures_count
+
+  logos_blockchain_Channel_signature_t* = object ## `logos_blockchain_Channel_signature_MAP`
+    m0*: uint16 ## key_index
+    m1*: logos_blockchain_Signature_t ## signature
+
+  logos_blockchain_Channel_state_response_KIND_t* = uint32
+
+  logos_blockchain_Channel_state_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Channel_state_response_AR_Not_found_t ## arm_Not_found
+    m1*: logos_blockchain_Channel_state_response_AR_Ok_t ## arm_Ok
+    m2*: logos_blockchain_Channel_state_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Channel_state_response_t* = object ## `logos_blockchain_Channel_state_response_CHOICE`
+    kind*: logos_blockchain_Channel_state_response_KIND_t
+    value*: logos_blockchain_Channel_state_response_t_value
+
+  logos_blockchain_Channel_state_response_AR_Not_found_t* = object ## `logos_blockchain_Channel_state_response_AR_Not_found_MAP`
+    m0*: cstring ## status
+
+  logos_blockchain_Channel_state_response_AR_Ok_t* = object ## `logos_blockchain_Channel_state_response_AR_Ok_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Key_t] ## accredited_keys
+    m1*: csize_t ## accredited_keys_count
+    m2*: logos_blockchain_Hash_t ## config_tip_hash
+    m3*: uint16 ## configuration_threshold
+    m4*: uint32 ## posting_timeframe
+    m5*: uint32 ## posting_timeout
+    m6*: cstring ## status
+    m7*: logos_blockchain_Hash_t ## tip_message
+    m8*: uint16 ## tip_sequencer
+    m9*: uint64 ## tip_sequencer_starting_slot
+    m10*: uint64 ## tip_slot
+    m11*: uint16 ## transfer_threshold
+
+  logos_blockchain_Channel_state_response_AR_Unavailable_t* = object ## `logos_blockchain_Channel_state_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Channel_transfer_op_t* = object ## `logos_blockchain_Channel_transfer_op_MAP`
+    m0*: logos_blockchain_Hash_t ## channel_id
+    m1*: ptr UncheckedArray[logos_blockchain_Note_id_t] ## inputs
+    m2*: csize_t ## inputs_count
+    m3*: cstring ## kind
+    m4*: ptr UncheckedArray[logos_blockchain_Note_t] ## outputs
+    m5*: csize_t ## outputs_count
+
+  logos_blockchain_Channel_withdraw_op_t* = object ## `logos_blockchain_Channel_withdraw_op_MAP`
+    m0*: logos_blockchain_Hash_t ## channel_id
+    m1*: ptr UncheckedArray[logos_blockchain_Note_id_t] ## inputs
+    m2*: csize_t ## inputs_count
+    m3*: cstring ## kind
+
+  logos_blockchain_Claimable_voucher_t* = object ## `logos_blockchain_Claimable_voucher_MAP`
+    m0*: logos_blockchain_Hash_t ## commitment
+    m1*: logos_blockchain_Hash_t ## nullifier
+
+  logos_blockchain_Claimable_vouchers_response_KIND_t* = uint32
+
+  logos_blockchain_Claimable_vouchers_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Claimable_vouchers_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Claimable_vouchers_response_t* = object ## `logos_blockchain_Claimable_vouchers_response_CHOICE`
+    kind*: logos_blockchain_Claimable_vouchers_response_KIND_t
+    value*: logos_blockchain_Claimable_vouchers_response_t_value
+
+  logos_blockchain_Claimable_vouchers_response_AR_Ok_t* = object ## `logos_blockchain_Claimable_vouchers_response_AR_Ok_MAP`
+    m0*: uint64 ## reward_amount
+    m1*: cstring ## status
+    m2*: logos_blockchain_Header_id_t ## tip
+    m3*: uint64 ## total_claimable
+    m4*: ptr UncheckedArray[logos_blockchain_Claimable_voucher_t] ## vouchers
+    m5*: csize_t ## vouchers_count
+
+  logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t* = object ## `logos_blockchain_Claimable_vouchers_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
 
   logos_blockchain_Code_t* = logos_tstr_size_1_64_t
 
@@ -368,8 +2680,170 @@ type
     m1*: logos_blockchain_Reason_t ## reason
     m2*: cstring ## status
 
+  logos_blockchain_Declaration_state_KIND_t* = uint32
+
+  logos_blockchain_Declaration_state_t* = object ## `logos_blockchain_Declaration_state_CHOICE`
+    kind*: logos_blockchain_Declaration_state_KIND_t
+
+  logos_blockchain_Deployment_info_response_KIND_t* = uint32
+
+  logos_blockchain_Deployment_info_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Deployment_info_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Deployment_info_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Deployment_info_response_t* = object ## `logos_blockchain_Deployment_info_response_CHOICE`
+    kind*: logos_blockchain_Deployment_info_response_KIND_t
+    value*: logos_blockchain_Deployment_info_response_t_value
+
+  logos_blockchain_Deployment_info_response_AR_Ok_t* = object ## `logos_blockchain_Deployment_info_response_AR_Ok_MAP`
+    m0*: logos_tstr_size_1_256_t ## chain_id
+    m1*: uint32 ## genesis_time
+    m2*: logos_tstr_size_1_64_t ## node_version
+    m3*: logos_blockchain_Protocol_names_t ## protocol_names
+    m4*: cstring ## status
+
+  logos_blockchain_Deployment_info_response_AR_Unavailable_t* = object ## `logos_blockchain_Deployment_info_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Deposit_t* = object ## `logos_blockchain_Deposit_MAP`
+    m0*: uint64 ## amount
+    m1*: logos_blockchain_Hash_t ## channel_id
+    m2*: cstring ## kind
+    m3*: ptr UncheckedArray[uint8] ## metadata
+    m4*: csize_t ## metadata_len
+    m5*: ptr UncheckedArray[logos_blockchain_Deposit_note_t] ## notes
+    m6*: csize_t ## notes_count
+    m7*: logos_blockchain_Hash_t ## op_id
+    m8*: logos_blockchain_Hash_t ## tx_hash
+
+  logos_blockchain_Deposit_note_t* = object ## `logos_blockchain_Deposit_note_MAP`
+    m0*: logos_blockchain_Note_id_t ## note_id
+    m1*: logos_blockchain_Key_t ## public_key
+    m2*: uint64 ## value
+
+  logos_blockchain_Ed25519_proof_t* = object ## `logos_blockchain_Ed25519_proof_MAP`
+    m0*: cstring ## kind
+    m1*: logos_blockchain_Signature_t ## signature
+
+  logos_blockchain_Era_timing_t* = object ## `logos_blockchain_Era_timing_MAP`
+    m0*: uint32 ## first_epoch
+    m1*: uint64 ## slot_duration_ms
+    m2*: uint64 ## slots_per_epoch
+
+  logos_blockchain_Fork_digest_response_KIND_t* = uint32
+
+  logos_blockchain_Fork_digest_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Fork_digest_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Fork_digest_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Fork_digest_response_t* = object ## `logos_blockchain_Fork_digest_response_CHOICE`
+    kind*: logos_blockchain_Fork_digest_response_KIND_t
+    value*: logos_blockchain_Fork_digest_response_t_value
+
+  logos_blockchain_Fork_digest_response_AR_Ok_t* = object ## `logos_blockchain_Fork_digest_response_AR_Ok_MAP`
+    m0*: array[32, uint8] ## fork_digest
+    m1*: cstring ## status
+
+  logos_blockchain_Fork_digest_response_AR_Unavailable_t* = object ## `logos_blockchain_Fork_digest_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Groth16_proof_t* = object ## `logos_blockchain_Groth16_proof_MAP`
+    m0*: array[32, uint8] ## pi_a
+    m1*: array[64, uint8] ## pi_b
+    m2*: array[32, uint8] ## pi_c
+
+  logos_blockchain_Hash_t* = object ## `logos_blockchain_Hash_BSTR`
+    m0*: array[32, uint8] ## data
+
+  logos_blockchain_Header_t* = object ## `logos_blockchain_Header_MAP`
+    m0*: logos_blockchain_Hash_t ## body_root
+    m1*: logos_blockchain_Leader_proof_t ## leader_proof
+    m2*: logos_blockchain_Header_id_t ## parent
+    m3*: uint64 ## slot
+
   logos_blockchain_Header_id_t* = object ## `logos_blockchain_Header_id_BSTR`
     m0*: array[32, uint8] ## data
+
+  logos_blockchain_Key_t* = object ## `logos_blockchain_Key_BSTR`
+    m0*: array[32, uint8] ## data
+
+  logos_blockchain_Known_addresses_response_KIND_t* = uint32
+
+  logos_blockchain_Known_addresses_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Known_addresses_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Known_addresses_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Known_addresses_response_t* = object ## `logos_blockchain_Known_addresses_response_CHOICE`
+    kind*: logos_blockchain_Known_addresses_response_KIND_t
+    value*: logos_blockchain_Known_addresses_response_t_value
+
+  logos_blockchain_Known_addresses_response_AR_Ok_t* = object ## `logos_blockchain_Known_addresses_response_AR_Ok_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Key_t] ## addresses
+    m1*: csize_t ## addresses_count
+    m2*: cstring ## status
+
+  logos_blockchain_Known_addresses_response_AR_Unavailable_t* = object ## `logos_blockchain_Known_addresses_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Leader_aged_note_t* = object ## `logos_blockchain_Leader_aged_note_MAP`
+    m0*: logos_blockchain_Note_id_t ## id
+    m1*: logos_blockchain_Key_t ## public_key
+    m2*: uint64 ## value
+
+  logos_blockchain_Leader_aged_notes_response_KIND_t* = uint32
+
+  logos_blockchain_Leader_aged_notes_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Leader_aged_notes_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Leader_aged_notes_response_t* = object ## `logos_blockchain_Leader_aged_notes_response_CHOICE`
+    kind*: logos_blockchain_Leader_aged_notes_response_KIND_t
+    value*: logos_blockchain_Leader_aged_notes_response_t_value
+
+  logos_blockchain_Leader_aged_notes_response_AR_Ok_t* = object ## `logos_blockchain_Leader_aged_notes_response_AR_Ok_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Leader_aged_note_t] ## notes
+    m1*: csize_t ## notes_count
+    m2*: cstring ## status
+    m3*: logos_blockchain_Header_id_t ## tip
+    m4*: uint64 ## total_value
+
+  logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t* = object ## `logos_blockchain_Leader_aged_notes_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Leader_claim_op_t* = object ## `logos_blockchain_Leader_claim_op_MAP`
+    m0*: cstring ## kind
+    m1*: logos_blockchain_Key_t ## public_key
+    m2*: logos_blockchain_Hash_t ## rewards_root
+    m3*: logos_blockchain_Hash_t ## voucher_nullifier
+
+  logos_blockchain_Leader_claim_proof_t* = object ## `logos_blockchain_Leader_claim_proof_MAP`
+    m0*: cstring ## kind
+    m1*: array[128, uint8] ## proof
+
+  logos_blockchain_Leader_proof_t* = object ## `logos_blockchain_Leader_proof_MAP`
+    m0*: logos_blockchain_Hash_t ## entropy_contribution
+    m1*: logos_blockchain_Key_t ## leader_key
+    m2*: array[128, uint8] ## proof
+    m3*: logos_blockchain_Hash_t ## voucher_cm
+
+  logos_blockchain_Leader_reward_claimed_t* = object ## `logos_blockchain_Leader_reward_claimed_MAP`
+    m0*: cstring ## kind
+    m1*: logos_blockchain_Hash_t ## op_id
+    m2*: logos_blockchain_Hash_t ## tx_hash
+    m3*: logos_blockchain_Utxo_t ## utxo
+    m4*: logos_blockchain_Hash_t ## voucher_nullifier
+
+  logos_blockchain_Lib_event_t* = object ## `logos_blockchain_Lib_event_EVENT`
+    m0*: logos_blockchain_Header_id_t ## header_id
+    m1*: uint64 ## height
 
   logos_blockchain_Network_info_response_KIND_t* = uint32
 
@@ -393,6 +2867,16 @@ type
     m1*: logos_blockchain_Reason_t ## reason
     m2*: cstring ## status
 
+  logos_blockchain_New_block_event_t* = object ## `logos_blockchain_New_block_event_EVENT`
+    m0*: logos_blockchain_Header_id_t ## header_id
+    m1*: logos_blockchain_Header_id_t ## parent_id
+    m2*: uint64 ## slot
+    m3*: ptr UncheckedArray[logos_blockchain_Hash_t] ## transactions
+    m4*: csize_t ## transactions_count
+
+  logos_blockchain_No_proof_t* = object ## `logos_blockchain_No_proof_MAP`
+    m0*: cstring ## kind
+
   logos_blockchain_Node_info_response_KIND_t* = uint32
 
   logos_blockchain_Node_info_response_t_value* {.union.} = object
@@ -415,12 +2899,552 @@ type
     m1*: logos_blockchain_Reason_t ## reason
     m2*: cstring ## status
 
+  logos_blockchain_Note_t* = object ## `logos_blockchain_Note_MAP`
+    m0*: logos_blockchain_Key_t ## public_key
+    m1*: uint64 ## value
+
+  logos_blockchain_Note_id_t* = object ## `logos_blockchain_Note_id_BSTR`
+    m0*: array[32, uint8] ## data
+
+  logos_blockchain_Op_KIND_t* = uint32
+
+  logos_blockchain_Op_t_value* {.union.} = object
+    m0*: logos_blockchain_Channel_config_op_t ## arm_blockchain_Channel_config_op
+    m1*: logos_blockchain_Channel_deposit_op_t ## arm_blockchain_Channel_deposit_op
+    m2*: logos_blockchain_Channel_inscribe_op_t ## arm_blockchain_Channel_inscribe_op
+    m3*: logos_blockchain_Channel_transfer_op_t ## arm_blockchain_Channel_transfer_op
+    m4*: logos_blockchain_Channel_withdraw_op_t ## arm_blockchain_Channel_withdraw_op
+    m5*: logos_blockchain_Leader_claim_op_t ## arm_blockchain_Leader_claim_op
+    m6*: logos_blockchain_Pow_claim_op_t ## arm_blockchain_Pow_claim_op
+    m7*: logos_blockchain_Sdp_active_op_t ## arm_blockchain_Sdp_active_op
+    m8*: logos_blockchain_Sdp_declare_op_t ## arm_blockchain_Sdp_declare_op
+    m9*: logos_blockchain_Sdp_withdraw_op_t ## arm_blockchain_Sdp_withdraw_op
+    m10*: logos_blockchain_Transfer_op_t ## arm_blockchain_Transfer_op
+
+  logos_blockchain_Op_t* = object ## `logos_blockchain_Op_CHOICE`
+    kind*: logos_blockchain_Op_KIND_t
+    value*: logos_blockchain_Op_t_value
+
+  logos_blockchain_Op_proof_KIND_t* = uint32
+
+  logos_blockchain_Op_proof_t_value* {.union.} = object
+    m0*: logos_blockchain_Channel_multi_sig_proof_t ## arm_blockchain_Channel_multi_sig_proof
+    m1*: logos_blockchain_Ed25519_proof_t ## arm_blockchain_Ed25519_proof
+    m2*: logos_blockchain_Leader_claim_proof_t ## arm_blockchain_Leader_claim_proof
+    m3*: logos_blockchain_No_proof_t ## arm_blockchain_No_proof
+    m4*: logos_blockchain_Zk_and_ed25519_proof_t ## arm_blockchain_Zk_and_ed25519_proof
+    m5*: logos_blockchain_Zk_proof_t ## arm_blockchain_Zk_proof
+
+  logos_blockchain_Op_proof_t* = object ## `logos_blockchain_Op_proof_CHOICE`
+    kind*: logos_blockchain_Op_proof_KIND_t
+    value*: logos_blockchain_Op_proof_t_value
+
+  logos_blockchain_Open_metrics_response_KIND_t* = uint32
+
+  logos_blockchain_Open_metrics_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Open_metrics_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Open_metrics_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Open_metrics_response_t* = object ## `logos_blockchain_Open_metrics_response_CHOICE`
+    kind*: logos_blockchain_Open_metrics_response_KIND_t
+    value*: logos_blockchain_Open_metrics_response_t_value
+
+  logos_blockchain_Open_metrics_response_AR_Ok_t* = object ## `logos_blockchain_Open_metrics_response_AR_Ok_MAP`
+    m0*: cstring ## status
+    m1*: cstring ## text
+
+  logos_blockchain_Open_metrics_response_AR_Unavailable_t* = object ## `logos_blockchain_Open_metrics_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Participation_data_response_KIND_t* = uint32
+
+  logos_blockchain_Participation_data_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Participation_data_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Participation_data_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Participation_data_response_t* = object ## `logos_blockchain_Participation_data_response_CHOICE`
+    kind*: logos_blockchain_Participation_data_response_KIND_t
+    value*: logos_blockchain_Participation_data_response_t_value
+
+  logos_blockchain_Participation_data_response_AR_Ok_t* = object ## `logos_blockchain_Participation_data_response_AR_Ok_MAP`
+    m0*: bool ## has_blend
+    m1*: logos_blockchain_Blend_participation_t ## blend
+    m2*: logos_blockchain_Key_t ## leader_funding_key
+    m3*: logos_blockchain_Key_t ## sdp_funding_key
+    m4*: logos_blockchain_Key_t ## stake_key
+    m5*: cstring ## status
+
+  logos_blockchain_Participation_data_response_AR_Unavailable_t* = object ## `logos_blockchain_Participation_data_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Peer_id_t* = logos_tstr_size_1_128_t
+
+  logos_blockchain_Pow_auto_claim_t* = object ## `logos_blockchain_Pow_auto_claim_MAP`
+    m0*: bool ## armed
+    m1*: ptr UncheckedArray[logos_blockchain_Pow_claim_target_t] ## targets
+    m2*: csize_t ## targets_count
+    m3*: uint64 ## tick
+    m4*: logos_blockchain_Tick_unit_t ## tick_unit
+
+  logos_blockchain_Pow_claim_op_t* = object ## `logos_blockchain_Pow_claim_op_MAP`
+    m0*: logos_blockchain_Hash_t ## block_hash
+    m1*: logos_blockchain_Hash_t ## epoch_nonce
+    m2*: cstring ## kind
+    m3*: logos_blockchain_Key_t ## public_key
+
+  logos_blockchain_Pow_claim_target_t* = object ## `logos_blockchain_Pow_claim_target_MAP`
+    m0*: bool ## has_balance
+    m1*: uint64 ## balance
+    m2*: logos_blockchain_Key_t ## public_key
+    m3*: uint64 ## threshold
+
+  logos_blockchain_Pow_claimable_rewards_response_KIND_t* = uint32
+
+  logos_blockchain_Pow_claimable_rewards_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Pow_claimable_rewards_response_t* = object ## `logos_blockchain_Pow_claimable_rewards_response_CHOICE`
+    kind*: logos_blockchain_Pow_claimable_rewards_response_KIND_t
+    value*: logos_blockchain_Pow_claimable_rewards_response_t_value
+
+  logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t* = object ## `logos_blockchain_Pow_claimable_rewards_response_AR_Ok_MAP`
+    m0*: uint64 ## claimable_tickets
+    m1*: ptr UncheckedArray[uint64] ## slots_until_expiry
+    m2*: csize_t ## slots_until_expiry_count
+    m3*: cstring ## status
+
+  logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t* = object ## `logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Pow_reward_claimed_t* = object ## `logos_blockchain_Pow_reward_claimed_MAP`
+    m0*: cstring ## kind
+    m1*: logos_blockchain_Hash_t ## op_id
+    m2*: logos_blockchain_Hash_t ## pow_nullifier
+    m3*: logos_blockchain_Hash_t ## tx_hash
+    m4*: logos_blockchain_Utxo_t ## utxo
+
+  logos_blockchain_Pow_status_response_KIND_t* = uint32
+
+  logos_blockchain_Pow_status_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Pow_status_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Pow_status_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Pow_status_response_t* = object ## `logos_blockchain_Pow_status_response_CHOICE`
+    kind*: logos_blockchain_Pow_status_response_KIND_t
+    value*: logos_blockchain_Pow_status_response_t_value
+
+  logos_blockchain_Pow_status_response_AR_Ok_t* = object ## `logos_blockchain_Pow_status_response_AR_Ok_MAP`
+    m0*: logos_blockchain_Pow_auto_claim_t ## auto_claim
+    m1*: bool ## mining
+    m2*: bool ## rewards_enabled
+    m3*: cstring ## status
+
+  logos_blockchain_Pow_status_response_AR_Unavailable_t* = object ## `logos_blockchain_Pow_status_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Proof_reason_KIND_t* = uint32
+
+  logos_blockchain_Proof_reason_t* = object ## `logos_blockchain_Proof_reason_CHOICE`
+    kind*: logos_blockchain_Proof_reason_KIND_t
+
+  logos_blockchain_Proof_state_KIND_t* = uint32
+
+  logos_blockchain_Proof_state_t* = object ## `logos_blockchain_Proof_state_CHOICE`
+    kind*: logos_blockchain_Proof_state_KIND_t
+
+  logos_blockchain_Protocol_names_t* = object ## `logos_blockchain_Protocol_names_MAP`
+    m0*: logos_tstr_size_1_256_t ## blend
+    m1*: logos_tstr_size_1_256_t ## chain_sync
+    m2*: logos_tstr_size_1_256_t ## cryptarchia
+    m3*: logos_tstr_size_1_256_t ## identify
+    m4*: logos_tstr_size_1_256_t ## kademlia
+    m5*: logos_tstr_size_1_256_t ## mempool
+
   logos_blockchain_Reason_t* = logos_tstr_size_0_512_t
 
+  logos_blockchain_Sdp_active_op_t* = object ## `logos_blockchain_Sdp_active_op_MAP`
+    m0*: logos_blockchain_Blend_activity_proof_t ## activity
+    m1*: logos_blockchain_Hash_t ## declaration_id
+    m2*: cstring ## kind
+    m3*: uint64 ## nonce
+
+  logos_blockchain_Sdp_declare_op_t* = object ## `logos_blockchain_Sdp_declare_op_MAP`
+    m0*: cstring ## kind
+    m1*: ptr UncheckedArray[logos_tstr_size_1_512_t] ## locators
+    m2*: csize_t ## locators_count
+    m3*: logos_blockchain_Key_t ## provider_id
+    m4*: logos_blockchain_Note_id_t ## service_note_id
+    m5*: logos_blockchain_Service_type_t ## service_type
+    m6*: logos_blockchain_Key_t ## zk_id
+
+  logos_blockchain_Sdp_note_unlocked_t* = object ## `logos_blockchain_Sdp_note_unlocked_MAP`
+    m0*: logos_blockchain_Hash_t ## declaration_id
+    m1*: cstring ## kind
+    m2*: logos_blockchain_Note_id_t ## note_id
+    m3*: logos_blockchain_Service_type_t ## service_type
+
+  logos_blockchain_Sdp_reward_distributed_t* = object ## `logos_blockchain_Sdp_reward_distributed_MAP`
+    m0*: cstring ## kind
+    m1*: logos_blockchain_Service_type_t ## service_type
+    m2*: logos_blockchain_Utxo_t ## utxo
+
+  logos_blockchain_Sdp_withdraw_op_t* = object ## `logos_blockchain_Sdp_withdraw_op_MAP`
+    m0*: logos_blockchain_Hash_t ## declaration_id
+    m1*: cstring ## kind
+    m2*: uint64 ## nonce
+
+  logos_blockchain_Service_type_t* = cstring
+
+  logos_blockchain_Signature_t* = object ## `logos_blockchain_Signature_BSTR`
+    m0*: array[64, uint8] ## data
+
+  logos_blockchain_Signed_op_t* = object ## `logos_blockchain_Signed_op_MAP`
+    m0*: logos_blockchain_Op_t ## op
+    m1*: logos_blockchain_Op_proof_t ## proof
+
+  logos_blockchain_Tick_unit_KIND_t* = uint32
+
+  logos_blockchain_Tick_unit_t* = object ## `logos_blockchain_Tick_unit_CHOICE`
+    kind*: logos_blockchain_Tick_unit_KIND_t
+
+  logos_blockchain_Time_info_response_KIND_t* = uint32
+
+  logos_blockchain_Time_info_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Time_info_response_AR_Ok_t ## arm_Ok
+    m1*: logos_blockchain_Time_info_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Time_info_response_t* = object ## `logos_blockchain_Time_info_response_CHOICE`
+    kind*: logos_blockchain_Time_info_response_KIND_t
+    value*: logos_blockchain_Time_info_response_t_value
+
+  logos_blockchain_Time_info_response_AR_Ok_t* = object ## `logos_blockchain_Time_info_response_AR_Ok_MAP`
+    m0*: uint32 ## current_epoch
+    m1*: uint64 ## current_slot
+    m2*: ptr UncheckedArray[logos_blockchain_Era_timing_t] ## eras
+    m3*: csize_t ## eras_count
+    m4*: int64 ## genesis_time
+    m5*: cstring ## status
+
+  logos_blockchain_Time_info_response_AR_Unavailable_t* = object ## `logos_blockchain_Time_info_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Transaction_data_t* = object ## `logos_blockchain_Transaction_data_MAP`
+    m0*: array[32, uint8] ## fork_digest
+    m1*: ptr UncheckedArray[logos_blockchain_Signed_op_t] ## ops
+    m2*: csize_t ## ops_count
+
+  logos_blockchain_Transaction_response_KIND_t* = uint32
+
+  logos_blockchain_Transaction_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Transaction_response_AR_Not_found_t ## arm_Not_found
+    m1*: logos_blockchain_Transaction_response_AR_Ok_t ## arm_Ok
+    m2*: logos_blockchain_Transaction_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Transaction_response_t* = object ## `logos_blockchain_Transaction_response_CHOICE`
+    kind*: logos_blockchain_Transaction_response_KIND_t
+    value*: logos_blockchain_Transaction_response_t_value
+
+  logos_blockchain_Transaction_response_AR_Not_found_t* = object ## `logos_blockchain_Transaction_response_AR_Not_found_MAP`
+    m0*: cstring ## status
+
+  logos_blockchain_Transaction_response_AR_Ok_t* = object ## `logos_blockchain_Transaction_response_AR_Ok_MAP`
+    m0*: cstring ## status
+    m1*: logos_blockchain_Transaction_data_t ## transaction
+
+  logos_blockchain_Transaction_response_AR_Unavailable_t* = object ## `logos_blockchain_Transaction_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Transfer_op_t* = object ## `logos_blockchain_Transfer_op_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Note_id_t] ## inputs
+    m1*: csize_t ## inputs_count
+    m2*: cstring ## kind
+    m3*: ptr UncheckedArray[logos_blockchain_Note_t] ## outputs
+    m4*: csize_t ## outputs_count
+
+  logos_blockchain_Uncle_t* = object ## `logos_blockchain_Uncle_MAP`
+    m0*: logos_blockchain_Header_t ## header
+    m1*: logos_blockchain_Signature_t ## signature
+
+  logos_blockchain_Utxo_t* = object ## `logos_blockchain_Utxo_MAP`
+    m0*: logos_blockchain_Note_t ## note
+    m1*: logos_blockchain_Hash_t ## op_id
+    m2*: uint64 ## output_index
+
+  logos_blockchain_Wallet_note_t* = object ## `logos_blockchain_Wallet_note_MAP`
+    m0*: logos_blockchain_Note_id_t ## id
+    m1*: uint64 ## value
+
+  logos_blockchain_Wallet_notes_response_KIND_t* = uint32
+
+  logos_blockchain_Wallet_notes_response_t_value* {.union.} = object
+    m0*: logos_blockchain_Wallet_notes_response_AR_Not_found_t ## arm_Not_found
+    m1*: logos_blockchain_Wallet_notes_response_AR_Ok_t ## arm_Ok
+    m2*: logos_blockchain_Wallet_notes_response_AR_Unavailable_t ## arm_Unavailable
+
+  logos_blockchain_Wallet_notes_response_t* = object ## `logos_blockchain_Wallet_notes_response_CHOICE`
+    kind*: logos_blockchain_Wallet_notes_response_KIND_t
+    value*: logos_blockchain_Wallet_notes_response_t_value
+
+  logos_blockchain_Wallet_notes_response_AR_Not_found_t* = object ## `logos_blockchain_Wallet_notes_response_AR_Not_found_MAP`
+    m0*: cstring ## status
+
+  logos_blockchain_Wallet_notes_response_AR_Ok_t* = object ## `logos_blockchain_Wallet_notes_response_AR_Ok_MAP`
+    m0*: ptr UncheckedArray[logos_blockchain_Wallet_note_t] ## notes
+    m1*: csize_t ## notes_count
+    m2*: cstring ## status
+    m3*: logos_blockchain_Header_id_t ## tip
+
+  logos_blockchain_Wallet_notes_response_AR_Unavailable_t* = object ## `logos_blockchain_Wallet_notes_response_AR_Unavailable_MAP`
+    m0*: logos_blockchain_Code_t ## code
+    m1*: logos_blockchain_Reason_t ## reason
+    m2*: cstring ## status
+
+  logos_blockchain_Zk_and_ed25519_proof_t* = object ## `logos_blockchain_Zk_and_ed25519_proof_MAP`
+    m0*: logos_blockchain_Signature_t ## ed25519_signature
+    m1*: cstring ## kind
+    m2*: logos_blockchain_Groth16_proof_t ## zk_signature
+
+  logos_blockchain_Zk_proof_t* = object ## `logos_blockchain_Zk_proof_MAP`
+    m0*: cstring ## kind
+    m1*: logos_blockchain_Groth16_proof_t ## signature
+
+proc cOutStep_logos_blockchain_Balance_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Balance_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Balance_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Balance_response_t*(src: logos_blockchain_Balance_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Balance_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Balance_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Balance_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_AR_Not_found_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Balance_response_AR_Not_found_t*(src: logos_blockchain_Balance_response_AR_Not_found_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Balance_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Balance_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Balance_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Balance_response_AR_Ok_t*(src: logos_blockchain_Balance_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Balance_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Balance_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Balance_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Balance_response_AR_Unavailable_t*(src: logos_blockchain_Balance_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_activity_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_activity_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_activity_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_activity_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_activity_t*(src: logos_blockchain_Blend_activity_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_activity_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_activity_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_activity_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_activity_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_activity_proof_t*(src: logos_blockchain_Blend_activity_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_core_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_core_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_core_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_core_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_core_t*(src: logos_blockchain_Blend_core_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_core_info_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_core_info_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_core_info_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_core_info_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_core_info_t*(src: logos_blockchain_Blend_core_info_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_declaration_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_declaration_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_declaration_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_declaration_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_declaration_t*(src: logos_blockchain_Blend_declaration_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_info_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_info_response_t*(src: logos_blockchain_Blend_info_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_info_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_info_response_AR_Ok_t*(src: logos_blockchain_Blend_info_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_info_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_info_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_info_response_AR_Unavailable_t*(src: logos_blockchain_Blend_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_participation_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_participation_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_participation_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_participation_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_participation_t*(src: logos_blockchain_Blend_participation_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_peer_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_peer_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_peer_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_peer_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_peer_t*(src: logos_blockchain_Blend_peer_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_requirements_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_requirements_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_requirements_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_requirements_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_requirements_response_t*(src: logos_blockchain_Blend_requirements_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_requirements_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_requirements_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_requirements_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_requirements_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_requirements_response_AR_Ok_t*(src: logos_blockchain_Blend_requirements_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_requirements_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(src: logos_blockchain_Blend_requirements_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_reward_estimate_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_reward_estimate_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_reward_estimate_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_reward_estimate_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_reward_estimate_t*(src: logos_blockchain_Blend_reward_estimate_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_rewards_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_rewards_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_rewards_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_rewards_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_rewards_response_t*(src: logos_blockchain_Blend_rewards_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_rewards_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_rewards_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_rewards_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_rewards_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_rewards_response_AR_Ok_t*(src: logos_blockchain_Blend_rewards_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_rewards_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(src: logos_blockchain_Blend_rewards_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_status_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_status_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_status_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_status_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_status_response_t*(src: logos_blockchain_Blend_status_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_status_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_status_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_status_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_status_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_status_response_AR_Ok_t*(src: logos_blockchain_Blend_status_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blend_status_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blend_status_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blend_status_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_status_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blend_status_response_AR_Unavailable_t*(src: logos_blockchain_Blend_status_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_data_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_data_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_data_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_data_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_data_t*(src: logos_blockchain_Block_data_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_event_item_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_event_item_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_event_item_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_event_item_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_event_item_t*(src: logos_blockchain_Block_event_item_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_events_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_events_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_events_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_events_response_t*(src: logos_blockchain_Block_events_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_events_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_events_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_events_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_AR_Not_found_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_events_response_AR_Not_found_t*(src: logos_blockchain_Block_events_response_AR_Not_found_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_events_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_events_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_events_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_events_response_AR_Ok_t*(src: logos_blockchain_Block_events_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_events_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_events_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_events_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_events_response_AR_Unavailable_t*(src: logos_blockchain_Block_events_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_response_t*(src: logos_blockchain_Block_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_AR_Not_found_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_response_AR_Not_found_t*(src: logos_blockchain_Block_response_AR_Not_found_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_response_AR_Ok_t*(src: logos_blockchain_Block_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Block_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Block_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Block_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Block_response_AR_Unavailable_t*(src: logos_blockchain_Block_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blocks_entry_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blocks_entry_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blocks_entry_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_entry_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blocks_entry_t*(src: logos_blockchain_Blocks_entry_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blocks_entry_AR_Block_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blocks_entry_AR_Block_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blocks_entry_AR_Block_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_entry_AR_Block_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blocks_entry_AR_Block_t*(src: logos_blockchain_Blocks_entry_AR_Block_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blocks_entry_AR_Unmapped_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blocks_entry_AR_Unmapped_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blocks_entry_AR_Unmapped_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_entry_AR_Unmapped_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blocks_entry_AR_Unmapped_t*(src: logos_blockchain_Blocks_entry_AR_Unmapped_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blocks_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blocks_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blocks_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blocks_response_t*(src: logos_blockchain_Blocks_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blocks_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blocks_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blocks_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blocks_response_AR_Ok_t*(src: logos_blockchain_Blocks_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Blocks_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Blocks_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Blocks_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Blocks_response_AR_Unavailable_t*(src: logos_blockchain_Blocks_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
 proc cOutStep_logos_blockchain_Chain_progress_event_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
 proc cInStep_logos_blockchain_Chain_progress_event_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Chain_progress_event_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Chain_progress_event_t, depth: int): Result[void, string]
 proc cIn_logos_blockchain_Chain_progress_event_t*(src: logos_blockchain_Chain_progress_event_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_config_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_config_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_config_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_config_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_config_op_t*(src: logos_blockchain_Channel_config_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_deposit_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_deposit_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_deposit_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_deposit_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_deposit_op_t*(src: logos_blockchain_Channel_deposit_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_inscribe_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_inscribe_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_inscribe_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_inscribe_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_inscribe_op_t*(src: logos_blockchain_Channel_inscribe_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_multi_sig_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_multi_sig_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_multi_sig_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_multi_sig_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_multi_sig_proof_t*(src: logos_blockchain_Channel_multi_sig_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_signature_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_signature_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_signature_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_signature_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_signature_t*(src: logos_blockchain_Channel_signature_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_state_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_state_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_state_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_state_response_t*(src: logos_blockchain_Channel_state_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_state_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_state_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_state_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_AR_Not_found_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_state_response_AR_Not_found_t*(src: logos_blockchain_Channel_state_response_AR_Not_found_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_state_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_state_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_state_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_state_response_AR_Ok_t*(src: logos_blockchain_Channel_state_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_state_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_state_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_state_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_state_response_AR_Unavailable_t*(src: logos_blockchain_Channel_state_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_transfer_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_transfer_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_transfer_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_transfer_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_transfer_op_t*(src: logos_blockchain_Channel_transfer_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Channel_withdraw_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Channel_withdraw_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Channel_withdraw_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_withdraw_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Channel_withdraw_op_t*(src: logos_blockchain_Channel_withdraw_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Claimable_voucher_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Claimable_voucher_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Claimable_voucher_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_voucher_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Claimable_voucher_t*(src: logos_blockchain_Claimable_voucher_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Claimable_vouchers_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Claimable_vouchers_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Claimable_vouchers_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_vouchers_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Claimable_vouchers_response_t*(src: logos_blockchain_Claimable_vouchers_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_vouchers_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(src: logos_blockchain_Claimable_vouchers_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(src: logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
 proc cOutStep_logos_blockchain_Cryptarchia_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
 proc cInStep_logos_blockchain_Cryptarchia_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Cryptarchia_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Cryptarchia_info_response_t, depth: int): Result[void, string]
@@ -437,10 +3461,118 @@ proc cOutStep_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(a: va
 proc cInStep_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t, depth: int): Result[void, string]
 proc cIn_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(src: logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Declaration_state_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Declaration_state_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Declaration_state_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Declaration_state_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Declaration_state_t*(src: logos_blockchain_Declaration_state_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Deployment_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Deployment_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Deployment_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deployment_info_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Deployment_info_response_t*(src: logos_blockchain_Deployment_info_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Deployment_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Deployment_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Deployment_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deployment_info_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Deployment_info_response_AR_Ok_t*(src: logos_blockchain_Deployment_info_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deployment_info_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(src: logos_blockchain_Deployment_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Deposit_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Deposit_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Deposit_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deposit_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Deposit_t*(src: logos_blockchain_Deposit_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Deposit_note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Deposit_note_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Deposit_note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deposit_note_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Deposit_note_t*(src: logos_blockchain_Deposit_note_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Ed25519_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Ed25519_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Ed25519_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Ed25519_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Ed25519_proof_t*(src: logos_blockchain_Ed25519_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Era_timing_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Era_timing_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Era_timing_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Era_timing_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Era_timing_t*(src: logos_blockchain_Era_timing_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Fork_digest_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Fork_digest_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Fork_digest_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Fork_digest_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Fork_digest_response_t*(src: logos_blockchain_Fork_digest_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Fork_digest_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Fork_digest_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Fork_digest_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Fork_digest_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Fork_digest_response_AR_Ok_t*(src: logos_blockchain_Fork_digest_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Fork_digest_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(src: logos_blockchain_Fork_digest_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Groth16_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Groth16_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Groth16_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Groth16_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Groth16_proof_t*(src: logos_blockchain_Groth16_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Hash_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Hash_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Hash_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Hash_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Hash_t*(src: logos_blockchain_Hash_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Header_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Header_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Header_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Header_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Header_t*(src: logos_blockchain_Header_t, depth: int): Result[CborValue, string]
 proc cOutStep_logos_blockchain_Header_id_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
 proc cInStep_logos_blockchain_Header_id_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Header_id_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Header_id_t, depth: int): Result[void, string]
 proc cIn_logos_blockchain_Header_id_t*(src: logos_blockchain_Header_id_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Key_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Key_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Key_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Key_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Key_t*(src: logos_blockchain_Key_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Known_addresses_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Known_addresses_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Known_addresses_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Known_addresses_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Known_addresses_response_t*(src: logos_blockchain_Known_addresses_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Known_addresses_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Known_addresses_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Known_addresses_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Known_addresses_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Known_addresses_response_AR_Ok_t*(src: logos_blockchain_Known_addresses_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Known_addresses_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(src: logos_blockchain_Known_addresses_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_aged_note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_aged_note_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_aged_note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_note_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_aged_note_t*(src: logos_blockchain_Leader_aged_note_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_aged_notes_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_aged_notes_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_aged_notes_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_notes_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_aged_notes_response_t*(src: logos_blockchain_Leader_aged_notes_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_notes_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(src: logos_blockchain_Leader_aged_notes_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(src: logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_claim_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_claim_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_claim_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_claim_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_claim_op_t*(src: logos_blockchain_Leader_claim_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_claim_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_claim_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_claim_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_claim_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_claim_proof_t*(src: logos_blockchain_Leader_claim_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_proof_t*(src: logos_blockchain_Leader_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Leader_reward_claimed_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Leader_reward_claimed_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Leader_reward_claimed_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_reward_claimed_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Leader_reward_claimed_t*(src: logos_blockchain_Leader_reward_claimed_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Lib_event_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Lib_event_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Lib_event_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Lib_event_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Lib_event_t*(src: logos_blockchain_Lib_event_t, depth: int): Result[CborValue, string]
 proc cOutStep_logos_blockchain_Network_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
 proc cInStep_logos_blockchain_Network_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Network_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Network_info_response_t, depth: int): Result[void, string]
@@ -453,6 +3585,14 @@ proc cOutStep_logos_blockchain_Network_info_response_AR_Unavailable_t*(a: var Ca
 proc cInStep_logos_blockchain_Network_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Network_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Network_info_response_AR_Unavailable_t, depth: int): Result[void, string]
 proc cIn_logos_blockchain_Network_info_response_AR_Unavailable_t*(src: logos_blockchain_Network_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_New_block_event_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_New_block_event_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_New_block_event_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_New_block_event_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_New_block_event_t*(src: logos_blockchain_New_block_event_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_No_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_No_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_No_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_No_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_No_proof_t*(src: logos_blockchain_No_proof_t, depth: int): Result[CborValue, string]
 proc cOutStep_logos_blockchain_Node_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
 proc cInStep_logos_blockchain_Node_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Node_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Node_info_response_t, depth: int): Result[void, string]
@@ -465,6 +3605,2103 @@ proc cOutStep_logos_blockchain_Node_info_response_AR_Unavailable_t*(a: var CallA
 proc cInStep_logos_blockchain_Node_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
 proc cOut_logos_blockchain_Node_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Node_info_response_AR_Unavailable_t, depth: int): Result[void, string]
 proc cIn_logos_blockchain_Node_info_response_AR_Unavailable_t*(src: logos_blockchain_Node_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Note_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Note_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Note_t*(src: logos_blockchain_Note_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Note_id_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Note_id_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Note_id_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Note_id_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Note_id_t*(src: logos_blockchain_Note_id_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Op_t*(src: logos_blockchain_Op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Op_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Op_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Op_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Op_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Op_proof_t*(src: logos_blockchain_Op_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Open_metrics_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Open_metrics_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Open_metrics_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Open_metrics_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Open_metrics_response_t*(src: logos_blockchain_Open_metrics_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Open_metrics_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Open_metrics_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Open_metrics_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Open_metrics_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Open_metrics_response_AR_Ok_t*(src: logos_blockchain_Open_metrics_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Open_metrics_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(src: logos_blockchain_Open_metrics_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Participation_data_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Participation_data_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Participation_data_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Participation_data_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Participation_data_response_t*(src: logos_blockchain_Participation_data_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Participation_data_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Participation_data_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Participation_data_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Participation_data_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Participation_data_response_AR_Ok_t*(src: logos_blockchain_Participation_data_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Participation_data_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Participation_data_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Participation_data_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Participation_data_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Participation_data_response_AR_Unavailable_t*(src: logos_blockchain_Participation_data_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_auto_claim_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_auto_claim_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_auto_claim_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_auto_claim_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_auto_claim_t*(src: logos_blockchain_Pow_auto_claim_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_claim_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_claim_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_claim_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claim_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_claim_op_t*(src: logos_blockchain_Pow_claim_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_claim_target_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_claim_target_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_claim_target_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claim_target_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_claim_target_t*(src: logos_blockchain_Pow_claim_target_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_claimable_rewards_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_claimable_rewards_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_claimable_rewards_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claimable_rewards_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_claimable_rewards_response_t*(src: logos_blockchain_Pow_claimable_rewards_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(src: logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(src: logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_reward_claimed_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_reward_claimed_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_reward_claimed_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_reward_claimed_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_reward_claimed_t*(src: logos_blockchain_Pow_reward_claimed_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_status_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_status_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_status_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_status_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_status_response_t*(src: logos_blockchain_Pow_status_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_status_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_status_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_status_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_status_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_status_response_AR_Ok_t*(src: logos_blockchain_Pow_status_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Pow_status_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Pow_status_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Pow_status_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_status_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Pow_status_response_AR_Unavailable_t*(src: logos_blockchain_Pow_status_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Proof_reason_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Proof_reason_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Proof_reason_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Proof_reason_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Proof_reason_t*(src: logos_blockchain_Proof_reason_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Proof_state_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Proof_state_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Proof_state_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Proof_state_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Proof_state_t*(src: logos_blockchain_Proof_state_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Protocol_names_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Protocol_names_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Protocol_names_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Protocol_names_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Protocol_names_t*(src: logos_blockchain_Protocol_names_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Sdp_active_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Sdp_active_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Sdp_active_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_active_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Sdp_active_op_t*(src: logos_blockchain_Sdp_active_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Sdp_declare_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Sdp_declare_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Sdp_declare_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_declare_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Sdp_declare_op_t*(src: logos_blockchain_Sdp_declare_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Sdp_note_unlocked_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Sdp_note_unlocked_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Sdp_note_unlocked_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_note_unlocked_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Sdp_note_unlocked_t*(src: logos_blockchain_Sdp_note_unlocked_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Sdp_reward_distributed_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Sdp_reward_distributed_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Sdp_reward_distributed_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_reward_distributed_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Sdp_reward_distributed_t*(src: logos_blockchain_Sdp_reward_distributed_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Sdp_withdraw_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Sdp_withdraw_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Sdp_withdraw_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_withdraw_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Sdp_withdraw_op_t*(src: logos_blockchain_Sdp_withdraw_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Signature_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Signature_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Signature_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Signature_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Signature_t*(src: logos_blockchain_Signature_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Signed_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Signed_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Signed_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Signed_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Signed_op_t*(src: logos_blockchain_Signed_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Tick_unit_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Tick_unit_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Tick_unit_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Tick_unit_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Tick_unit_t*(src: logos_blockchain_Tick_unit_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Time_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Time_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Time_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Time_info_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Time_info_response_t*(src: logos_blockchain_Time_info_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Time_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Time_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Time_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Time_info_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Time_info_response_AR_Ok_t*(src: logos_blockchain_Time_info_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Time_info_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Time_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Time_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Time_info_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Time_info_response_AR_Unavailable_t*(src: logos_blockchain_Time_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Transaction_data_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Transaction_data_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Transaction_data_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_data_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Transaction_data_t*(src: logos_blockchain_Transaction_data_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Transaction_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Transaction_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Transaction_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Transaction_response_t*(src: logos_blockchain_Transaction_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Transaction_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Transaction_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Transaction_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_AR_Not_found_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Transaction_response_AR_Not_found_t*(src: logos_blockchain_Transaction_response_AR_Not_found_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Transaction_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Transaction_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Transaction_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Transaction_response_AR_Ok_t*(src: logos_blockchain_Transaction_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Transaction_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Transaction_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Transaction_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Transaction_response_AR_Unavailable_t*(src: logos_blockchain_Transaction_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Transfer_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Transfer_op_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Transfer_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transfer_op_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Transfer_op_t*(src: logos_blockchain_Transfer_op_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Uncle_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Uncle_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Uncle_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Uncle_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Uncle_t*(src: logos_blockchain_Uncle_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Utxo_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Utxo_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Utxo_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Utxo_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Utxo_t*(src: logos_blockchain_Utxo_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Wallet_note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Wallet_note_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Wallet_note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_note_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Wallet_note_t*(src: logos_blockchain_Wallet_note_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Wallet_notes_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Wallet_notes_response_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Wallet_notes_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Wallet_notes_response_t*(src: logos_blockchain_Wallet_notes_response_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_AR_Not_found_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(src: logos_blockchain_Wallet_notes_response_AR_Not_found_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Wallet_notes_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Wallet_notes_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Wallet_notes_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_AR_Ok_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Wallet_notes_response_AR_Ok_t*(src: logos_blockchain_Wallet_notes_response_AR_Ok_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_AR_Unavailable_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(src: logos_blockchain_Wallet_notes_response_AR_Unavailable_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Zk_and_ed25519_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Zk_and_ed25519_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Zk_and_ed25519_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Zk_and_ed25519_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Zk_and_ed25519_proof_t*(src: logos_blockchain_Zk_and_ed25519_proof_t, depth: int): Result[CborValue, string]
+proc cOutStep_logos_blockchain_Zk_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string]
+proc cInStep_logos_blockchain_Zk_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string]
+proc cOut_logos_blockchain_Zk_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Zk_proof_t, depth: int): Result[void, string]
+proc cIn_logos_blockchain_Zk_proof_t*(src: logos_blockchain_Zk_proof_t, depth: int): Result[CborValue, string]
+
+proc cOutStep_logos_blockchain_Balance_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Balance_response_AR_Not_found_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f1 = v.lookup("status").get
+    dst.m0 = ?a.text(f1.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Balance_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Balance_response_AR_Not_found_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value2 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value2))
+  ok(false)
+
+proc cOut_logos_blockchain_Balance_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_AR_Not_found_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Balance_response_AR_Not_found_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Balance_response_AR_Not_found_t*(src: logos_blockchain_Balance_response_AR_Not_found_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Balance_response_AR_Not_found_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Balance_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Balance_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f3 = v.lookup("balance").get
+    dst.m0 = uint64(f3.uint)
+    let f4 = v.lookup("status").get
+    dst.m1 = ?a.text(f4.text)
+    let f5 = v.lookup("tip").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f5, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Balance_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Balance_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value6 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("balance"), value6))
+    let value7 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("status"), value7))
+    f.dst[].entries.add((cbor("tip"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Balance_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Balance_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Balance_response_AR_Ok_t*(src: logos_blockchain_Balance_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Balance_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Balance_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Balance_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f8 = v.lookup("code").get
+    dst.m0 = ?a.text(f8.text)
+    let f9 = v.lookup("reason").get
+    dst.m1 = ?a.text(f9.text)
+    let f10 = v.lookup("status").get
+    dst.m2 = ?a.text(f10.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Balance_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Balance_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value11 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value11))
+    let value12 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value12))
+    let value13 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value13))
+  ok(false)
+
+proc cOut_logos_blockchain_Balance_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Balance_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Balance_response_AR_Unavailable_t*(src: logos_blockchain_Balance_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Balance_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Balance_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Balance_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.balance_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Balance_response_AR_Not_found_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Balance_response_AR_Ok_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Balance_response_AR_Unavailable_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.balance_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Balance_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Balance_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Balance_response_AR_Not_found_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Balance_response_AR_Ok_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Balance_response_AR_Unavailable_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.balance_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Balance_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Balance_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Balance_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Balance_response_t*(src: logos_blockchain_Balance_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Balance_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_activity_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_activity_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f14 = v.lookup("activity_epoch")
+    if f14.isSome:
+      dst.m0 = true
+      dst.m1 = uint32(f14.get.uint)
+    let f15 = v.lookup("last_active_epoch").get
+    dst.m2 = uint32(f15.uint)
+    let f16 = v.lookup("last_fee")
+    if f16.isSome:
+      dst.m3 = true
+      dst.m4 = uint64(f16.get.uint)
+    let f17 = v.lookup("proof").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Proof_state_t, v: f17, dst: addr dst.m5, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f18 = v.lookup("proof_reason")
+    if f18.isSome:
+      dst.m6 = true
+      child = OutFrame(step: cOutStep_logos_blockchain_Proof_reason_t, v: f18.get, dst: addr dst.m7, depth: depth + 1)
+      return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_activity_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_activity_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    if src.m0:
+      let value19 = cbor(uint64(src.m1))
+      f.dst[].entries.add((cbor("activity_epoch"), value19))
+    let value20 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("last_active_epoch"), value20))
+    if src.m3:
+      let value21 = cbor(uint64(src.m4))
+      f.dst[].entries.add((cbor("last_fee"), value21))
+    f.dst[].entries.add((cbor("proof"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Proof_state_t, src: addr src.m5, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    if src.m6:
+      f.dst[].entries.add((cbor("proof_reason"), CborValue(nil)))
+      child = InFrame(step: cInStep_logos_blockchain_Proof_reason_t, src: addr src.m7, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+      return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_activity_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_activity_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_activity_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_activity_t*(src: logos_blockchain_Blend_activity_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_activity_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_activity_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_activity_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f22 = v.lookup("epoch").get
+    dst.m0 = uint32(f22.uint)
+    let f23 = v.lookup("key_nullifier").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f23, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f24 = v.lookup("quota_proof").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Groth16_proof_t, v: f24, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f25 = v.lookup("selection_randomness").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f25, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f26 = v.lookup("signing_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f26, dst: addr dst.m4, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_activity_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_activity_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value27 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("epoch"), value27))
+    f.dst[].entries.add((cbor("key_nullifier"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("quota_proof"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Groth16_proof_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("selection_randomness"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    f.dst[].entries.add((cbor("signing_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m4, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_activity_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_activity_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_activity_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_activity_proof_t*(src: logos_blockchain_Blend_activity_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_activity_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_core_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_core_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f28 = v.lookup("epoch_peers_healthy").get
+    dst.m0 = uint64(f28.uint)
+    let f29 = v.lookup("epoch_peers_total").get
+    dst.m1 = uint64(f29.uint)
+    let f30 = v.lookup("tokens_collected_in_current_epoch").get
+    dst.m2 = uint64(f30.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_core_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_core_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value31 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("epoch_peers_healthy"), value31))
+    let value32 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("epoch_peers_total"), value32))
+    let value33 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("tokens_collected_in_current_epoch"), value33))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_core_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_core_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_core_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_core_t*(src: logos_blockchain_Blend_core_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_core_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_core_info_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_core_info_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f34 = v.lookup("current_epoch_peers").get
+    let items35 = f34.items
+    let arr36 = ?a.list(logos_blockchain_Blend_peer_t, items35.len)
+    dst.m0 = arr36
+    dst.m1 = csize_t(items35.len)
+    f.cur = f34
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_peer_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f37 = v.lookup("old_epoch_peers")
+    if f37.isSome:
+      dst.m2 = true
+      let items38 = f37.get.items
+      let arr39 = ?a.list(logos_blockchain_Peer_id_t, items38.len)
+      dst.m3 = arr39
+      dst.m4 = csize_t(items38.len)
+      for i, it in items38:
+        arr39[i] = ?a.text(it.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_core_info_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_core_info_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n40 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("current_epoch_peers"), newCborArray(n40)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_peer_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    if src.m2:
+      let n41 = ?counted(src.m3, src.m4)
+      f.dst[].entries.add((cbor("old_epoch_peers"), newCborArray(n41)))
+      for i in 0 ..< n41:
+        f.dst[].entries[^1].value.items[i] = ?inText(src.m3[i])
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_core_info_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_core_info_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_core_info_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_core_info_t*(src: logos_blockchain_Blend_core_info_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_core_info_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_declaration_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_declaration_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f42 = v.lookup("created_epoch").get
+    dst.m0 = uint32(f42.uint)
+    let f43 = v.lookup("first_epoch_in_snapshot").get
+    dst.m1 = uint32(f43.uint)
+    let f44 = v.lookup("id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f44, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f45 = v.lookup("locators").get
+    let items46 = f45.items
+    let arr47 = ?a.list(logos_tstr_size_0_512_t, items46.len)
+    dst.m3 = arr47
+    dst.m4 = csize_t(items46.len)
+    for i, it in items46:
+      arr47[i] = ?a.text(it.text)
+    let f48 = v.lookup("locked_note_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f48, dst: addr dst.m5, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f49 = v.lookup("provider_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f49, dst: addr dst.m6, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f50 = v.lookup("withdraw_at")
+    if f50.isSome:
+      dst.m7 = true
+      dst.m8 = uint32(f50.get.uint)
+    let f51 = v.lookup("zk_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f51, dst: addr dst.m9, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_declaration_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_declaration_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value52 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("created_epoch"), value52))
+    let value53 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("first_epoch_in_snapshot"), value53))
+    f.dst[].entries.add((cbor("id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let n54 = ?counted(src.m3, src.m4)
+    f.dst[].entries.add((cbor("locators"), newCborArray(n54)))
+    for i in 0 ..< n54:
+      f.dst[].entries[^1].value.items[i] = ?inText(src.m3[i])
+    f.dst[].entries.add((cbor("locked_note_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m5, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("provider_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m6, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    if src.m7:
+      let value55 = cbor(uint64(src.m8))
+      f.dst[].entries.add((cbor("withdraw_at"), value55))
+    f.dst[].entries.add((cbor("zk_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m9, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_declaration_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_declaration_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_declaration_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_declaration_t*(src: logos_blockchain_Blend_declaration_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_declaration_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_info_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f56 = v.lookup("core")
+    if f56.isSome:
+      dst.m0 = true
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_core_info_t, v: f56.get, dst: addr dst.m1, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f57 = v.lookup("node_id").get
+    dst.m2 = ?a.text(f57.text)
+    let f58 = v.lookup("status").get
+    dst.m3 = ?a.text(f58.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_info_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    if src.m0:
+      f.dst[].entries.add((cbor("core"), CborValue(nil)))
+      child = InFrame(step: cInStep_logos_blockchain_Blend_core_info_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value59 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("node_id"), value59))
+    let value60 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("status"), value60))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_info_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_info_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_info_response_AR_Ok_t*(src: logos_blockchain_Blend_info_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_info_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_info_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_info_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f61 = v.lookup("code").get
+    dst.m0 = ?a.text(f61.text)
+    let f62 = v.lookup("reason").get
+    dst.m1 = ?a.text(f62.text)
+    let f63 = v.lookup("status").get
+    dst.m2 = ?a.text(f63.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_info_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value64 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value64))
+    let value65 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value65))
+    let value66 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value66))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_info_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_info_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_info_response_AR_Unavailable_t*(src: logos_blockchain_Blend_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_info_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_info_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.blend_info_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_info_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_info_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.blend_info_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_info_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_info_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_info_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.blend_info_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_info_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_info_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_info_response_t*(src: logos_blockchain_Blend_info_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_info_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_participation_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_participation_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f67 = v.lookup("declaration_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f67, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f68 = v.lookup("locators").get
+    let items69 = f68.items
+    let arr70 = ?a.list(logos_tstr_size_1_512_t, items69.len)
+    dst.m1 = arr70
+    dst.m2 = csize_t(items69.len)
+    for i, it in items69:
+      arr70[i] = ?a.text(it.text)
+    let f71 = v.lookup("provider_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f71, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f72 = v.lookup("service_type").get
+    dst.m4 = ?a.text(f72.text)
+    let f73 = v.lookup("zk_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f73, dst: addr dst.m5, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_participation_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_participation_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("declaration_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let n74 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("locators"), newCborArray(n74)))
+    for i in 0 ..< n74:
+      f.dst[].entries[^1].value.items[i] = ?inText(src.m1[i])
+    f.dst[].entries.add((cbor("provider_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value75 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("service_type"), value75))
+    f.dst[].entries.add((cbor("zk_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m5, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_participation_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_participation_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_participation_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_participation_t*(src: logos_blockchain_Blend_participation_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_participation_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_peer_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_peer_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f76 = v.lookup("healthy").get
+    dst.m0 = asBool(f76)
+    let f77 = v.lookup("peer_id").get
+    dst.m1 = ?a.text(f77.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_peer_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_peer_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value78 = cbor(src.m0)
+    f.dst[].entries.add((cbor("healthy"), value78))
+    let value79 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("peer_id"), value79))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_peer_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_peer_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_peer_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_peer_t*(src: logos_blockchain_Blend_peer_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_peer_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_requirements_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_requirements_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f80 = v.lookup("declaration_activation_delay_epochs").get
+    dst.m0 = uint32(f80.uint)
+    let f81 = v.lookup("inactivity_timeout_epochs").get
+    dst.m1 = uint32(f81.uint)
+    let f82 = v.lookup("minimum_network_size_for_rewards").get
+    dst.m2 = uint64(f82.uint)
+    let f83 = v.lookup("minimum_stake").get
+    dst.m3 = uint64(f83.uint)
+    let f84 = v.lookup("status").get
+    dst.m4 = ?a.text(f84.text)
+    let f85 = v.lookup("withdrawal_unlock_delay_epochs").get
+    dst.m5 = uint32(f85.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_requirements_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_requirements_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value86 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("declaration_activation_delay_epochs"), value86))
+    let value87 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("inactivity_timeout_epochs"), value87))
+    let value88 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("minimum_network_size_for_rewards"), value88))
+    let value89 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("minimum_stake"), value89))
+    let value90 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("status"), value90))
+    let value91 = cbor(uint64(src.m5))
+    f.dst[].entries.add((cbor("withdrawal_unlock_delay_epochs"), value91))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_requirements_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_requirements_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_requirements_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_requirements_response_AR_Ok_t*(src: logos_blockchain_Blend_requirements_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_requirements_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_requirements_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f92 = v.lookup("code").get
+    dst.m0 = ?a.text(f92.text)
+    let f93 = v.lookup("reason").get
+    dst.m1 = ?a.text(f93.text)
+    let f94 = v.lookup("status").get
+    dst.m2 = ?a.text(f94.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_requirements_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value95 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value95))
+    let value96 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value96))
+    let value97 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value97))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_requirements_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_requirements_response_AR_Unavailable_t*(src: logos_blockchain_Blend_requirements_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_requirements_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_requirements_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.blend_requirements_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_requirements_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.blend_requirements_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_requirements_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_requirements_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_requirements_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_requirements_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.blend_requirements_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_requirements_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_requirements_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_requirements_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_requirements_response_t*(src: logos_blockchain_Blend_requirements_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_requirements_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_reward_estimate_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_reward_estimate_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f98 = v.lookup("activity_epoch").get
+    dst.m0 = uint32(f98.uint)
+    let f99 = v.lookup("did_submit_proof").get
+    dst.m1 = asBool(f99)
+    let f100 = v.lookup("estimated_reward").get
+    dst.m2 = uint64(f100.uint)
+    let f101 = v.lookup("in_activity_epoch").get
+    dst.m3 = asBool(f101)
+    let f102 = v.lookup("is_premium").get
+    dst.m4 = asBool(f102)
+    let f103 = v.lookup("network_proofs").get
+    dst.m5 = uint64(f103.uint)
+    let f104 = v.lookup("network_size").get
+    dst.m6 = uint64(f104.uint)
+    let f105 = v.lookup("pool").get
+    dst.m7 = uint64(f105.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_reward_estimate_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_reward_estimate_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value106 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("activity_epoch"), value106))
+    let value107 = cbor(src.m1)
+    f.dst[].entries.add((cbor("did_submit_proof"), value107))
+    let value108 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("estimated_reward"), value108))
+    let value109 = cbor(src.m3)
+    f.dst[].entries.add((cbor("in_activity_epoch"), value109))
+    let value110 = cbor(src.m4)
+    f.dst[].entries.add((cbor("is_premium"), value110))
+    let value111 = cbor(uint64(src.m5))
+    f.dst[].entries.add((cbor("network_proofs"), value111))
+    let value112 = cbor(uint64(src.m6))
+    f.dst[].entries.add((cbor("network_size"), value112))
+    let value113 = cbor(uint64(src.m7))
+    f.dst[].entries.add((cbor("pool"), value113))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_reward_estimate_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_reward_estimate_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_reward_estimate_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_reward_estimate_t*(src: logos_blockchain_Blend_reward_estimate_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_reward_estimate_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_rewards_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_rewards_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f114 = v.lookup("estimate")
+    if f114.isSome:
+      dst.m0 = true
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_reward_estimate_t, v: f114.get, dst: addr dst.m1, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f115 = v.lookup("status").get
+    dst.m2 = ?a.text(f115.text)
+    let f116 = v.lookup("zk_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f116, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_rewards_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_rewards_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    if src.m0:
+      f.dst[].entries.add((cbor("estimate"), CborValue(nil)))
+      child = InFrame(step: cInStep_logos_blockchain_Blend_reward_estimate_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value117 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value117))
+    f.dst[].entries.add((cbor("zk_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_rewards_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_rewards_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_rewards_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_rewards_response_AR_Ok_t*(src: logos_blockchain_Blend_rewards_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_rewards_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_rewards_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f118 = v.lookup("code").get
+    dst.m0 = ?a.text(f118.text)
+    let f119 = v.lookup("reason").get
+    dst.m1 = ?a.text(f119.text)
+    let f120 = v.lookup("status").get
+    dst.m2 = ?a.text(f120.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_rewards_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value121 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value121))
+    let value122 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value122))
+    let value123 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value123))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_rewards_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_rewards_response_AR_Unavailable_t*(src: logos_blockchain_Blend_rewards_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_rewards_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_rewards_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.blend_rewards_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_rewards_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.blend_rewards_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_rewards_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_rewards_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_rewards_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_rewards_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.blend_rewards_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_rewards_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_rewards_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_rewards_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_rewards_response_t*(src: logos_blockchain_Blend_rewards_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_rewards_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_status_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_status_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f124 = v.lookup("activity")
+    if f124.isSome:
+      dst.m0 = true
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_activity_t, v: f124.get, dst: addr dst.m1, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f125 = v.lookup("core")
+    if f125.isSome:
+      dst.m2 = true
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_core_t, v: f125.get, dst: addr dst.m3, depth: depth + 1)
+      return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f126 = v.lookup("current_epoch").get
+    dst.m4 = uint32(f126.uint)
+    let f127 = v.lookup("declaration")
+    if f127.isSome:
+      dst.m5 = true
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_declaration_t, v: f127.get, dst: addr dst.m6, depth: depth + 1)
+      return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f128 = v.lookup("declaration_state").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Declaration_state_t, v: f128, dst: addr dst.m7, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let f129 = v.lookup("status").get
+    dst.m8 = ?a.text(f129.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_status_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_status_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    if src.m0:
+      f.dst[].entries.add((cbor("activity"), CborValue(nil)))
+      child = InFrame(step: cInStep_logos_blockchain_Blend_activity_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    if src.m2:
+      f.dst[].entries.add((cbor("core"), CborValue(nil)))
+      child = InFrame(step: cInStep_logos_blockchain_Blend_core_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+      return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value130 = cbor(uint64(src.m4))
+    f.dst[].entries.add((cbor("current_epoch"), value130))
+    if src.m5:
+      f.dst[].entries.add((cbor("declaration"), CborValue(nil)))
+      child = InFrame(step: cInStep_logos_blockchain_Blend_declaration_t, src: addr src.m6, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+      return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    f.dst[].entries.add((cbor("declaration_state"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Declaration_state_t, src: addr src.m7, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let value131 = ?inText(src.m8)
+    f.dst[].entries.add((cbor("status"), value131))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_status_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_status_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_status_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_status_response_AR_Ok_t*(src: logos_blockchain_Blend_status_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_status_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_status_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_status_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f132 = v.lookup("code").get
+    dst.m0 = ?a.text(f132.text)
+    let f133 = v.lookup("reason").get
+    dst.m1 = ?a.text(f133.text)
+    let f134 = v.lookup("status").get
+    dst.m2 = ?a.text(f134.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_status_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_status_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value135 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value135))
+    let value136 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value136))
+    let value137 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value137))
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_status_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_status_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_status_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_status_response_AR_Unavailable_t*(src: logos_blockchain_Blend_status_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_status_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blend_status_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blend_status_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.blend_status_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_status_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_status_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.blend_status_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Blend_status_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blend_status_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_status_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blend_status_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.blend_status_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Blend_status_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blend_status_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blend_status_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blend_status_response_t*(src: logos_blockchain_Blend_status_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blend_status_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_data_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_data_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f138 = v.lookup("header").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_t, v: f138, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f139 = v.lookup("signature").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Signature_t, v: f139, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f140 = v.lookup("transactions").get
+    let items141 = f140.items
+    let arr142 = ?a.list(logos_blockchain_Transaction_data_t, items141.len)
+    dst.m2 = arr142
+    dst.m3 = csize_t(items141.len)
+    f.cur = f140
+    f.i = 0
+  if f.pc == 3:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Transaction_data_t, v: f.cur.items[f.i], dst: addr dst.m2[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 4
+  if f.pc == 4:
+    f.pc = 5
+    let f143 = v.lookup("uncles").get
+    let items144 = f143.items
+    let arr145 = ?a.list(logos_blockchain_Uncle_t, items144.len)
+    dst.m4 = arr145
+    dst.m5 = csize_t(items144.len)
+    f.cur = f143
+    f.i = 0
+  if f.pc == 5:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Uncle_t, v: f.cur.items[f.i], dst: addr dst.m4[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 6
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_data_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_data_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("header"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("signature"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Signature_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let n146 = ?counted(src.m2, src.m3)
+    f.dst[].entries.add((cbor("transactions"), newCborArray(n146)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 3:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Transaction_data_t, src: addr src.m2[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 4
+  if f.pc == 4:
+    f.pc = 5
+    let n147 = ?counted(src.m4, src.m5)
+    f.dst[].entries.add((cbor("uncles"), newCborArray(n147)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 5:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Uncle_t, src: addr src.m4[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 6
+  ok(false)
+
+proc cOut_logos_blockchain_Block_data_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_data_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_data_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_data_t*(src: logos_blockchain_Block_data_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_data_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_event_item_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_event_item_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.block_event_item#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Deposit_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 3:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Leader_reward_claimed_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Pow_reward_claimed_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 3'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Sdp_note_unlocked_t, v: v, dst: addr dst.value.m3, depth: depth + 1)
+      return ok(true)
+    of 4:
+      dst.kind = 4'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Sdp_reward_distributed_t, v: v, dst: addr dst.value.m4, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.block_event_item")
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_event_item_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_event_item_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Deposit_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Leader_reward_claimed_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Pow_reward_claimed_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 3'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Sdp_note_unlocked_t, src: addr src.value.m3, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 4'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Sdp_reward_distributed_t, src: addr src.value.m4, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.block_event_item")
+  ok(false)
+
+proc cOut_logos_blockchain_Block_event_item_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_event_item_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_event_item_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_event_item_t*(src: logos_blockchain_Block_event_item_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_event_item_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_events_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_events_response_AR_Not_found_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f148 = v.lookup("status").get
+    dst.m0 = ?a.text(f148.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_events_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_events_response_AR_Not_found_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value149 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value149))
+  ok(false)
+
+proc cOut_logos_blockchain_Block_events_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_AR_Not_found_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_events_response_AR_Not_found_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_events_response_AR_Not_found_t*(src: logos_blockchain_Block_events_response_AR_Not_found_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_events_response_AR_Not_found_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_events_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_events_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f150 = v.lookup("events").get
+    let items151 = f150.items
+    let arr152 = ?a.list(logos_blockchain_Block_event_item_t, items151.len)
+    dst.m0 = arr152
+    dst.m1 = csize_t(items151.len)
+    f.cur = f150
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Block_event_item_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f153 = v.lookup("status").get
+    dst.m2 = ?a.text(f153.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_events_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_events_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n154 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("events"), newCborArray(n154)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Block_event_item_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value155 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value155))
+  ok(false)
+
+proc cOut_logos_blockchain_Block_events_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_events_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_events_response_AR_Ok_t*(src: logos_blockchain_Block_events_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_events_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_events_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_events_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f156 = v.lookup("code").get
+    dst.m0 = ?a.text(f156.text)
+    let f157 = v.lookup("reason").get
+    dst.m1 = ?a.text(f157.text)
+    let f158 = v.lookup("status").get
+    dst.m2 = ?a.text(f158.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_events_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_events_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value159 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value159))
+    let value160 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value160))
+    let value161 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value161))
+  ok(false)
+
+proc cOut_logos_blockchain_Block_events_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_events_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_events_response_AR_Unavailable_t*(src: logos_blockchain_Block_events_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_events_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_events_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_events_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.block_events_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Block_events_response_AR_Not_found_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Block_events_response_AR_Ok_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Block_events_response_AR_Unavailable_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.block_events_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_events_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_events_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Block_events_response_AR_Not_found_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Block_events_response_AR_Ok_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Block_events_response_AR_Unavailable_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.block_events_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Block_events_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_events_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_events_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_events_response_t*(src: logos_blockchain_Block_events_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_events_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_response_AR_Not_found_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f162 = v.lookup("status").get
+    dst.m0 = ?a.text(f162.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_response_AR_Not_found_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value163 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value163))
+  ok(false)
+
+proc cOut_logos_blockchain_Block_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_AR_Not_found_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_response_AR_Not_found_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_response_AR_Not_found_t*(src: logos_blockchain_Block_response_AR_Not_found_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_response_AR_Not_found_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f164 = v.lookup("block").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Block_data_t, v: f164, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f165 = v.lookup("status").get
+    dst.m1 = ?a.text(f165.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("block"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Block_data_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value166 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("status"), value166))
+  ok(false)
+
+proc cOut_logos_blockchain_Block_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_response_AR_Ok_t*(src: logos_blockchain_Block_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f167 = v.lookup("code").get
+    dst.m0 = ?a.text(f167.text)
+    let f168 = v.lookup("reason").get
+    dst.m1 = ?a.text(f168.text)
+    let f169 = v.lookup("status").get
+    dst.m2 = ?a.text(f169.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value170 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value170))
+    let value171 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value171))
+    let value172 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value172))
+  ok(false)
+
+proc cOut_logos_blockchain_Block_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_response_AR_Unavailable_t*(src: logos_blockchain_Block_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Block_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Block_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.block_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Block_response_AR_Not_found_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Block_response_AR_Ok_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Block_response_AR_Unavailable_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.block_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Block_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Block_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Block_response_AR_Not_found_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Block_response_AR_Ok_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Block_response_AR_Unavailable_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.block_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Block_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Block_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Block_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Block_response_t*(src: logos_blockchain_Block_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Block_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blocks_entry_AR_Block_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blocks_entry_AR_Block_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f173 = v.lookup("block").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Block_data_t, v: f173, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f174 = v.lookup("kind").get
+    dst.m1 = ?a.text(f174.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blocks_entry_AR_Block_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blocks_entry_AR_Block_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("block"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Block_data_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value175 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("kind"), value175))
+  ok(false)
+
+proc cOut_logos_blockchain_Blocks_entry_AR_Block_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_entry_AR_Block_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blocks_entry_AR_Block_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blocks_entry_AR_Block_t*(src: logos_blockchain_Blocks_entry_AR_Block_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blocks_entry_AR_Block_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blocks_entry_AR_Unmapped_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blocks_entry_AR_Unmapped_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f176 = v.lookup("kind").get
+    dst.m0 = ?a.text(f176.text)
+    let f177 = v.lookup("slot").get
+    dst.m1 = uint64(f177.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blocks_entry_AR_Unmapped_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blocks_entry_AR_Unmapped_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value178 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value178))
+    let value179 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("slot"), value179))
+  ok(false)
+
+proc cOut_logos_blockchain_Blocks_entry_AR_Unmapped_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_entry_AR_Unmapped_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blocks_entry_AR_Unmapped_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blocks_entry_AR_Unmapped_t*(src: logos_blockchain_Blocks_entry_AR_Unmapped_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blocks_entry_AR_Unmapped_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blocks_entry_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blocks_entry_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.blocks_entry#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blocks_entry_AR_Block_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blocks_entry_AR_Unmapped_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.blocks_entry")
+  ok(false)
+
+proc cInStep_logos_blockchain_Blocks_entry_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blocks_entry_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blocks_entry_AR_Block_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blocks_entry_AR_Unmapped_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.blocks_entry")
+  ok(false)
+
+proc cOut_logos_blockchain_Blocks_entry_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_entry_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blocks_entry_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blocks_entry_t*(src: logos_blockchain_Blocks_entry_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blocks_entry_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blocks_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blocks_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f180 = v.lookup("blocks").get
+    let items181 = f180.items
+    let arr182 = ?a.list(logos_blockchain_Blocks_entry_t, items181.len)
+    dst.m0 = arr182
+    dst.m1 = csize_t(items181.len)
+    f.cur = f180
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Blocks_entry_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f183 = v.lookup("lib_slot").get
+    dst.m2 = uint64(f183.uint)
+    let f184 = v.lookup("next_slot")
+    if f184.isSome:
+      dst.m3 = true
+      dst.m4 = uint64(f184.get.uint)
+    let f185 = v.lookup("status").get
+    dst.m5 = ?a.text(f185.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blocks_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blocks_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n186 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("blocks"), newCborArray(n186)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Blocks_entry_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value187 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("lib_slot"), value187))
+    if src.m3:
+      let value188 = cbor(uint64(src.m4))
+      f.dst[].entries.add((cbor("next_slot"), value188))
+    let value189 = ?inText(src.m5)
+    f.dst[].entries.add((cbor("status"), value189))
+  ok(false)
+
+proc cOut_logos_blockchain_Blocks_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blocks_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blocks_response_AR_Ok_t*(src: logos_blockchain_Blocks_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blocks_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blocks_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blocks_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f190 = v.lookup("code").get
+    dst.m0 = ?a.text(f190.text)
+    let f191 = v.lookup("reason").get
+    dst.m1 = ?a.text(f191.text)
+    let f192 = v.lookup("status").get
+    dst.m2 = ?a.text(f192.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Blocks_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blocks_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value193 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value193))
+    let value194 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value194))
+    let value195 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value195))
+  ok(false)
+
+proc cOut_logos_blockchain_Blocks_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blocks_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blocks_response_AR_Unavailable_t*(src: logos_blockchain_Blocks_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blocks_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Blocks_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Blocks_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.blocks_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blocks_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Blocks_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.blocks_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Blocks_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Blocks_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blocks_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Blocks_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.blocks_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Blocks_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Blocks_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Blocks_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Blocks_response_t*(src: logos_blockchain_Blocks_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Blocks_response_t, addr src, depth)
 
 proc cOutStep_logos_blockchain_Chain_progress_event_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
   let v {.used.} = f.v
@@ -473,34 +5710,34 @@ proc cOutStep_logos_blockchain_Chain_progress_event_t*(a: var CallArena, f: var 
   if f.pc == 0:
     f.pc = 1
     ?depthCheck(depth)
-    let f1 = v.lookup("header_id").get
-    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f1, dst: addr dst.m0, depth: depth + 1)
+    let f196 = v.lookup("header_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f196, dst: addr dst.m0, depth: depth + 1)
     return ok(true)
   if f.pc == 1:
     f.pc = 2
-    let f2 = v.lookup("lib").get
-    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f2, dst: addr dst.m1, depth: depth + 1)
+    let f197 = v.lookup("lib").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f197, dst: addr dst.m1, depth: depth + 1)
     return ok(true)
   if f.pc == 2:
     f.pc = 3
-    let f3 = v.lookup("lib_slot").get
-    dst.m2 = uint64(f3.uint)
-    let f4 = v.lookup("parent_id").get
-    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f4, dst: addr dst.m3, depth: depth + 1)
+    let f198 = v.lookup("lib_slot").get
+    dst.m2 = uint64(f198.uint)
+    let f199 = v.lookup("parent_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f199, dst: addr dst.m3, depth: depth + 1)
     return ok(true)
   if f.pc == 3:
     f.pc = 4
-    let f5 = v.lookup("slot").get
-    dst.m4 = uint64(f5.uint)
-    let f6 = v.lookup("tip").get
-    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f6, dst: addr dst.m5, depth: depth + 1)
+    let f200 = v.lookup("slot").get
+    dst.m4 = uint64(f200.uint)
+    let f201 = v.lookup("tip").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f201, dst: addr dst.m5, depth: depth + 1)
     return ok(true)
   if f.pc == 4:
     f.pc = 5
-    let f7 = v.lookup("tip_slot").get
-    dst.m6 = uint64(f7.uint)
-    let f8 = v.lookup("transactions").get
-    dst.m7 = uint32(f8.uint)
+    let f202 = v.lookup("tip_slot").get
+    dst.m6 = uint64(f202.uint)
+    let f203 = v.lookup("transactions").get
+    dst.m7 = uint32(f203.uint)
   ok(false)
 
 proc cInStep_logos_blockchain_Chain_progress_event_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
@@ -520,24 +5757,24 @@ proc cInStep_logos_blockchain_Chain_progress_event_t*(f: var InFrame, child: var
     return ok(true)
   if f.pc == 2:
     f.pc = 3
-    let value9 = cbor(uint64(src.m2))
-    f.dst[].entries.add((cbor("lib_slot"), value9))
+    let value204 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("lib_slot"), value204))
     f.dst[].entries.add((cbor("parent_id"), CborValue(nil)))
     child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
     return ok(true)
   if f.pc == 3:
     f.pc = 4
-    let value10 = cbor(uint64(src.m4))
-    f.dst[].entries.add((cbor("slot"), value10))
+    let value205 = cbor(uint64(src.m4))
+    f.dst[].entries.add((cbor("slot"), value205))
     f.dst[].entries.add((cbor("tip"), CborValue(nil)))
     child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m5, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
     return ok(true)
   if f.pc == 4:
     f.pc = 5
-    let value11 = cbor(uint64(src.m6))
-    f.dst[].entries.add((cbor("tip_slot"), value11))
-    let value12 = cbor(uint64(src.m7))
-    f.dst[].entries.add((cbor("transactions"), value12))
+    let value206 = cbor(uint64(src.m6))
+    f.dst[].entries.add((cbor("tip_slot"), value206))
+    let value207 = cbor(uint64(src.m7))
+    f.dst[].entries.add((cbor("transactions"), value207))
   ok(false)
 
 proc cOut_logos_blockchain_Chain_progress_event_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Chain_progress_event_t, depth: int): Result[void, string] =
@@ -545,6 +5782,883 @@ proc cOut_logos_blockchain_Chain_progress_event_t*(a: var CallArena, v: CborValu
 
 proc cIn_logos_blockchain_Chain_progress_event_t*(src: logos_blockchain_Chain_progress_event_t, depth: int): Result[CborValue, string] =
   runIn(cInStep_logos_blockchain_Chain_progress_event_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_config_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_config_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f208 = v.lookup("channel_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f208, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f209 = v.lookup("configuration_threshold").get
+    dst.m1 = uint16(f209.uint)
+    let f210 = v.lookup("keys").get
+    let items211 = f210.items
+    let arr212 = ?a.list(logos_blockchain_Key_t, items211.len)
+    dst.m2 = arr212
+    dst.m3 = csize_t(items211.len)
+    f.cur = f210
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f.cur.items[f.i], dst: addr dst.m2[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let f213 = v.lookup("kind").get
+    dst.m4 = ?a.text(f213.text)
+    let f214 = v.lookup("parent").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f214, dst: addr dst.m5, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let f215 = v.lookup("posting_timeframe").get
+    dst.m6 = uint32(f215.uint)
+    let f216 = v.lookup("posting_timeout").get
+    dst.m7 = uint32(f216.uint)
+    let f217 = v.lookup("transfer_threshold").get
+    dst.m8 = uint16(f217.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_config_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_config_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("channel_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value218 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("configuration_threshold"), value218))
+    let n219 = ?counted(src.m2, src.m3)
+    f.dst[].entries.add((cbor("keys"), newCborArray(n219)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m2[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let value220 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("kind"), value220))
+    f.dst[].entries.add((cbor("parent"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m5, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let value221 = cbor(uint64(src.m6))
+    f.dst[].entries.add((cbor("posting_timeframe"), value221))
+    let value222 = cbor(uint64(src.m7))
+    f.dst[].entries.add((cbor("posting_timeout"), value222))
+    let value223 = cbor(uint64(src.m8))
+    f.dst[].entries.add((cbor("transfer_threshold"), value223))
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_config_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_config_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_config_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_config_op_t*(src: logos_blockchain_Channel_config_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_config_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_deposit_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_deposit_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f224 = v.lookup("channel_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f224, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f225 = v.lookup("inputs").get
+    let items226 = f225.items
+    let arr227 = ?a.list(logos_blockchain_Note_id_t, items226.len)
+    dst.m1 = arr227
+    dst.m2 = csize_t(items226.len)
+    f.cur = f225
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f.cur.items[f.i], dst: addr dst.m1[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let f228 = v.lookup("kind").get
+    dst.m3 = ?a.text(f228.text)
+    let f229 = v.lookup("metadata").get
+    ?a.bytes(f229.bytes, dst.m4, dst.m5)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_deposit_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_deposit_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("channel_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let n230 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("inputs"), newCborArray(n230)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m1[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let value231 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("kind"), value231))
+    let value232 = ?inBytes(src.m4, src.m5)
+    f.dst[].entries.add((cbor("metadata"), value232))
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_deposit_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_deposit_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_deposit_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_deposit_op_t*(src: logos_blockchain_Channel_deposit_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_deposit_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_inscribe_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_inscribe_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f233 = v.lookup("channel_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f233, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f234 = v.lookup("inscription").get
+    ?a.bytes(f234.bytes, dst.m1, dst.m2)
+    let f235 = v.lookup("kind").get
+    dst.m3 = ?a.text(f235.text)
+    let f236 = v.lookup("parent").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f236, dst: addr dst.m4, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f237 = v.lookup("signer").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f237, dst: addr dst.m5, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_inscribe_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_inscribe_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("channel_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value238 = ?inBytes(src.m1, src.m2)
+    f.dst[].entries.add((cbor("inscription"), value238))
+    let value239 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("kind"), value239))
+    f.dst[].entries.add((cbor("parent"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m4, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("signer"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m5, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_inscribe_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_inscribe_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_inscribe_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_inscribe_op_t*(src: logos_blockchain_Channel_inscribe_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_inscribe_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_multi_sig_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_multi_sig_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f240 = v.lookup("kind").get
+    dst.m0 = ?a.text(f240.text)
+    let f241 = v.lookup("signatures").get
+    let items242 = f241.items
+    let arr243 = ?a.list(logos_blockchain_Channel_signature_t, items242.len)
+    dst.m1 = arr243
+    dst.m2 = csize_t(items242.len)
+    f.cur = f241
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_signature_t, v: f.cur.items[f.i], dst: addr dst.m1[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_multi_sig_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_multi_sig_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value244 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value244))
+    let n245 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("signatures"), newCborArray(n245)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_signature_t, src: addr src.m1[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_multi_sig_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_multi_sig_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_multi_sig_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_multi_sig_proof_t*(src: logos_blockchain_Channel_multi_sig_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_multi_sig_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_signature_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_signature_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f246 = v.lookup("key_index").get
+    dst.m0 = uint16(f246.uint)
+    let f247 = v.lookup("signature").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Signature_t, v: f247, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_signature_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_signature_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value248 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("key_index"), value248))
+    f.dst[].entries.add((cbor("signature"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Signature_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_signature_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_signature_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_signature_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_signature_t*(src: logos_blockchain_Channel_signature_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_signature_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_state_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_state_response_AR_Not_found_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f249 = v.lookup("status").get
+    dst.m0 = ?a.text(f249.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_state_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_state_response_AR_Not_found_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value250 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value250))
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_state_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_AR_Not_found_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_state_response_AR_Not_found_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_state_response_AR_Not_found_t*(src: logos_blockchain_Channel_state_response_AR_Not_found_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_state_response_AR_Not_found_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_state_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_state_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f251 = v.lookup("accredited_keys").get
+    let items252 = f251.items
+    let arr253 = ?a.list(logos_blockchain_Key_t, items252.len)
+    dst.m0 = arr253
+    dst.m1 = csize_t(items252.len)
+    f.cur = f251
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f254 = v.lookup("config_tip_hash").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f254, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f255 = v.lookup("configuration_threshold").get
+    dst.m3 = uint16(f255.uint)
+    let f256 = v.lookup("posting_timeframe").get
+    dst.m4 = uint32(f256.uint)
+    let f257 = v.lookup("posting_timeout").get
+    dst.m5 = uint32(f257.uint)
+    let f258 = v.lookup("status").get
+    dst.m6 = ?a.text(f258.text)
+    let f259 = v.lookup("tip_message").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f259, dst: addr dst.m7, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let f260 = v.lookup("tip_sequencer").get
+    dst.m8 = uint16(f260.uint)
+    let f261 = v.lookup("tip_sequencer_starting_slot").get
+    dst.m9 = uint64(f261.uint)
+    let f262 = v.lookup("tip_slot").get
+    dst.m10 = uint64(f262.uint)
+    let f263 = v.lookup("transfer_threshold").get
+    dst.m11 = uint16(f263.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_state_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_state_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n264 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("accredited_keys"), newCborArray(n264)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("config_tip_hash"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let value265 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("configuration_threshold"), value265))
+    let value266 = cbor(uint64(src.m4))
+    f.dst[].entries.add((cbor("posting_timeframe"), value266))
+    let value267 = cbor(uint64(src.m5))
+    f.dst[].entries.add((cbor("posting_timeout"), value267))
+    let value268 = ?inText(src.m6)
+    f.dst[].entries.add((cbor("status"), value268))
+    f.dst[].entries.add((cbor("tip_message"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m7, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let value269 = cbor(uint64(src.m8))
+    f.dst[].entries.add((cbor("tip_sequencer"), value269))
+    let value270 = cbor(uint64(src.m9))
+    f.dst[].entries.add((cbor("tip_sequencer_starting_slot"), value270))
+    let value271 = cbor(uint64(src.m10))
+    f.dst[].entries.add((cbor("tip_slot"), value271))
+    let value272 = cbor(uint64(src.m11))
+    f.dst[].entries.add((cbor("transfer_threshold"), value272))
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_state_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_state_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_state_response_AR_Ok_t*(src: logos_blockchain_Channel_state_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_state_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_state_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_state_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f273 = v.lookup("code").get
+    dst.m0 = ?a.text(f273.text)
+    let f274 = v.lookup("reason").get
+    dst.m1 = ?a.text(f274.text)
+    let f275 = v.lookup("status").get
+    dst.m2 = ?a.text(f275.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_state_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_state_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value276 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value276))
+    let value277 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value277))
+    let value278 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value278))
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_state_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_state_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_state_response_AR_Unavailable_t*(src: logos_blockchain_Channel_state_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_state_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_state_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_state_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.channel_state_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_state_response_AR_Not_found_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_state_response_AR_Ok_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_state_response_AR_Unavailable_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.channel_state_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_state_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_state_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_state_response_AR_Not_found_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_state_response_AR_Ok_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_state_response_AR_Unavailable_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.channel_state_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_state_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_state_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_state_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_state_response_t*(src: logos_blockchain_Channel_state_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_state_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_transfer_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_transfer_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f279 = v.lookup("channel_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f279, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f280 = v.lookup("inputs").get
+    let items281 = f280.items
+    let arr282 = ?a.list(logos_blockchain_Note_id_t, items281.len)
+    dst.m1 = arr282
+    dst.m2 = csize_t(items281.len)
+    f.cur = f280
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f.cur.items[f.i], dst: addr dst.m1[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let f283 = v.lookup("kind").get
+    dst.m3 = ?a.text(f283.text)
+    let f284 = v.lookup("outputs").get
+    let items285 = f284.items
+    let arr286 = ?a.list(logos_blockchain_Note_t, items285.len)
+    dst.m4 = arr286
+    dst.m5 = csize_t(items285.len)
+    f.cur = f284
+    f.i = 0
+  if f.pc == 4:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Note_t, v: f.cur.items[f.i], dst: addr dst.m4[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 5
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_transfer_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_transfer_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("channel_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let n287 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("inputs"), newCborArray(n287)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m1[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let value288 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("kind"), value288))
+    let n289 = ?counted(src.m4, src.m5)
+    f.dst[].entries.add((cbor("outputs"), newCborArray(n289)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 4:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Note_t, src: addr src.m4[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 5
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_transfer_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_transfer_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_transfer_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_transfer_op_t*(src: logos_blockchain_Channel_transfer_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_transfer_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Channel_withdraw_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Channel_withdraw_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f290 = v.lookup("channel_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f290, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f291 = v.lookup("inputs").get
+    let items292 = f291.items
+    let arr293 = ?a.list(logos_blockchain_Note_id_t, items292.len)
+    dst.m1 = arr293
+    dst.m2 = csize_t(items292.len)
+    f.cur = f291
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f.cur.items[f.i], dst: addr dst.m1[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let f294 = v.lookup("kind").get
+    dst.m3 = ?a.text(f294.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Channel_withdraw_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Channel_withdraw_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("channel_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let n295 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("inputs"), newCborArray(n295)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m1[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let value296 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("kind"), value296))
+  ok(false)
+
+proc cOut_logos_blockchain_Channel_withdraw_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Channel_withdraw_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Channel_withdraw_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Channel_withdraw_op_t*(src: logos_blockchain_Channel_withdraw_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Channel_withdraw_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Claimable_voucher_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Claimable_voucher_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f297 = v.lookup("commitment").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f297, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f298 = v.lookup("nullifier").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f298, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Claimable_voucher_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Claimable_voucher_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("commitment"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("nullifier"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Claimable_voucher_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_voucher_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Claimable_voucher_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Claimable_voucher_t*(src: logos_blockchain_Claimable_voucher_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Claimable_voucher_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Claimable_vouchers_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f299 = v.lookup("reward_amount").get
+    dst.m0 = uint64(f299.uint)
+    let f300 = v.lookup("status").get
+    dst.m1 = ?a.text(f300.text)
+    let f301 = v.lookup("tip").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f301, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f302 = v.lookup("total_claimable").get
+    dst.m3 = uint64(f302.uint)
+    let f303 = v.lookup("vouchers").get
+    let items304 = f303.items
+    let arr305 = ?a.list(logos_blockchain_Claimable_voucher_t, items304.len)
+    dst.m4 = arr305
+    dst.m5 = csize_t(items304.len)
+    f.cur = f303
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Claimable_voucher_t, v: f.cur.items[f.i], dst: addr dst.m4[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  ok(false)
+
+proc cInStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Claimable_vouchers_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value306 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("reward_amount"), value306))
+    let value307 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("status"), value307))
+    f.dst[].entries.add((cbor("tip"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value308 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("total_claimable"), value308))
+    let n309 = ?counted(src.m4, src.m5)
+    f.dst[].entries.add((cbor("vouchers"), newCborArray(n309)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Claimable_voucher_t, src: addr src.m4[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  ok(false)
+
+proc cOut_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_vouchers_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Claimable_vouchers_response_AR_Ok_t*(src: logos_blockchain_Claimable_vouchers_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f310 = v.lookup("code").get
+    dst.m0 = ?a.text(f310.text)
+    let f311 = v.lookup("reason").get
+    dst.m1 = ?a.text(f311.text)
+    let f312 = v.lookup("status").get
+    dst.m2 = ?a.text(f312.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value313 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value313))
+    let value314 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value314))
+    let value315 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value315))
+  ok(false)
+
+proc cOut_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t*(src: logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Claimable_vouchers_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Claimable_vouchers_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.claimable_vouchers_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.claimable_vouchers_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Claimable_vouchers_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Claimable_vouchers_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Claimable_vouchers_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.claimable_vouchers_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Claimable_vouchers_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Claimable_vouchers_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Claimable_vouchers_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Claimable_vouchers_response_t*(src: logos_blockchain_Claimable_vouchers_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Claimable_vouchers_response_t, addr src, depth)
 
 proc cOutStep_logos_blockchain_Cryptarchia_info_response_AR_Ok_Mode_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
   let v {.used.} = f.v
@@ -594,24 +6708,24 @@ proc cOutStep_logos_blockchain_Cryptarchia_info_response_AR_Ok_t*(a: var CallAre
   if f.pc == 0:
     f.pc = 1
     ?depthCheck(depth)
-    let f13 = v.lookup("height").get
-    dst.m0 = uint64(f13.uint)
-    let f14 = v.lookup("lib").get
-    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f14, dst: addr dst.m1, depth: depth + 1)
+    let f316 = v.lookup("height").get
+    dst.m0 = uint64(f316.uint)
+    let f317 = v.lookup("lib").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f317, dst: addr dst.m1, depth: depth + 1)
     return ok(true)
   if f.pc == 1:
     f.pc = 2
-    let f15 = v.lookup("mode").get
-    child = OutFrame(step: cOutStep_logos_blockchain_Cryptarchia_info_response_AR_Ok_Mode_t, v: f15, dst: addr dst.m2, depth: depth + 1)
+    let f318 = v.lookup("mode").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Cryptarchia_info_response_AR_Ok_Mode_t, v: f318, dst: addr dst.m2, depth: depth + 1)
     return ok(true)
   if f.pc == 2:
     f.pc = 3
-    let f16 = v.lookup("slot").get
-    dst.m3 = uint64(f16.uint)
-    let f17 = v.lookup("status").get
-    dst.m4 = ?a.text(f17.text)
-    let f18 = v.lookup("tip").get
-    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f18, dst: addr dst.m5, depth: depth + 1)
+    let f319 = v.lookup("slot").get
+    dst.m3 = uint64(f319.uint)
+    let f320 = v.lookup("status").get
+    dst.m4 = ?a.text(f320.text)
+    let f321 = v.lookup("tip").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f321, dst: addr dst.m5, depth: depth + 1)
     return ok(true)
   ok(false)
 
@@ -622,8 +6736,8 @@ proc cInStep_logos_blockchain_Cryptarchia_info_response_AR_Ok_t*(f: var InFrame,
     f.pc = 1
     ?depthCheck(depth)
     f.dst[] = cborMap()
-    let value19 = cbor(uint64(src.m0))
-    f.dst[].entries.add((cbor("height"), value19))
+    let value322 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("height"), value322))
     f.dst[].entries.add((cbor("lib"), CborValue(nil)))
     child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
     return ok(true)
@@ -634,10 +6748,10 @@ proc cInStep_logos_blockchain_Cryptarchia_info_response_AR_Ok_t*(f: var InFrame,
     return ok(true)
   if f.pc == 2:
     f.pc = 3
-    let value20 = cbor(uint64(src.m3))
-    f.dst[].entries.add((cbor("slot"), value20))
-    let value21 = ?inText(src.m4)
-    f.dst[].entries.add((cbor("status"), value21))
+    let value323 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("slot"), value323))
+    let value324 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("status"), value324))
     f.dst[].entries.add((cbor("tip"), CborValue(nil)))
     child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m5, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
     return ok(true)
@@ -656,12 +6770,12 @@ proc cOutStep_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(a: va
   if f.pc == 0:
     f.pc = 1
     ?depthCheck(depth)
-    let f22 = v.lookup("code").get
-    dst.m0 = ?a.text(f22.text)
-    let f23 = v.lookup("reason").get
-    dst.m1 = ?a.text(f23.text)
-    let f24 = v.lookup("status").get
-    dst.m2 = ?a.text(f24.text)
+    let f325 = v.lookup("code").get
+    dst.m0 = ?a.text(f325.text)
+    let f326 = v.lookup("reason").get
+    dst.m1 = ?a.text(f326.text)
+    let f327 = v.lookup("status").get
+    dst.m2 = ?a.text(f327.text)
   ok(false)
 
 proc cInStep_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
@@ -671,12 +6785,12 @@ proc cInStep_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(f: var
     f.pc = 1
     ?depthCheck(depth)
     f.dst[] = cborMap()
-    let value25 = ?inText(src.m0)
-    f.dst[].entries.add((cbor("code"), value25))
-    let value26 = ?inText(src.m1)
-    f.dst[].entries.add((cbor("reason"), value26))
-    let value27 = ?inText(src.m2)
-    f.dst[].entries.add((cbor("status"), value27))
+    let value328 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value328))
+    let value329 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value329))
+    let value330 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value330))
   ok(false)
 
 proc cOut_logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t, depth: int): Result[void, string] =
@@ -728,6 +6842,627 @@ proc cOut_logos_blockchain_Cryptarchia_info_response_t*(a: var CallArena, v: Cbo
 proc cIn_logos_blockchain_Cryptarchia_info_response_t*(src: logos_blockchain_Cryptarchia_info_response_t, depth: int): Result[CborValue, string] =
   runIn(cInStep_logos_blockchain_Cryptarchia_info_response_t, addr src, depth)
 
+proc cOutStep_logos_blockchain_Declaration_state_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Declaration_state_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.declaration_state#", v)
+    of 4:
+      dst.kind = 0'u32
+    of 0:
+      dst.kind = 1'u32
+    of 2:
+      dst.kind = 2'u32
+    of 5:
+      dst.kind = 3'u32
+    of 1:
+      dst.kind = 4'u32
+    of 3:
+      dst.kind = 5'u32
+    else:
+      return err("no arm of blockchain.declaration_state")
+  ok(false)
+
+proc cInStep_logos_blockchain_Declaration_state_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Declaration_state_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      f.dst[] = cbor("activating")
+    of 1'u32:
+      f.dst[] = cbor("active")
+    of 2'u32:
+      f.dst[] = cbor("inactive")
+    of 3'u32:
+      f.dst[] = cbor("not-declared")
+    of 4'u32:
+      f.dst[] = cbor("pending")
+    of 5'u32:
+      f.dst[] = cbor("withdrawn")
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.declaration_state")
+  ok(false)
+
+proc cOut_logos_blockchain_Declaration_state_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Declaration_state_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Declaration_state_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Declaration_state_t*(src: logos_blockchain_Declaration_state_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Declaration_state_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Deployment_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Deployment_info_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f331 = v.lookup("chain_id").get
+    dst.m0 = ?a.text(f331.text)
+    let f332 = v.lookup("genesis_time").get
+    dst.m1 = uint32(f332.uint)
+    let f333 = v.lookup("node_version").get
+    dst.m2 = ?a.text(f333.text)
+    let f334 = v.lookup("protocol_names").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Protocol_names_t, v: f334, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f335 = v.lookup("status").get
+    dst.m4 = ?a.text(f335.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Deployment_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Deployment_info_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value336 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("chain_id"), value336))
+    let value337 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("genesis_time"), value337))
+    let value338 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("node_version"), value338))
+    f.dst[].entries.add((cbor("protocol_names"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Protocol_names_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value339 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("status"), value339))
+  ok(false)
+
+proc cOut_logos_blockchain_Deployment_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deployment_info_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Deployment_info_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Deployment_info_response_AR_Ok_t*(src: logos_blockchain_Deployment_info_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Deployment_info_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Deployment_info_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f340 = v.lookup("code").get
+    dst.m0 = ?a.text(f340.text)
+    let f341 = v.lookup("reason").get
+    dst.m1 = ?a.text(f341.text)
+    let f342 = v.lookup("status").get
+    dst.m2 = ?a.text(f342.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Deployment_info_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value343 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value343))
+    let value344 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value344))
+    let value345 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value345))
+  ok(false)
+
+proc cOut_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deployment_info_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Deployment_info_response_AR_Unavailable_t*(src: logos_blockchain_Deployment_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Deployment_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Deployment_info_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.deployment_info_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Deployment_info_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.deployment_info_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Deployment_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Deployment_info_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Deployment_info_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Deployment_info_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.deployment_info_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Deployment_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deployment_info_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Deployment_info_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Deployment_info_response_t*(src: logos_blockchain_Deployment_info_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Deployment_info_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Deposit_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Deposit_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f346 = v.lookup("amount").get
+    dst.m0 = uint64(f346.uint)
+    let f347 = v.lookup("channel_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f347, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f348 = v.lookup("kind").get
+    dst.m2 = ?a.text(f348.text)
+    let f349 = v.lookup("metadata").get
+    ?a.bytes(f349.bytes, dst.m3, dst.m4)
+    let f350 = v.lookup("notes").get
+    let items351 = f350.items
+    let arr352 = ?a.list(logos_blockchain_Deposit_note_t, items351.len)
+    dst.m5 = arr352
+    dst.m6 = csize_t(items351.len)
+    f.cur = f350
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Deposit_note_t, v: f.cur.items[f.i], dst: addr dst.m5[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    let f353 = v.lookup("op_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f353, dst: addr dst.m7, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let f354 = v.lookup("tx_hash").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f354, dst: addr dst.m8, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Deposit_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Deposit_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value355 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("amount"), value355))
+    f.dst[].entries.add((cbor("channel_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value356 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("kind"), value356))
+    let value357 = ?inBytes(src.m3, src.m4)
+    f.dst[].entries.add((cbor("metadata"), value357))
+    let n358 = ?counted(src.m5, src.m6)
+    f.dst[].entries.add((cbor("notes"), newCborArray(n358)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 2:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Deposit_note_t, src: addr src.m5[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 3
+  if f.pc == 3:
+    f.pc = 4
+    f.dst[].entries.add((cbor("op_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m7, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    f.dst[].entries.add((cbor("tx_hash"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m8, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Deposit_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deposit_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Deposit_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Deposit_t*(src: logos_blockchain_Deposit_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Deposit_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Deposit_note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Deposit_note_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f359 = v.lookup("note_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f359, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f360 = v.lookup("public_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f360, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f361 = v.lookup("value").get
+    dst.m2 = uint64(f361.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Deposit_note_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Deposit_note_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("note_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("public_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value362 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("value"), value362))
+  ok(false)
+
+proc cOut_logos_blockchain_Deposit_note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Deposit_note_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Deposit_note_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Deposit_note_t*(src: logos_blockchain_Deposit_note_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Deposit_note_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Ed25519_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Ed25519_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f363 = v.lookup("kind").get
+    dst.m0 = ?a.text(f363.text)
+    let f364 = v.lookup("signature").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Signature_t, v: f364, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Ed25519_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Ed25519_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value365 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value365))
+    f.dst[].entries.add((cbor("signature"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Signature_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Ed25519_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Ed25519_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Ed25519_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Ed25519_proof_t*(src: logos_blockchain_Ed25519_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Ed25519_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Era_timing_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Era_timing_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f366 = v.lookup("first_epoch").get
+    dst.m0 = uint32(f366.uint)
+    let f367 = v.lookup("slot_duration_ms").get
+    dst.m1 = uint64(f367.uint)
+    let f368 = v.lookup("slots_per_epoch").get
+    dst.m2 = uint64(f368.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Era_timing_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Era_timing_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value369 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("first_epoch"), value369))
+    let value370 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("slot_duration_ms"), value370))
+    let value371 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("slots_per_epoch"), value371))
+  ok(false)
+
+proc cOut_logos_blockchain_Era_timing_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Era_timing_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Era_timing_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Era_timing_t*(src: logos_blockchain_Era_timing_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Era_timing_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Fork_digest_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Fork_digest_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f372 = v.lookup("fork_digest").get
+    ?fill(f372.bytes, dst.m0)
+    let f373 = v.lookup("status").get
+    dst.m1 = ?a.text(f373.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Fork_digest_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Fork_digest_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value374 = cbor(src.m0)
+    f.dst[].entries.add((cbor("fork_digest"), value374))
+    let value375 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("status"), value375))
+  ok(false)
+
+proc cOut_logos_blockchain_Fork_digest_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Fork_digest_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Fork_digest_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Fork_digest_response_AR_Ok_t*(src: logos_blockchain_Fork_digest_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Fork_digest_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Fork_digest_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f376 = v.lookup("code").get
+    dst.m0 = ?a.text(f376.text)
+    let f377 = v.lookup("reason").get
+    dst.m1 = ?a.text(f377.text)
+    let f378 = v.lookup("status").get
+    dst.m2 = ?a.text(f378.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Fork_digest_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value379 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value379))
+    let value380 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value380))
+    let value381 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value381))
+  ok(false)
+
+proc cOut_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Fork_digest_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Fork_digest_response_AR_Unavailable_t*(src: logos_blockchain_Fork_digest_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Fork_digest_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Fork_digest_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.fork_digest_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Fork_digest_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.fork_digest_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Fork_digest_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Fork_digest_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Fork_digest_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Fork_digest_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.fork_digest_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Fork_digest_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Fork_digest_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Fork_digest_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Fork_digest_response_t*(src: logos_blockchain_Fork_digest_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Fork_digest_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Groth16_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Groth16_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f382 = v.lookup("pi_a").get
+    ?fill(f382.bytes, dst.m0)
+    let f383 = v.lookup("pi_b").get
+    ?fill(f383.bytes, dst.m1)
+    let f384 = v.lookup("pi_c").get
+    ?fill(f384.bytes, dst.m2)
+  ok(false)
+
+proc cInStep_logos_blockchain_Groth16_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Groth16_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value385 = cbor(src.m0)
+    f.dst[].entries.add((cbor("pi_a"), value385))
+    let value386 = cbor(src.m1)
+    f.dst[].entries.add((cbor("pi_b"), value386))
+    let value387 = cbor(src.m2)
+    f.dst[].entries.add((cbor("pi_c"), value387))
+  ok(false)
+
+proc cOut_logos_blockchain_Groth16_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Groth16_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Groth16_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Groth16_proof_t*(src: logos_blockchain_Groth16_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Groth16_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Hash_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Hash_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    ?fill(v.bytes, dst.m0)
+  ok(false)
+
+proc cInStep_logos_blockchain_Hash_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Hash_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cbor(src.m0)
+  ok(false)
+
+proc cOut_logos_blockchain_Hash_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Hash_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Hash_t*(src: logos_blockchain_Hash_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Hash_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Header_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Header_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f388 = v.lookup("body_root").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f388, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f389 = v.lookup("leader_proof").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Leader_proof_t, v: f389, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f390 = v.lookup("parent").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f390, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f391 = v.lookup("slot").get
+    dst.m3 = uint64(f391.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Header_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Header_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("body_root"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("leader_proof"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Leader_proof_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("parent"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let value392 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("slot"), value392))
+  ok(false)
+
+proc cOut_logos_blockchain_Header_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Header_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Header_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Header_t*(src: logos_blockchain_Header_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Header_t, addr src, depth)
+
 proc cOutStep_logos_blockchain_Header_id_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
   let v {.used.} = f.v
   let dst {.used.} = cast[ptr logos_blockchain_Header_id_t](f.dst)
@@ -753,6 +7488,607 @@ proc cOut_logos_blockchain_Header_id_t*(a: var CallArena, v: CborValue, dst: var
 proc cIn_logos_blockchain_Header_id_t*(src: logos_blockchain_Header_id_t, depth: int): Result[CborValue, string] =
   runIn(cInStep_logos_blockchain_Header_id_t, addr src, depth)
 
+proc cOutStep_logos_blockchain_Key_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Key_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    ?fill(v.bytes, dst.m0)
+  ok(false)
+
+proc cInStep_logos_blockchain_Key_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Key_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cbor(src.m0)
+  ok(false)
+
+proc cOut_logos_blockchain_Key_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Key_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Key_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Key_t*(src: logos_blockchain_Key_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Key_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Known_addresses_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Known_addresses_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f393 = v.lookup("addresses").get
+    let items394 = f393.items
+    let arr395 = ?a.list(logos_blockchain_Key_t, items394.len)
+    dst.m0 = arr395
+    dst.m1 = csize_t(items394.len)
+    f.cur = f393
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f396 = v.lookup("status").get
+    dst.m2 = ?a.text(f396.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Known_addresses_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Known_addresses_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n397 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("addresses"), newCborArray(n397)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value398 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value398))
+  ok(false)
+
+proc cOut_logos_blockchain_Known_addresses_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Known_addresses_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Known_addresses_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Known_addresses_response_AR_Ok_t*(src: logos_blockchain_Known_addresses_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Known_addresses_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Known_addresses_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f399 = v.lookup("code").get
+    dst.m0 = ?a.text(f399.text)
+    let f400 = v.lookup("reason").get
+    dst.m1 = ?a.text(f400.text)
+    let f401 = v.lookup("status").get
+    dst.m2 = ?a.text(f401.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Known_addresses_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value402 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value402))
+    let value403 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value403))
+    let value404 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value404))
+  ok(false)
+
+proc cOut_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Known_addresses_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Known_addresses_response_AR_Unavailable_t*(src: logos_blockchain_Known_addresses_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Known_addresses_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Known_addresses_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.known_addresses_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Known_addresses_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.known_addresses_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Known_addresses_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Known_addresses_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Known_addresses_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Known_addresses_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.known_addresses_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Known_addresses_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Known_addresses_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Known_addresses_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Known_addresses_response_t*(src: logos_blockchain_Known_addresses_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Known_addresses_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_aged_note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_aged_note_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f405 = v.lookup("id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f405, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f406 = v.lookup("public_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f406, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f407 = v.lookup("value").get
+    dst.m2 = uint64(f407.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_aged_note_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_aged_note_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("public_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value408 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("value"), value408))
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_aged_note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_note_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_aged_note_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_aged_note_t*(src: logos_blockchain_Leader_aged_note_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_aged_note_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_aged_notes_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f409 = v.lookup("notes").get
+    let items410 = f409.items
+    let arr411 = ?a.list(logos_blockchain_Leader_aged_note_t, items410.len)
+    dst.m0 = arr411
+    dst.m1 = csize_t(items410.len)
+    f.cur = f409
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Leader_aged_note_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f412 = v.lookup("status").get
+    dst.m2 = ?a.text(f412.text)
+    let f413 = v.lookup("tip").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f413, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f414 = v.lookup("total_value").get
+    dst.m4 = uint64(f414.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_aged_notes_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n415 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("notes"), newCborArray(n415)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Leader_aged_note_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value416 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value416))
+    f.dst[].entries.add((cbor("tip"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let value417 = cbor(uint64(src.m4))
+    f.dst[].entries.add((cbor("total_value"), value417))
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_notes_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_aged_notes_response_AR_Ok_t*(src: logos_blockchain_Leader_aged_notes_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f418 = v.lookup("code").get
+    dst.m0 = ?a.text(f418.text)
+    let f419 = v.lookup("reason").get
+    dst.m1 = ?a.text(f419.text)
+    let f420 = v.lookup("status").get
+    dst.m2 = ?a.text(f420.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value421 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value421))
+    let value422 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value422))
+    let value423 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value423))
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t*(src: logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_aged_notes_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_aged_notes_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.leader_aged_notes_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.leader_aged_notes_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_aged_notes_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_aged_notes_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Leader_aged_notes_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.leader_aged_notes_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_aged_notes_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_aged_notes_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_aged_notes_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_aged_notes_response_t*(src: logos_blockchain_Leader_aged_notes_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_aged_notes_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_claim_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_claim_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f424 = v.lookup("kind").get
+    dst.m0 = ?a.text(f424.text)
+    let f425 = v.lookup("public_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f425, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f426 = v.lookup("rewards_root").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f426, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f427 = v.lookup("voucher_nullifier").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f427, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_claim_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_claim_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value428 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value428))
+    f.dst[].entries.add((cbor("public_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("rewards_root"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("voucher_nullifier"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_claim_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_claim_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_claim_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_claim_op_t*(src: logos_blockchain_Leader_claim_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_claim_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_claim_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_claim_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f429 = v.lookup("kind").get
+    dst.m0 = ?a.text(f429.text)
+    let f430 = v.lookup("proof").get
+    ?fill(f430.bytes, dst.m1)
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_claim_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_claim_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value431 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value431))
+    let value432 = cbor(src.m1)
+    f.dst[].entries.add((cbor("proof"), value432))
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_claim_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_claim_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_claim_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_claim_proof_t*(src: logos_blockchain_Leader_claim_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_claim_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f433 = v.lookup("entropy_contribution").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f433, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f434 = v.lookup("leader_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f434, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f435 = v.lookup("proof").get
+    ?fill(f435.bytes, dst.m2)
+    let f436 = v.lookup("voucher_cm").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f436, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("entropy_contribution"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("leader_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value437 = cbor(src.m2)
+    f.dst[].entries.add((cbor("proof"), value437))
+    f.dst[].entries.add((cbor("voucher_cm"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_proof_t*(src: logos_blockchain_Leader_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Leader_reward_claimed_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Leader_reward_claimed_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f438 = v.lookup("kind").get
+    dst.m0 = ?a.text(f438.text)
+    let f439 = v.lookup("op_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f439, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f440 = v.lookup("tx_hash").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f440, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f441 = v.lookup("utxo").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Utxo_t, v: f441, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f442 = v.lookup("voucher_nullifier").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f442, dst: addr dst.m4, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Leader_reward_claimed_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Leader_reward_claimed_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value443 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value443))
+    f.dst[].entries.add((cbor("op_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("tx_hash"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("utxo"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Utxo_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    f.dst[].entries.add((cbor("voucher_nullifier"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m4, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Leader_reward_claimed_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Leader_reward_claimed_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Leader_reward_claimed_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Leader_reward_claimed_t*(src: logos_blockchain_Leader_reward_claimed_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Leader_reward_claimed_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Lib_event_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Lib_event_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f444 = v.lookup("header_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f444, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f445 = v.lookup("height").get
+    dst.m1 = uint64(f445.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Lib_event_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Lib_event_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("header_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value446 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("height"), value446))
+  ok(false)
+
+proc cOut_logos_blockchain_Lib_event_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Lib_event_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Lib_event_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Lib_event_t*(src: logos_blockchain_Lib_event_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Lib_event_t, addr src, depth)
+
 proc cOutStep_logos_blockchain_Network_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
   let v {.used.} = f.v
   let dst {.used.} = cast[ptr logos_blockchain_Network_info_response_AR_Ok_t](f.dst)
@@ -760,16 +8096,16 @@ proc cOutStep_logos_blockchain_Network_info_response_AR_Ok_t*(a: var CallArena, 
   if f.pc == 0:
     f.pc = 1
     ?depthCheck(depth)
-    let f28 = v.lookup("connections").get
-    dst.m0 = uint32(f28.uint)
-    let f29 = v.lookup("discovered_peers").get
-    dst.m1 = uint32(f29.uint)
-    let f30 = v.lookup("peers").get
-    dst.m2 = uint32(f30.uint)
-    let f31 = v.lookup("pending_connections").get
-    dst.m3 = uint32(f31.uint)
-    let f32 = v.lookup("status").get
-    dst.m4 = ?a.text(f32.text)
+    let f447 = v.lookup("connections").get
+    dst.m0 = uint32(f447.uint)
+    let f448 = v.lookup("discovered_peers").get
+    dst.m1 = uint32(f448.uint)
+    let f449 = v.lookup("peers").get
+    dst.m2 = uint32(f449.uint)
+    let f450 = v.lookup("pending_connections").get
+    dst.m3 = uint32(f450.uint)
+    let f451 = v.lookup("status").get
+    dst.m4 = ?a.text(f451.text)
   ok(false)
 
 proc cInStep_logos_blockchain_Network_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
@@ -779,16 +8115,16 @@ proc cInStep_logos_blockchain_Network_info_response_AR_Ok_t*(f: var InFrame, chi
     f.pc = 1
     ?depthCheck(depth)
     f.dst[] = cborMap()
-    let value33 = cbor(uint64(src.m0))
-    f.dst[].entries.add((cbor("connections"), value33))
-    let value34 = cbor(uint64(src.m1))
-    f.dst[].entries.add((cbor("discovered_peers"), value34))
-    let value35 = cbor(uint64(src.m2))
-    f.dst[].entries.add((cbor("peers"), value35))
-    let value36 = cbor(uint64(src.m3))
-    f.dst[].entries.add((cbor("pending_connections"), value36))
-    let value37 = ?inText(src.m4)
-    f.dst[].entries.add((cbor("status"), value37))
+    let value452 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("connections"), value452))
+    let value453 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("discovered_peers"), value453))
+    let value454 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("peers"), value454))
+    let value455 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("pending_connections"), value455))
+    let value456 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("status"), value456))
   ok(false)
 
 proc cOut_logos_blockchain_Network_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Network_info_response_AR_Ok_t, depth: int): Result[void, string] =
@@ -804,12 +8140,12 @@ proc cOutStep_logos_blockchain_Network_info_response_AR_Unavailable_t*(a: var Ca
   if f.pc == 0:
     f.pc = 1
     ?depthCheck(depth)
-    let f38 = v.lookup("code").get
-    dst.m0 = ?a.text(f38.text)
-    let f39 = v.lookup("reason").get
-    dst.m1 = ?a.text(f39.text)
-    let f40 = v.lookup("status").get
-    dst.m2 = ?a.text(f40.text)
+    let f457 = v.lookup("code").get
+    dst.m0 = ?a.text(f457.text)
+    let f458 = v.lookup("reason").get
+    dst.m1 = ?a.text(f458.text)
+    let f459 = v.lookup("status").get
+    dst.m2 = ?a.text(f459.text)
   ok(false)
 
 proc cInStep_logos_blockchain_Network_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
@@ -819,12 +8155,12 @@ proc cInStep_logos_blockchain_Network_info_response_AR_Unavailable_t*(f: var InF
     f.pc = 1
     ?depthCheck(depth)
     f.dst[] = cborMap()
-    let value41 = ?inText(src.m0)
-    f.dst[].entries.add((cbor("code"), value41))
-    let value42 = ?inText(src.m1)
-    f.dst[].entries.add((cbor("reason"), value42))
-    let value43 = ?inText(src.m2)
-    f.dst[].entries.add((cbor("status"), value43))
+    let value460 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value460))
+    let value461 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value461))
+    let value462 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value462))
   ok(false)
 
 proc cOut_logos_blockchain_Network_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Network_info_response_AR_Unavailable_t, depth: int): Result[void, string] =
@@ -876,6 +8212,107 @@ proc cOut_logos_blockchain_Network_info_response_t*(a: var CallArena, v: CborVal
 proc cIn_logos_blockchain_Network_info_response_t*(src: logos_blockchain_Network_info_response_t, depth: int): Result[CborValue, string] =
   runIn(cInStep_logos_blockchain_Network_info_response_t, addr src, depth)
 
+proc cOutStep_logos_blockchain_New_block_event_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_New_block_event_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f463 = v.lookup("header_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f463, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f464 = v.lookup("parent_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f464, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f465 = v.lookup("slot").get
+    dst.m2 = uint64(f465.uint)
+    let f466 = v.lookup("transactions").get
+    let items467 = f466.items
+    let arr468 = ?a.list(logos_blockchain_Hash_t, items467.len)
+    dst.m3 = arr468
+    dst.m4 = csize_t(items467.len)
+    f.cur = f466
+    f.i = 0
+  if f.pc == 3:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f.cur.items[f.i], dst: addr dst.m3[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 4
+  ok(false)
+
+proc cInStep_logos_blockchain_New_block_event_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_New_block_event_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("header_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("parent_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value469 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("slot"), value469))
+    let n470 = ?counted(src.m3, src.m4)
+    f.dst[].entries.add((cbor("transactions"), newCborArray(n470)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 3:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m3[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 4
+  ok(false)
+
+proc cOut_logos_blockchain_New_block_event_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_New_block_event_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_New_block_event_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_New_block_event_t*(src: logos_blockchain_New_block_event_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_New_block_event_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_No_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_No_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f471 = v.lookup("kind").get
+    dst.m0 = ?a.text(f471.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_No_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_No_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value472 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value472))
+  ok(false)
+
+proc cOut_logos_blockchain_No_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_No_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_No_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_No_proof_t*(src: logos_blockchain_No_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_No_proof_t, addr src, depth)
+
 proc cOutStep_logos_blockchain_Node_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
   let v {.used.} = f.v
   let dst {.used.} = cast[ptr logos_blockchain_Node_info_response_AR_Ok_t](f.dst)
@@ -883,16 +8320,16 @@ proc cOutStep_logos_blockchain_Node_info_response_AR_Ok_t*(a: var CallArena, f: 
   if f.pc == 0:
     f.pc = 1
     ?depthCheck(depth)
-    let f44 = v.lookup("chain_id").get
-    dst.m0 = ?a.text(f44.text)
-    let f45 = v.lookup("commit").get
-    dst.m1 = ?a.text(f45.text)
-    let f46 = v.lookup("peer_id").get
-    dst.m2 = ?a.text(f46.text)
-    let f47 = v.lookup("status").get
-    dst.m3 = ?a.text(f47.text)
-    let f48 = v.lookup("version").get
-    dst.m4 = ?a.text(f48.text)
+    let f473 = v.lookup("chain_id").get
+    dst.m0 = ?a.text(f473.text)
+    let f474 = v.lookup("commit").get
+    dst.m1 = ?a.text(f474.text)
+    let f475 = v.lookup("peer_id").get
+    dst.m2 = ?a.text(f475.text)
+    let f476 = v.lookup("status").get
+    dst.m3 = ?a.text(f476.text)
+    let f477 = v.lookup("version").get
+    dst.m4 = ?a.text(f477.text)
   ok(false)
 
 proc cInStep_logos_blockchain_Node_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
@@ -902,16 +8339,16 @@ proc cInStep_logos_blockchain_Node_info_response_AR_Ok_t*(f: var InFrame, child:
     f.pc = 1
     ?depthCheck(depth)
     f.dst[] = cborMap()
-    let value49 = ?inText(src.m0)
-    f.dst[].entries.add((cbor("chain_id"), value49))
-    let value50 = ?inText(src.m1)
-    f.dst[].entries.add((cbor("commit"), value50))
-    let value51 = ?inText(src.m2)
-    f.dst[].entries.add((cbor("peer_id"), value51))
-    let value52 = ?inText(src.m3)
-    f.dst[].entries.add((cbor("status"), value52))
-    let value53 = ?inText(src.m4)
-    f.dst[].entries.add((cbor("version"), value53))
+    let value478 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("chain_id"), value478))
+    let value479 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("commit"), value479))
+    let value480 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("peer_id"), value480))
+    let value481 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("status"), value481))
+    let value482 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("version"), value482))
   ok(false)
 
 proc cOut_logos_blockchain_Node_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Node_info_response_AR_Ok_t, depth: int): Result[void, string] =
@@ -927,12 +8364,12 @@ proc cOutStep_logos_blockchain_Node_info_response_AR_Unavailable_t*(a: var CallA
   if f.pc == 0:
     f.pc = 1
     ?depthCheck(depth)
-    let f54 = v.lookup("code").get
-    dst.m0 = ?a.text(f54.text)
-    let f55 = v.lookup("reason").get
-    dst.m1 = ?a.text(f55.text)
-    let f56 = v.lookup("status").get
-    dst.m2 = ?a.text(f56.text)
+    let f483 = v.lookup("code").get
+    dst.m0 = ?a.text(f483.text)
+    let f484 = v.lookup("reason").get
+    dst.m1 = ?a.text(f484.text)
+    let f485 = v.lookup("status").get
+    dst.m2 = ?a.text(f485.text)
   ok(false)
 
 proc cInStep_logos_blockchain_Node_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
@@ -942,12 +8379,12 @@ proc cInStep_logos_blockchain_Node_info_response_AR_Unavailable_t*(f: var InFram
     f.pc = 1
     ?depthCheck(depth)
     f.dst[] = cborMap()
-    let value57 = ?inText(src.m0)
-    f.dst[].entries.add((cbor("code"), value57))
-    let value58 = ?inText(src.m1)
-    f.dst[].entries.add((cbor("reason"), value58))
-    let value59 = ?inText(src.m2)
-    f.dst[].entries.add((cbor("status"), value59))
+    let value486 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value486))
+    let value487 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value487))
+    let value488 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value488))
   ok(false)
 
 proc cOut_logos_blockchain_Node_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Node_info_response_AR_Unavailable_t, depth: int): Result[void, string] =
@@ -999,53 +8436,2359 @@ proc cOut_logos_blockchain_Node_info_response_t*(a: var CallArena, v: CborValue,
 proc cIn_logos_blockchain_Node_info_response_t*(src: logos_blockchain_Node_info_response_t, depth: int): Result[CborValue, string] =
   runIn(cInStep_logos_blockchain_Node_info_response_t, addr src, depth)
 
-proc kitRequest0(): Result[seq[byte], string] =
-  ## `blockchain.cryptarchia_info`'s request params: the empty map.
-  ok(encodeCbor(cborMap()))
+proc cOutStep_logos_blockchain_Note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Note_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f489 = v.lookup("public_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f489, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f490 = v.lookup("value").get
+    dst.m1 = uint64(f490.uint)
+  ok(false)
 
-proc kitRespond0(a: var CallArena, v: CborValue, o2: var logos_blockchain_Cryptarchia_info_response_t): Result[void, string] =
-  ## `blockchain.cryptarchia_info`'s outputs from its checked response.
+proc cInStep_logos_blockchain_Note_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Note_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("public_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value491 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("value"), value491))
+  ok(false)
+
+proc cOut_logos_blockchain_Note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Note_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Note_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Note_t*(src: logos_blockchain_Note_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Note_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Note_id_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Note_id_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    ?fill(v.bytes, dst.m0)
+  ok(false)
+
+proc cInStep_logos_blockchain_Note_id_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Note_id_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cbor(src.m0)
+  ok(false)
+
+proc cOut_logos_blockchain_Note_id_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Note_id_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Note_id_t*(src: logos_blockchain_Note_id_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Note_id_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.op#", v)
+    of 6:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_config_op_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 7:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_deposit_op_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 8:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_inscribe_op_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    of 9:
+      dst.kind = 3'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_transfer_op_t, v: v, dst: addr dst.value.m3, depth: depth + 1)
+      return ok(true)
+    of 10:
+      dst.kind = 4'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_withdraw_op_t, v: v, dst: addr dst.value.m4, depth: depth + 1)
+      return ok(true)
+    of 4:
+      dst.kind = 5'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Leader_claim_op_t, v: v, dst: addr dst.value.m5, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 6'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Pow_claim_op_t, v: v, dst: addr dst.value.m6, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 7'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Sdp_active_op_t, v: v, dst: addr dst.value.m7, depth: depth + 1)
+      return ok(true)
+    of 3:
+      dst.kind = 8'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Sdp_declare_op_t, v: v, dst: addr dst.value.m8, depth: depth + 1)
+      return ok(true)
+    of 5:
+      dst.kind = 9'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Sdp_withdraw_op_t, v: v, dst: addr dst.value.m9, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 10'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Transfer_op_t, v: v, dst: addr dst.value.m10, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.op")
+  ok(false)
+
+proc cInStep_logos_blockchain_Op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_config_op_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_deposit_op_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_inscribe_op_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 3'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_transfer_op_t, src: addr src.value.m3, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 4'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_withdraw_op_t, src: addr src.value.m4, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 5'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Leader_claim_op_t, src: addr src.value.m5, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 6'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Pow_claim_op_t, src: addr src.value.m6, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 7'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Sdp_active_op_t, src: addr src.value.m7, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 8'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Sdp_declare_op_t, src: addr src.value.m8, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 9'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Sdp_withdraw_op_t, src: addr src.value.m9, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 10'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Transfer_op_t, src: addr src.value.m10, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.op")
+  ok(false)
+
+proc cOut_logos_blockchain_Op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Op_t*(src: logos_blockchain_Op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Op_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Op_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.op_proof#", v)
+    of 5:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Channel_multi_sig_proof_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Ed25519_proof_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 3:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Leader_claim_proof_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 3'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_No_proof_t, v: v, dst: addr dst.value.m3, depth: depth + 1)
+      return ok(true)
+    of 4:
+      dst.kind = 4'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Zk_and_ed25519_proof_t, v: v, dst: addr dst.value.m4, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 5'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Zk_proof_t, v: v, dst: addr dst.value.m5, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.op_proof")
+  ok(false)
+
+proc cInStep_logos_blockchain_Op_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Op_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Channel_multi_sig_proof_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Ed25519_proof_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Leader_claim_proof_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 3'u32:
+      child = InFrame(step: cInStep_logos_blockchain_No_proof_t, src: addr src.value.m3, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 4'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Zk_and_ed25519_proof_t, src: addr src.value.m4, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 5'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Zk_proof_t, src: addr src.value.m5, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.op_proof")
+  ok(false)
+
+proc cOut_logos_blockchain_Op_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Op_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Op_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Op_proof_t*(src: logos_blockchain_Op_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Op_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Open_metrics_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Open_metrics_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f492 = v.lookup("status").get
+    dst.m0 = ?a.text(f492.text)
+    let f493 = v.lookup("text").get
+    dst.m1 = ?a.text(f493.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Open_metrics_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Open_metrics_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value494 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value494))
+    let value495 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("text"), value495))
+  ok(false)
+
+proc cOut_logos_blockchain_Open_metrics_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Open_metrics_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Open_metrics_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Open_metrics_response_AR_Ok_t*(src: logos_blockchain_Open_metrics_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Open_metrics_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Open_metrics_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f496 = v.lookup("code").get
+    dst.m0 = ?a.text(f496.text)
+    let f497 = v.lookup("reason").get
+    dst.m1 = ?a.text(f497.text)
+    let f498 = v.lookup("status").get
+    dst.m2 = ?a.text(f498.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Open_metrics_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value499 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value499))
+    let value500 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value500))
+    let value501 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value501))
+  ok(false)
+
+proc cOut_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Open_metrics_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Open_metrics_response_AR_Unavailable_t*(src: logos_blockchain_Open_metrics_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Open_metrics_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Open_metrics_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.open_metrics_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Open_metrics_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.open_metrics_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Open_metrics_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Open_metrics_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Open_metrics_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Open_metrics_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.open_metrics_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Open_metrics_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Open_metrics_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Open_metrics_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Open_metrics_response_t*(src: logos_blockchain_Open_metrics_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Open_metrics_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Participation_data_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Participation_data_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f502 = v.lookup("blend")
+    if f502.isSome:
+      dst.m0 = true
+      child = OutFrame(step: cOutStep_logos_blockchain_Blend_participation_t, v: f502.get, dst: addr dst.m1, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f503 = v.lookup("leader_funding_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f503, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f504 = v.lookup("sdp_funding_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f504, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f505 = v.lookup("stake_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f505, dst: addr dst.m4, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let f506 = v.lookup("status").get
+    dst.m5 = ?a.text(f506.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Participation_data_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Participation_data_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    if src.m0:
+      f.dst[].entries.add((cbor("blend"), CborValue(nil)))
+      child = InFrame(step: cInStep_logos_blockchain_Blend_participation_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+      return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("leader_funding_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("sdp_funding_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    f.dst[].entries.add((cbor("stake_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m4, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 4:
+    f.pc = 5
+    let value507 = ?inText(src.m5)
+    f.dst[].entries.add((cbor("status"), value507))
+  ok(false)
+
+proc cOut_logos_blockchain_Participation_data_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Participation_data_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Participation_data_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Participation_data_response_AR_Ok_t*(src: logos_blockchain_Participation_data_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Participation_data_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Participation_data_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Participation_data_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f508 = v.lookup("code").get
+    dst.m0 = ?a.text(f508.text)
+    let f509 = v.lookup("reason").get
+    dst.m1 = ?a.text(f509.text)
+    let f510 = v.lookup("status").get
+    dst.m2 = ?a.text(f510.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Participation_data_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Participation_data_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value511 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value511))
+    let value512 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value512))
+    let value513 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value513))
+  ok(false)
+
+proc cOut_logos_blockchain_Participation_data_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Participation_data_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Participation_data_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Participation_data_response_AR_Unavailable_t*(src: logos_blockchain_Participation_data_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Participation_data_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Participation_data_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Participation_data_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.participation_data_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Participation_data_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Participation_data_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.participation_data_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Participation_data_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Participation_data_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Participation_data_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Participation_data_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.participation_data_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Participation_data_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Participation_data_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Participation_data_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Participation_data_response_t*(src: logos_blockchain_Participation_data_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Participation_data_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_auto_claim_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_auto_claim_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f514 = v.lookup("armed").get
+    dst.m0 = asBool(f514)
+    let f515 = v.lookup("targets").get
+    let items516 = f515.items
+    let arr517 = ?a.list(logos_blockchain_Pow_claim_target_t, items516.len)
+    dst.m1 = arr517
+    dst.m2 = csize_t(items516.len)
+    f.cur = f515
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Pow_claim_target_t, v: f.cur.items[f.i], dst: addr dst.m1[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f518 = v.lookup("tick").get
+    dst.m3 = uint64(f518.uint)
+    let f519 = v.lookup("tick_unit").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Tick_unit_t, v: f519, dst: addr dst.m4, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_auto_claim_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_auto_claim_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value520 = cbor(src.m0)
+    f.dst[].entries.add((cbor("armed"), value520))
+    let n521 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("targets"), newCborArray(n521)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Pow_claim_target_t, src: addr src.m1[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value522 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("tick"), value522))
+    f.dst[].entries.add((cbor("tick_unit"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Tick_unit_t, src: addr src.m4, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_auto_claim_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_auto_claim_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_auto_claim_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_auto_claim_t*(src: logos_blockchain_Pow_auto_claim_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_auto_claim_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_claim_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_claim_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f523 = v.lookup("block_hash").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f523, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f524 = v.lookup("epoch_nonce").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f524, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f525 = v.lookup("kind").get
+    dst.m2 = ?a.text(f525.text)
+    let f526 = v.lookup("public_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f526, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_claim_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_claim_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("block_hash"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("epoch_nonce"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value527 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("kind"), value527))
+    f.dst[].entries.add((cbor("public_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_claim_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claim_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_claim_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_claim_op_t*(src: logos_blockchain_Pow_claim_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_claim_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_claim_target_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_claim_target_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f528 = v.lookup("balance")
+    if f528.isSome:
+      dst.m0 = true
+      dst.m1 = uint64(f528.get.uint)
+    let f529 = v.lookup("public_key").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f529, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f530 = v.lookup("threshold").get
+    dst.m3 = uint64(f530.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_claim_target_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_claim_target_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    if src.m0:
+      let value531 = cbor(uint64(src.m1))
+      f.dst[].entries.add((cbor("balance"), value531))
+    f.dst[].entries.add((cbor("public_key"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value532 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("threshold"), value532))
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_claim_target_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claim_target_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_claim_target_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_claim_target_t*(src: logos_blockchain_Pow_claim_target_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_claim_target_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f533 = v.lookup("claimable_tickets").get
+    dst.m0 = uint64(f533.uint)
+    let f534 = v.lookup("slots_until_expiry").get
+    let items535 = f534.items
+    let arr536 = ?a.list(uint64, items535.len)
+    dst.m1 = arr536
+    dst.m2 = csize_t(items535.len)
+    for i, it in items535:
+      arr536[i] = uint64(it.uint)
+    let f537 = v.lookup("status").get
+    dst.m3 = ?a.text(f537.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value538 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("claimable_tickets"), value538))
+    let n539 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("slots_until_expiry"), newCborArray(n539)))
+    for i in 0 ..< n539:
+      f.dst[].entries[^1].value.items[i] = cbor(uint64(src.m1[i]))
+    let value540 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("status"), value540))
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t*(src: logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f541 = v.lookup("code").get
+    dst.m0 = ?a.text(f541.text)
+    let f542 = v.lookup("reason").get
+    dst.m1 = ?a.text(f542.text)
+    let f543 = v.lookup("status").get
+    dst.m2 = ?a.text(f543.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value544 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value544))
+    let value545 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value545))
+    let value546 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value546))
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t*(src: logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_claimable_rewards_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_claimable_rewards_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.pow_claimable_rewards_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.pow_claimable_rewards_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_claimable_rewards_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_claimable_rewards_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.pow_claimable_rewards_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_claimable_rewards_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_claimable_rewards_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_claimable_rewards_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_claimable_rewards_response_t*(src: logos_blockchain_Pow_claimable_rewards_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_claimable_rewards_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_reward_claimed_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_reward_claimed_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f547 = v.lookup("kind").get
+    dst.m0 = ?a.text(f547.text)
+    let f548 = v.lookup("op_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f548, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f549 = v.lookup("pow_nullifier").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f549, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f550 = v.lookup("tx_hash").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f550, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    let f551 = v.lookup("utxo").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Utxo_t, v: f551, dst: addr dst.m4, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_reward_claimed_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_reward_claimed_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value552 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value552))
+    f.dst[].entries.add((cbor("op_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("pow_nullifier"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    f.dst[].entries.add((cbor("tx_hash"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 3:
+    f.pc = 4
+    f.dst[].entries.add((cbor("utxo"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Utxo_t, src: addr src.m4, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_reward_claimed_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_reward_claimed_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_reward_claimed_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_reward_claimed_t*(src: logos_blockchain_Pow_reward_claimed_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_reward_claimed_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_status_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_status_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f553 = v.lookup("auto_claim").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Pow_auto_claim_t, v: f553, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f554 = v.lookup("mining").get
+    dst.m1 = asBool(f554)
+    let f555 = v.lookup("rewards_enabled").get
+    dst.m2 = asBool(f555)
+    let f556 = v.lookup("status").get
+    dst.m3 = ?a.text(f556.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_status_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_status_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("auto_claim"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Pow_auto_claim_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value557 = cbor(src.m1)
+    f.dst[].entries.add((cbor("mining"), value557))
+    let value558 = cbor(src.m2)
+    f.dst[].entries.add((cbor("rewards_enabled"), value558))
+    let value559 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("status"), value559))
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_status_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_status_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_status_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_status_response_AR_Ok_t*(src: logos_blockchain_Pow_status_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_status_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_status_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_status_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f560 = v.lookup("code").get
+    dst.m0 = ?a.text(f560.text)
+    let f561 = v.lookup("reason").get
+    dst.m1 = ?a.text(f561.text)
+    let f562 = v.lookup("status").get
+    dst.m2 = ?a.text(f562.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_status_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_status_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value563 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value563))
+    let value564 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value564))
+    let value565 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value565))
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_status_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_status_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_status_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_status_response_AR_Unavailable_t*(src: logos_blockchain_Pow_status_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_status_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Pow_status_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Pow_status_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.pow_status_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Pow_status_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Pow_status_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.pow_status_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Pow_status_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Pow_status_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Pow_status_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Pow_status_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.pow_status_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Pow_status_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Pow_status_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Pow_status_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Pow_status_response_t*(src: logos_blockchain_Pow_status_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Pow_status_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Proof_reason_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Proof_reason_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.proof_reason#", v)
+    of 4:
+      dst.kind = 0'u32
+    of 1:
+      dst.kind = 1'u32
+    of 2:
+      dst.kind = 2'u32
+    of 3:
+      dst.kind = 3'u32
+    of 5:
+      dst.kind = 4'u32
+    of 0:
+      dst.kind = 5'u32
+    of 6:
+      dst.kind = 6'u32
+    of 7:
+      dst.kind = 7'u32
+    else:
+      return err("no arm of blockchain.proof_reason")
+  ok(false)
+
+proc cInStep_logos_blockchain_Proof_reason_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Proof_reason_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      f.dst[] = cbor("declaration-not-found")
+    of 1'u32:
+      f.dst[] = cbor("first-epoch")
+    of 2'u32:
+      f.dst[] = cbor("funding-failed")
+    of 3'u32:
+      f.dst[] = cbor("mempool-rejected")
+    of 4'u32:
+      f.dst[] = cbor("network-below-minimum")
+    of 5'u32:
+      f.dst[] = cbor("no-proof")
+    of 6'u32:
+      f.dst[] = cbor("not-in-activity-epoch")
+    of 7'u32:
+      f.dst[] = cbor("transaction-build-failed")
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.proof_reason")
+  ok(false)
+
+proc cOut_logos_blockchain_Proof_reason_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Proof_reason_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Proof_reason_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Proof_reason_t*(src: logos_blockchain_Proof_reason_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Proof_reason_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Proof_state_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Proof_state_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.proof_state#", v)
+    of 2:
+      dst.kind = 0'u32
+    of 0:
+      dst.kind = 1'u32
+    of 3:
+      dst.kind = 2'u32
+    of 1:
+      dst.kind = 3'u32
+    else:
+      return err("no arm of blockchain.proof_state")
+  ok(false)
+
+proc cInStep_logos_blockchain_Proof_state_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Proof_state_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      f.dst[] = cbor("accepted")
+    of 1'u32:
+      f.dst[] = cbor("failed")
+    of 2'u32:
+      f.dst[] = cbor("not-required")
+    of 3'u32:
+      f.dst[] = cbor("pending")
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.proof_state")
+  ok(false)
+
+proc cOut_logos_blockchain_Proof_state_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Proof_state_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Proof_state_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Proof_state_t*(src: logos_blockchain_Proof_state_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Proof_state_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Protocol_names_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Protocol_names_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f566 = v.lookup("blend").get
+    dst.m0 = ?a.text(f566.text)
+    let f567 = v.lookup("chain_sync").get
+    dst.m1 = ?a.text(f567.text)
+    let f568 = v.lookup("cryptarchia").get
+    dst.m2 = ?a.text(f568.text)
+    let f569 = v.lookup("identify").get
+    dst.m3 = ?a.text(f569.text)
+    let f570 = v.lookup("kademlia").get
+    dst.m4 = ?a.text(f570.text)
+    let f571 = v.lookup("mempool").get
+    dst.m5 = ?a.text(f571.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Protocol_names_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Protocol_names_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value572 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("blend"), value572))
+    let value573 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("chain_sync"), value573))
+    let value574 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("cryptarchia"), value574))
+    let value575 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("identify"), value575))
+    let value576 = ?inText(src.m4)
+    f.dst[].entries.add((cbor("kademlia"), value576))
+    let value577 = ?inText(src.m5)
+    f.dst[].entries.add((cbor("mempool"), value577))
+  ok(false)
+
+proc cOut_logos_blockchain_Protocol_names_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Protocol_names_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Protocol_names_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Protocol_names_t*(src: logos_blockchain_Protocol_names_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Protocol_names_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Sdp_active_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Sdp_active_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f578 = v.lookup("activity").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Blend_activity_proof_t, v: f578, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f579 = v.lookup("declaration_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f579, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f580 = v.lookup("kind").get
+    dst.m2 = ?a.text(f580.text)
+    let f581 = v.lookup("nonce").get
+    dst.m3 = uint64(f581.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Sdp_active_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Sdp_active_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("activity"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Blend_activity_proof_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("declaration_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value582 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("kind"), value582))
+    let value583 = cbor(uint64(src.m3))
+    f.dst[].entries.add((cbor("nonce"), value583))
+  ok(false)
+
+proc cOut_logos_blockchain_Sdp_active_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_active_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Sdp_active_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Sdp_active_op_t*(src: logos_blockchain_Sdp_active_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Sdp_active_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Sdp_declare_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Sdp_declare_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f584 = v.lookup("kind").get
+    dst.m0 = ?a.text(f584.text)
+    let f585 = v.lookup("locators").get
+    let items586 = f585.items
+    let arr587 = ?a.list(logos_tstr_size_1_512_t, items586.len)
+    dst.m1 = arr587
+    dst.m2 = csize_t(items586.len)
+    for i, it in items586:
+      arr587[i] = ?a.text(it.text)
+    let f588 = v.lookup("provider_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f588, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f589 = v.lookup("service_note_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f589, dst: addr dst.m4, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f590 = v.lookup("service_type").get
+    dst.m5 = ?a.text(f590.text)
+    let f591 = v.lookup("zk_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Key_t, v: f591, dst: addr dst.m6, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Sdp_declare_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Sdp_declare_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value592 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value592))
+    let n593 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("locators"), newCborArray(n593)))
+    for i in 0 ..< n593:
+      f.dst[].entries[^1].value.items[i] = ?inText(src.m1[i])
+    f.dst[].entries.add((cbor("provider_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("service_note_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m4, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value594 = ?inText(src.m5)
+    f.dst[].entries.add((cbor("service_type"), value594))
+    f.dst[].entries.add((cbor("zk_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Key_t, src: addr src.m6, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Sdp_declare_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_declare_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Sdp_declare_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Sdp_declare_op_t*(src: logos_blockchain_Sdp_declare_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Sdp_declare_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Sdp_note_unlocked_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Sdp_note_unlocked_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f595 = v.lookup("declaration_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f595, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f596 = v.lookup("kind").get
+    dst.m1 = ?a.text(f596.text)
+    let f597 = v.lookup("note_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f597, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f598 = v.lookup("service_type").get
+    dst.m3 = ?a.text(f598.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Sdp_note_unlocked_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Sdp_note_unlocked_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("declaration_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value599 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("kind"), value599))
+    f.dst[].entries.add((cbor("note_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value600 = ?inText(src.m3)
+    f.dst[].entries.add((cbor("service_type"), value600))
+  ok(false)
+
+proc cOut_logos_blockchain_Sdp_note_unlocked_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_note_unlocked_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Sdp_note_unlocked_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Sdp_note_unlocked_t*(src: logos_blockchain_Sdp_note_unlocked_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Sdp_note_unlocked_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Sdp_reward_distributed_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Sdp_reward_distributed_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f601 = v.lookup("kind").get
+    dst.m0 = ?a.text(f601.text)
+    let f602 = v.lookup("service_type").get
+    dst.m1 = ?a.text(f602.text)
+    let f603 = v.lookup("utxo").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Utxo_t, v: f603, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Sdp_reward_distributed_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Sdp_reward_distributed_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value604 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value604))
+    let value605 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("service_type"), value605))
+    f.dst[].entries.add((cbor("utxo"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Utxo_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Sdp_reward_distributed_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_reward_distributed_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Sdp_reward_distributed_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Sdp_reward_distributed_t*(src: logos_blockchain_Sdp_reward_distributed_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Sdp_reward_distributed_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Sdp_withdraw_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Sdp_withdraw_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f606 = v.lookup("declaration_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f606, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f607 = v.lookup("kind").get
+    dst.m1 = ?a.text(f607.text)
+    let f608 = v.lookup("nonce").get
+    dst.m2 = uint64(f608.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Sdp_withdraw_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Sdp_withdraw_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("declaration_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value609 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("kind"), value609))
+    let value610 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("nonce"), value610))
+  ok(false)
+
+proc cOut_logos_blockchain_Sdp_withdraw_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Sdp_withdraw_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Sdp_withdraw_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Sdp_withdraw_op_t*(src: logos_blockchain_Sdp_withdraw_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Sdp_withdraw_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Signature_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Signature_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    ?fill(v.bytes, dst.m0)
+  ok(false)
+
+proc cInStep_logos_blockchain_Signature_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Signature_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cbor(src.m0)
+  ok(false)
+
+proc cOut_logos_blockchain_Signature_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Signature_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Signature_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Signature_t*(src: logos_blockchain_Signature_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Signature_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Signed_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Signed_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f611 = v.lookup("op").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Op_t, v: f611, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f612 = v.lookup("proof").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Op_proof_t, v: f612, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Signed_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Signed_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("op"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Op_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("proof"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Op_proof_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Signed_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Signed_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Signed_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Signed_op_t*(src: logos_blockchain_Signed_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Signed_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Tick_unit_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Tick_unit_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.tick_unit#", v)
+    of 1:
+      dst.kind = 0'u32
+    of 0:
+      dst.kind = 1'u32
+    else:
+      return err("no arm of blockchain.tick_unit")
+  ok(false)
+
+proc cInStep_logos_blockchain_Tick_unit_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Tick_unit_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      f.dst[] = cbor("seconds")
+    of 1'u32:
+      f.dst[] = cbor("slots")
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.tick_unit")
+  ok(false)
+
+proc cOut_logos_blockchain_Tick_unit_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Tick_unit_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Tick_unit_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Tick_unit_t*(src: logos_blockchain_Tick_unit_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Tick_unit_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Time_info_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Time_info_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f613 = v.lookup("current_epoch").get
+    dst.m0 = uint32(f613.uint)
+    let f614 = v.lookup("current_slot").get
+    dst.m1 = uint64(f614.uint)
+    let f615 = v.lookup("eras").get
+    let items616 = f615.items
+    let arr617 = ?a.list(logos_blockchain_Era_timing_t, items616.len)
+    dst.m2 = arr617
+    dst.m3 = csize_t(items616.len)
+    f.cur = f615
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Era_timing_t, v: f.cur.items[f.i], dst: addr dst.m2[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f618 = v.lookup("genesis_time").get
+    dst.m4 = int64(asInt64(f618))
+    let f619 = v.lookup("status").get
+    dst.m5 = ?a.text(f619.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Time_info_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Time_info_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value620 = cbor(uint64(src.m0))
+    f.dst[].entries.add((cbor("current_epoch"), value620))
+    let value621 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("current_slot"), value621))
+    let n622 = ?counted(src.m2, src.m3)
+    f.dst[].entries.add((cbor("eras"), newCborArray(n622)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Era_timing_t, src: addr src.m2[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value623 = cbor(int64(src.m4))
+    f.dst[].entries.add((cbor("genesis_time"), value623))
+    let value624 = ?inText(src.m5)
+    f.dst[].entries.add((cbor("status"), value624))
+  ok(false)
+
+proc cOut_logos_blockchain_Time_info_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Time_info_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Time_info_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Time_info_response_AR_Ok_t*(src: logos_blockchain_Time_info_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Time_info_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Time_info_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Time_info_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f625 = v.lookup("code").get
+    dst.m0 = ?a.text(f625.text)
+    let f626 = v.lookup("reason").get
+    dst.m1 = ?a.text(f626.text)
+    let f627 = v.lookup("status").get
+    dst.m2 = ?a.text(f627.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Time_info_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Time_info_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value628 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value628))
+    let value629 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value629))
+    let value630 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value630))
+  ok(false)
+
+proc cOut_logos_blockchain_Time_info_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Time_info_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Time_info_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Time_info_response_AR_Unavailable_t*(src: logos_blockchain_Time_info_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Time_info_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Time_info_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Time_info_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.time_info_response#", v)
+    of 1:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Time_info_response_AR_Ok_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 0:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Time_info_response_AR_Unavailable_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.time_info_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Time_info_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Time_info_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Time_info_response_AR_Ok_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Time_info_response_AR_Unavailable_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.time_info_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Time_info_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Time_info_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Time_info_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Time_info_response_t*(src: logos_blockchain_Time_info_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Time_info_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Transaction_data_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Transaction_data_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f631 = v.lookup("fork_digest").get
+    ?fill(f631.bytes, dst.m0)
+    let f632 = v.lookup("ops").get
+    let items633 = f632.items
+    let arr634 = ?a.list(logos_blockchain_Signed_op_t, items633.len)
+    dst.m1 = arr634
+    dst.m2 = csize_t(items633.len)
+    f.cur = f632
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Signed_op_t, v: f.cur.items[f.i], dst: addr dst.m1[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  ok(false)
+
+proc cInStep_logos_blockchain_Transaction_data_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Transaction_data_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value635 = cbor(src.m0)
+    f.dst[].entries.add((cbor("fork_digest"), value635))
+    let n636 = ?counted(src.m1, src.m2)
+    f.dst[].entries.add((cbor("ops"), newCborArray(n636)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Signed_op_t, src: addr src.m1[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  ok(false)
+
+proc cOut_logos_blockchain_Transaction_data_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_data_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Transaction_data_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Transaction_data_t*(src: logos_blockchain_Transaction_data_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Transaction_data_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Transaction_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Transaction_response_AR_Not_found_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f637 = v.lookup("status").get
+    dst.m0 = ?a.text(f637.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Transaction_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Transaction_response_AR_Not_found_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value638 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value638))
+  ok(false)
+
+proc cOut_logos_blockchain_Transaction_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_AR_Not_found_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Transaction_response_AR_Not_found_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Transaction_response_AR_Not_found_t*(src: logos_blockchain_Transaction_response_AR_Not_found_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Transaction_response_AR_Not_found_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Transaction_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Transaction_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f639 = v.lookup("status").get
+    dst.m0 = ?a.text(f639.text)
+    let f640 = v.lookup("transaction").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Transaction_data_t, v: f640, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Transaction_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Transaction_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value641 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value641))
+    f.dst[].entries.add((cbor("transaction"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Transaction_data_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Transaction_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Transaction_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Transaction_response_AR_Ok_t*(src: logos_blockchain_Transaction_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Transaction_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Transaction_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Transaction_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f642 = v.lookup("code").get
+    dst.m0 = ?a.text(f642.text)
+    let f643 = v.lookup("reason").get
+    dst.m1 = ?a.text(f643.text)
+    let f644 = v.lookup("status").get
+    dst.m2 = ?a.text(f644.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Transaction_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Transaction_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value645 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value645))
+    let value646 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value646))
+    let value647 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value647))
+  ok(false)
+
+proc cOut_logos_blockchain_Transaction_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Transaction_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Transaction_response_AR_Unavailable_t*(src: logos_blockchain_Transaction_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Transaction_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Transaction_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Transaction_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.transaction_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Transaction_response_AR_Not_found_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Transaction_response_AR_Ok_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Transaction_response_AR_Unavailable_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.transaction_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Transaction_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Transaction_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Transaction_response_AR_Not_found_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Transaction_response_AR_Ok_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Transaction_response_AR_Unavailable_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.transaction_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Transaction_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transaction_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Transaction_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Transaction_response_t*(src: logos_blockchain_Transaction_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Transaction_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Transfer_op_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Transfer_op_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f648 = v.lookup("inputs").get
+    let items649 = f648.items
+    let arr650 = ?a.list(logos_blockchain_Note_id_t, items649.len)
+    dst.m0 = arr650
+    dst.m1 = csize_t(items649.len)
+    f.cur = f648
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f651 = v.lookup("kind").get
+    dst.m2 = ?a.text(f651.text)
+    let f652 = v.lookup("outputs").get
+    let items653 = f652.items
+    let arr654 = ?a.list(logos_blockchain_Note_t, items653.len)
+    dst.m3 = arr654
+    dst.m4 = csize_t(items653.len)
+    f.cur = f652
+    f.i = 0
+  if f.pc == 3:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Note_t, v: f.cur.items[f.i], dst: addr dst.m3[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 4
+  ok(false)
+
+proc cInStep_logos_blockchain_Transfer_op_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Transfer_op_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n655 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("inputs"), newCborArray(n655)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value656 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("kind"), value656))
+    let n657 = ?counted(src.m3, src.m4)
+    f.dst[].entries.add((cbor("outputs"), newCborArray(n657)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 3:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Note_t, src: addr src.m3[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 4
+  ok(false)
+
+proc cOut_logos_blockchain_Transfer_op_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Transfer_op_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Transfer_op_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Transfer_op_t*(src: logos_blockchain_Transfer_op_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Transfer_op_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Uncle_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Uncle_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f658 = v.lookup("header").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_t, v: f658, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f659 = v.lookup("signature").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Signature_t, v: f659, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Uncle_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Uncle_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("header"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("signature"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Signature_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Uncle_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Uncle_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Uncle_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Uncle_t*(src: logos_blockchain_Uncle_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Uncle_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Utxo_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Utxo_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f660 = v.lookup("note").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Note_t, v: f660, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f661 = v.lookup("op_id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Hash_t, v: f661, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let f662 = v.lookup("output_index").get
+    dst.m2 = uint64(f662.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Utxo_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Utxo_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("note"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Note_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    f.dst[].entries.add((cbor("op_id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Hash_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 2:
+    f.pc = 3
+    let value663 = cbor(uint64(src.m2))
+    f.dst[].entries.add((cbor("output_index"), value663))
+  ok(false)
+
+proc cOut_logos_blockchain_Utxo_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Utxo_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Utxo_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Utxo_t*(src: logos_blockchain_Utxo_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Utxo_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Wallet_note_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Wallet_note_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f664 = v.lookup("id").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Note_id_t, v: f664, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f665 = v.lookup("value").get
+    dst.m1 = uint64(f665.uint)
+  ok(false)
+
+proc cInStep_logos_blockchain_Wallet_note_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Wallet_note_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("id"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Note_id_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value666 = cbor(uint64(src.m1))
+    f.dst[].entries.add((cbor("value"), value666))
+  ok(false)
+
+proc cOut_logos_blockchain_Wallet_note_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_note_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Wallet_note_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Wallet_note_t*(src: logos_blockchain_Wallet_note_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Wallet_note_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_AR_Not_found_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f667 = v.lookup("status").get
+    dst.m0 = ?a.text(f667.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_AR_Not_found_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value668 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("status"), value668))
+  ok(false)
+
+proc cOut_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_AR_Not_found_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Wallet_notes_response_AR_Not_found_t*(src: logos_blockchain_Wallet_notes_response_AR_Not_found_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Wallet_notes_response_AR_Ok_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_AR_Ok_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f669 = v.lookup("notes").get
+    let items670 = f669.items
+    let arr671 = ?a.list(logos_blockchain_Wallet_note_t, items670.len)
+    dst.m0 = arr671
+    dst.m1 = csize_t(items670.len)
+    f.cur = f669
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = OutFrame(step: cOutStep_logos_blockchain_Wallet_note_t, v: f.cur.items[f.i], dst: addr dst.m0[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let f672 = v.lookup("status").get
+    dst.m2 = ?a.text(f672.text)
+    let f673 = v.lookup("tip").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Header_id_t, v: f673, dst: addr dst.m3, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Wallet_notes_response_AR_Ok_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_AR_Ok_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let n674 = ?counted(src.m0, src.m1)
+    f.dst[].entries.add((cbor("notes"), newCborArray(n674)))
+    f.cur = f.dst[].entries[^1].value
+    f.i = 0
+  if f.pc == 1:
+    if f.cur != nil and f.i < f.cur.items.len:
+      child = InFrame(step: cInStep_logos_blockchain_Wallet_note_t, src: addr src.m0[f.i], dst: addr f.cur.items[f.i], depth: depth + 1)
+      inc f.i
+      return ok(true)
+    f.cur = nil
+    f.pc = 2
+  if f.pc == 2:
+    f.pc = 3
+    let value675 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value675))
+    f.dst[].entries.add((cbor("tip"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Header_id_t, src: addr src.m3, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Wallet_notes_response_AR_Ok_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_AR_Ok_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Wallet_notes_response_AR_Ok_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Wallet_notes_response_AR_Ok_t*(src: logos_blockchain_Wallet_notes_response_AR_Ok_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Wallet_notes_response_AR_Ok_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_AR_Unavailable_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f676 = v.lookup("code").get
+    dst.m0 = ?a.text(f676.text)
+    let f677 = v.lookup("reason").get
+    dst.m1 = ?a.text(f677.text)
+    let f678 = v.lookup("status").get
+    dst.m2 = ?a.text(f678.text)
+  ok(false)
+
+proc cInStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_AR_Unavailable_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value679 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("code"), value679))
+    let value680 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("reason"), value680))
+    let value681 = ?inText(src.m2)
+    f.dst[].entries.add((cbor("status"), value681))
+  ok(false)
+
+proc cOut_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_AR_Unavailable_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Wallet_notes_response_AR_Unavailable_t*(src: logos_blockchain_Wallet_notes_response_AR_Unavailable_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Wallet_notes_response_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case kitSchema().arm("blockchain.wallet_notes_response#", v)
+    of 0:
+      dst.kind = 0'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t, v: v, dst: addr dst.value.m0, depth: depth + 1)
+      return ok(true)
+    of 2:
+      dst.kind = 1'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Wallet_notes_response_AR_Ok_t, v: v, dst: addr dst.value.m1, depth: depth + 1)
+      return ok(true)
+    of 1:
+      dst.kind = 2'u32
+      child = OutFrame(step: cOutStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t, v: v, dst: addr dst.value.m2, depth: depth + 1)
+      return ok(true)
+    else:
+      return err("no arm of blockchain.wallet_notes_response")
+  ok(false)
+
+proc cInStep_logos_blockchain_Wallet_notes_response_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Wallet_notes_response_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    case src.kind
+    of 0'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Wallet_notes_response_AR_Not_found_t, src: addr src.value.m0, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 1'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Wallet_notes_response_AR_Ok_t, src: addr src.value.m1, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    of 2'u32:
+      child = InFrame(step: cInStep_logos_blockchain_Wallet_notes_response_AR_Unavailable_t, src: addr src.value.m2, dst: addr f.dst[], depth: depth + 1)
+      return ok(true)
+    else:
+      return err("the discriminant " & $src.kind & " names no arm of blockchain.wallet_notes_response")
+  ok(false)
+
+proc cOut_logos_blockchain_Wallet_notes_response_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Wallet_notes_response_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Wallet_notes_response_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Wallet_notes_response_t*(src: logos_blockchain_Wallet_notes_response_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Wallet_notes_response_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Zk_and_ed25519_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Zk_and_ed25519_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f682 = v.lookup("ed25519_signature").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Signature_t, v: f682, dst: addr dst.m0, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let f683 = v.lookup("kind").get
+    dst.m1 = ?a.text(f683.text)
+    let f684 = v.lookup("zk_signature").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Groth16_proof_t, v: f684, dst: addr dst.m2, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Zk_and_ed25519_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Zk_and_ed25519_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    f.dst[].entries.add((cbor("ed25519_signature"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Signature_t, src: addr src.m0, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  if f.pc == 1:
+    f.pc = 2
+    let value685 = ?inText(src.m1)
+    f.dst[].entries.add((cbor("kind"), value685))
+    f.dst[].entries.add((cbor("zk_signature"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Groth16_proof_t, src: addr src.m2, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Zk_and_ed25519_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Zk_and_ed25519_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Zk_and_ed25519_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Zk_and_ed25519_proof_t*(src: logos_blockchain_Zk_and_ed25519_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Zk_and_ed25519_proof_t, addr src, depth)
+
+proc cOutStep_logos_blockchain_Zk_proof_t*(a: var CallArena, f: var OutFrame, child: var OutFrame): Result[bool, string] =
+  let v {.used.} = f.v
+  let dst {.used.} = cast[ptr logos_blockchain_Zk_proof_t](f.dst)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    let f686 = v.lookup("kind").get
+    dst.m0 = ?a.text(f686.text)
+    let f687 = v.lookup("signature").get
+    child = OutFrame(step: cOutStep_logos_blockchain_Groth16_proof_t, v: f687, dst: addr dst.m1, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cInStep_logos_blockchain_Zk_proof_t*(f: var InFrame, child: var InFrame): Result[bool, string] =
+  let src {.used.} = cast[ptr logos_blockchain_Zk_proof_t](f.src)
+  let depth {.used.} = f.depth
+  if f.pc == 0:
+    f.pc = 1
+    ?depthCheck(depth)
+    f.dst[] = cborMap()
+    let value688 = ?inText(src.m0)
+    f.dst[].entries.add((cbor("kind"), value688))
+    f.dst[].entries.add((cbor("signature"), CborValue(nil)))
+    child = InFrame(step: cInStep_logos_blockchain_Groth16_proof_t, src: addr src.m1, dst: addr f.dst[].entries[^1].value, depth: depth + 1)
+    return ok(true)
+  ok(false)
+
+proc cOut_logos_blockchain_Zk_proof_t*(a: var CallArena, v: CborValue, dst: var logos_blockchain_Zk_proof_t, depth: int): Result[void, string] =
+  a.runOut(OutFrame(step: cOutStep_logos_blockchain_Zk_proof_t, v: v, dst: addr dst, depth: depth))
+
+proc cIn_logos_blockchain_Zk_proof_t*(src: logos_blockchain_Zk_proof_t, depth: int): Result[CborValue, string] =
+  runIn(cInStep_logos_blockchain_Zk_proof_t, addr src, depth)
+
+proc kitRequest0(p2: ptr logos_blockchain_Key_t, p3: bool, p4: ptr logos_blockchain_Header_id_t): Result[seq[byte], string] =
+  ## `blockchain.balance`'s request params from its typed inputs.
   let depth {.used.} = 1
-  ?cOut_logos_blockchain_Cryptarchia_info_response_t(a, v, o2, depth)
+  var e: seq[CborEntry]
+  let value689 = ?cIn_logos_blockchain_Key_t((?present(p2))[], depth + 1)
+  e.add((cbor("address"), value689))
+  if p3:
+    let value690 = ?cIn_logos_blockchain_Header_id_t((?present(p4))[], depth + 1)
+    e.add((cbor("tip"), value690))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond0(a: var CallArena, v: CborValue, o5: var logos_blockchain_Balance_response_t): Result[void, string] =
+  ## `blockchain.balance`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Balance_response_t(a, v, o5, depth)
   ok()
 
-type KitArgs0 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Cryptarchia_info_response_t]
+type KitArgs0 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Key_t, p3: bool, p4: ptr logos_blockchain_Header_id_t, p5: ptr logos_blockchain_Balance_response_t]
 
 proc kitConfinedRequest0(args: pointer, bytes: var seq[byte]): Result[void, string] =
-  ## `logos_blockchain_module_CALL_blockchain_Cryptarchia_info` (INTERFACE §2.4): `blockchain.cryptarchia_info`'s inputs as request bytes.
+  ## `logos_blockchain_module_CALL_blockchain_Balance` (INTERFACE §2.4): `blockchain.balance`'s inputs as request bytes.
   let a = cast[ptr KitArgs0](args)
-  var r = kitRequest0()
+  var r = kitRequest0(a.p2, a.p3, a.p4)
   if r.isErr:
     return err(r.unsafeError)
   bytes = move(r.get)
   ok()
 
 proc kitConfinedRespond0(args: pointer, v: CborValue): Result[void, string] =
-  ## `logos_blockchain_module_CALL_blockchain_Cryptarchia_info`: the checked response as its outputs.
+  ## `logos_blockchain_module_CALL_blockchain_Balance`: the checked response as its outputs.
   let a = cast[ptr KitArgs0](args)
   var arena: CallArena
-  var o2: logos_blockchain_Cryptarchia_info_response_t
-  kitRespond0(arena, v, o2).isOkOr:
+  var o5: logos_blockchain_Balance_response_t
+  kitRespond0(arena, v, o5).isOkOr:
     arena.release()
     return err(error)
-  a.p2[] = o2
+  a.p5[] = o5
   a.p1[] = arena.owner
   ok()
 
 proc kitRequest1(): Result[seq[byte], string] =
-  ## `blockchain.network_info`'s request params: the empty map.
+  ## `blockchain.blend_info`'s request params: the empty map.
   ok(encodeCbor(cborMap()))
 
-proc kitRespond1(a: var CallArena, v: CborValue, o2: var logos_blockchain_Network_info_response_t): Result[void, string] =
-  ## `blockchain.network_info`'s outputs from its checked response.
+proc kitRespond1(a: var CallArena, v: CborValue, o2: var logos_blockchain_Blend_info_response_t): Result[void, string] =
+  ## `blockchain.blend_info`'s outputs from its checked response.
   let depth {.used.} = 1
-  ?cOut_logos_blockchain_Network_info_response_t(a, v, o2, depth)
+  ?cOut_logos_blockchain_Blend_info_response_t(a, v, o2, depth)
   ok()
 
-type KitArgs1 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Network_info_response_t]
+type KitArgs1 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_info_response_t]
 
 proc kitConfinedRequest1(args: pointer, bytes: var seq[byte]): Result[void, string] =
-  ## `logos_blockchain_module_CALL_blockchain_Network_info` (INTERFACE §2.4): `blockchain.network_info`'s inputs as request bytes.
+  ## `logos_blockchain_module_CALL_blockchain_Blend_info` (INTERFACE §2.4): `blockchain.blend_info`'s inputs as request bytes.
   let a = cast[ptr KitArgs1](args)
   var r = kitRequest1()
   if r.isErr:
@@ -1054,10 +10797,10 @@ proc kitConfinedRequest1(args: pointer, bytes: var seq[byte]): Result[void, stri
   ok()
 
 proc kitConfinedRespond1(args: pointer, v: CborValue): Result[void, string] =
-  ## `logos_blockchain_module_CALL_blockchain_Network_info`: the checked response as its outputs.
+  ## `logos_blockchain_module_CALL_blockchain_Blend_info`: the checked response as its outputs.
   let a = cast[ptr KitArgs1](args)
   var arena: CallArena
-  var o2: logos_blockchain_Network_info_response_t
+  var o2: logos_blockchain_Blend_info_response_t
   kitRespond1(arena, v, o2).isOkOr:
     arena.release()
     return err(error)
@@ -1066,19 +10809,19 @@ proc kitConfinedRespond1(args: pointer, v: CborValue): Result[void, string] =
   ok()
 
 proc kitRequest2(): Result[seq[byte], string] =
-  ## `blockchain.node_info`'s request params: the empty map.
+  ## `blockchain.blend_requirements`'s request params: the empty map.
   ok(encodeCbor(cborMap()))
 
-proc kitRespond2(a: var CallArena, v: CborValue, o2: var logos_blockchain_Node_info_response_t): Result[void, string] =
-  ## `blockchain.node_info`'s outputs from its checked response.
+proc kitRespond2(a: var CallArena, v: CborValue, o2: var logos_blockchain_Blend_requirements_response_t): Result[void, string] =
+  ## `blockchain.blend_requirements`'s outputs from its checked response.
   let depth {.used.} = 1
-  ?cOut_logos_blockchain_Node_info_response_t(a, v, o2, depth)
+  ?cOut_logos_blockchain_Blend_requirements_response_t(a, v, o2, depth)
   ok()
 
-type KitArgs2 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Node_info_response_t]
+type KitArgs2 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_requirements_response_t]
 
 proc kitConfinedRequest2(args: pointer, bytes: var seq[byte]): Result[void, string] =
-  ## `logos_blockchain_module_CALL_blockchain_Node_info` (INTERFACE §2.4): `blockchain.node_info`'s inputs as request bytes.
+  ## `logos_blockchain_module_CALL_blockchain_Blend_requirements` (INTERFACE §2.4): `blockchain.blend_requirements`'s inputs as request bytes.
   let a = cast[ptr KitArgs2](args)
   var r = kitRequest2()
   if r.isErr:
@@ -1087,10 +10830,10 @@ proc kitConfinedRequest2(args: pointer, bytes: var seq[byte]): Result[void, stri
   ok()
 
 proc kitConfinedRespond2(args: pointer, v: CborValue): Result[void, string] =
-  ## `logos_blockchain_module_CALL_blockchain_Node_info`: the checked response as its outputs.
+  ## `logos_blockchain_module_CALL_blockchain_Blend_requirements`: the checked response as its outputs.
   let a = cast[ptr KitArgs2](args)
   var arena: CallArena
-  var o2: logos_blockchain_Node_info_response_t
+  var o2: logos_blockchain_Blend_requirements_response_t
   kitRespond2(arena, v, o2).isOkOr:
     arena.release()
     return err(error)
@@ -1098,9 +10841,972 @@ proc kitConfinedRespond2(args: pointer, v: CborValue): Result[void, string] =
   a.p1[] = arena.owner
   ok()
 
+proc kitRequest3(): Result[seq[byte], string] =
+  ## `blockchain.blend_rewards`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond3(a: var CallArena, v: CborValue, o2: var logos_blockchain_Blend_rewards_response_t): Result[void, string] =
+  ## `blockchain.blend_rewards`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Blend_rewards_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs3 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_rewards_response_t]
+
+proc kitConfinedRequest3(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Blend_rewards` (INTERFACE §2.4): `blockchain.blend_rewards`'s inputs as request bytes.
+  let a = cast[ptr KitArgs3](args)
+  var r = kitRequest3()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond3(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Blend_rewards`: the checked response as its outputs.
+  let a = cast[ptr KitArgs3](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Blend_rewards_response_t
+  kitRespond3(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest4(): Result[seq[byte], string] =
+  ## `blockchain.blend_status`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond4(a: var CallArena, v: CborValue, o2: var logos_blockchain_Blend_status_response_t): Result[void, string] =
+  ## `blockchain.blend_status`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Blend_status_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs4 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_status_response_t]
+
+proc kitConfinedRequest4(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Blend_status` (INTERFACE §2.4): `blockchain.blend_status`'s inputs as request bytes.
+  let a = cast[ptr KitArgs4](args)
+  var r = kitRequest4()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond4(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Blend_status`: the checked response as its outputs.
+  let a = cast[ptr KitArgs4](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Blend_status_response_t
+  kitRespond4(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest5(p2: ptr logos_blockchain_Header_id_t): Result[seq[byte], string] =
+  ## `blockchain.block`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  let value691 = ?cIn_logos_blockchain_Header_id_t((?present(p2))[], depth + 1)
+  e.add((cbor("header_id"), value691))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond5(a: var CallArena, v: CborValue, o3: var logos_blockchain_Block_response_t): Result[void, string] =
+  ## `blockchain.block`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Block_response_t(a, v, o3, depth)
+  ok()
+
+type KitArgs5 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Header_id_t, p3: ptr logos_blockchain_Block_response_t]
+
+proc kitConfinedRequest5(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Block` (INTERFACE §2.4): `blockchain.block`'s inputs as request bytes.
+  let a = cast[ptr KitArgs5](args)
+  var r = kitRequest5(a.p2)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond5(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Block`: the checked response as its outputs.
+  let a = cast[ptr KitArgs5](args)
+  var arena: CallArena
+  var o3: logos_blockchain_Block_response_t
+  kitRespond5(arena, v, o3).isOkOr:
+    arena.release()
+    return err(error)
+  a.p3[] = o3
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest6(p2: ptr logos_blockchain_Header_id_t): Result[seq[byte], string] =
+  ## `blockchain.block_events`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  let value692 = ?cIn_logos_blockchain_Header_id_t((?present(p2))[], depth + 1)
+  e.add((cbor("header_id"), value692))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond6(a: var CallArena, v: CborValue, o3: var logos_blockchain_Block_events_response_t): Result[void, string] =
+  ## `blockchain.block_events`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Block_events_response_t(a, v, o3, depth)
+  ok()
+
+type KitArgs6 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Header_id_t, p3: ptr logos_blockchain_Block_events_response_t]
+
+proc kitConfinedRequest6(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Block_events` (INTERFACE §2.4): `blockchain.block_events`'s inputs as request bytes.
+  let a = cast[ptr KitArgs6](args)
+  var r = kitRequest6(a.p2)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond6(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Block_events`: the checked response as its outputs.
+  let a = cast[ptr KitArgs6](args)
+  var arena: CallArena
+  var o3: logos_blockchain_Block_events_response_t
+  kitRespond6(arena, v, o3).isOkOr:
+    arena.release()
+    return err(error)
+  a.p3[] = o3
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest7(p2: uint64, p3: uint64): Result[seq[byte], string] =
+  ## `blockchain.blocks`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  let value693 = cbor(uint64(p2))
+  e.add((cbor("from_slot"), value693))
+  let value694 = cbor(uint64(p3))
+  e.add((cbor("to_slot"), value694))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond7(a: var CallArena, v: CborValue, o4: var logos_blockchain_Blocks_response_t): Result[void, string] =
+  ## `blockchain.blocks`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Blocks_response_t(a, v, o4, depth)
+  ok()
+
+type KitArgs7 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: uint64, p3: uint64, p4: ptr logos_blockchain_Blocks_response_t]
+
+proc kitConfinedRequest7(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Blocks` (INTERFACE §2.4): `blockchain.blocks`'s inputs as request bytes.
+  let a = cast[ptr KitArgs7](args)
+  var r = kitRequest7(a.p2, a.p3)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond7(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Blocks`: the checked response as its outputs.
+  let a = cast[ptr KitArgs7](args)
+  var arena: CallArena
+  var o4: logos_blockchain_Blocks_response_t
+  kitRespond7(arena, v, o4).isOkOr:
+    arena.release()
+    return err(error)
+  a.p4[] = o4
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest8(p2: ptr logos_blockchain_Hash_t): Result[seq[byte], string] =
+  ## `blockchain.channel_state`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  let value695 = ?cIn_logos_blockchain_Hash_t((?present(p2))[], depth + 1)
+  e.add((cbor("channel_id"), value695))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond8(a: var CallArena, v: CborValue, o3: var logos_blockchain_Channel_state_response_t): Result[void, string] =
+  ## `blockchain.channel_state`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Channel_state_response_t(a, v, o3, depth)
+  ok()
+
+type KitArgs8 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Hash_t, p3: ptr logos_blockchain_Channel_state_response_t]
+
+proc kitConfinedRequest8(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Channel_state` (INTERFACE §2.4): `blockchain.channel_state`'s inputs as request bytes.
+  let a = cast[ptr KitArgs8](args)
+  var r = kitRequest8(a.p2)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond8(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Channel_state`: the checked response as its outputs.
+  let a = cast[ptr KitArgs8](args)
+  var arena: CallArena
+  var o3: logos_blockchain_Channel_state_response_t
+  kitRespond8(arena, v, o3).isOkOr:
+    arena.release()
+    return err(error)
+  a.p3[] = o3
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest9(p2: bool, p3: ptr logos_blockchain_Header_id_t): Result[seq[byte], string] =
+  ## `blockchain.claimable_vouchers`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  if p2:
+    let value696 = ?cIn_logos_blockchain_Header_id_t((?present(p3))[], depth + 1)
+    e.add((cbor("tip"), value696))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond9(a: var CallArena, v: CborValue, o4: var logos_blockchain_Claimable_vouchers_response_t): Result[void, string] =
+  ## `blockchain.claimable_vouchers`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Claimable_vouchers_response_t(a, v, o4, depth)
+  ok()
+
+type KitArgs9 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: bool, p3: ptr logos_blockchain_Header_id_t, p4: ptr logos_blockchain_Claimable_vouchers_response_t]
+
+proc kitConfinedRequest9(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Claimable_vouchers` (INTERFACE §2.4): `blockchain.claimable_vouchers`'s inputs as request bytes.
+  let a = cast[ptr KitArgs9](args)
+  var r = kitRequest9(a.p2, a.p3)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond9(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Claimable_vouchers`: the checked response as its outputs.
+  let a = cast[ptr KitArgs9](args)
+  var arena: CallArena
+  var o4: logos_blockchain_Claimable_vouchers_response_t
+  kitRespond9(arena, v, o4).isOkOr:
+    arena.release()
+    return err(error)
+  a.p4[] = o4
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest10(): Result[seq[byte], string] =
+  ## `blockchain.cryptarchia_info`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond10(a: var CallArena, v: CborValue, o2: var logos_blockchain_Cryptarchia_info_response_t): Result[void, string] =
+  ## `blockchain.cryptarchia_info`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Cryptarchia_info_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs10 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Cryptarchia_info_response_t]
+
+proc kitConfinedRequest10(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Cryptarchia_info` (INTERFACE §2.4): `blockchain.cryptarchia_info`'s inputs as request bytes.
+  let a = cast[ptr KitArgs10](args)
+  var r = kitRequest10()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond10(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Cryptarchia_info`: the checked response as its outputs.
+  let a = cast[ptr KitArgs10](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Cryptarchia_info_response_t
+  kitRespond10(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest11(): Result[seq[byte], string] =
+  ## `blockchain.deployment_info`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond11(a: var CallArena, v: CborValue, o2: var logos_blockchain_Deployment_info_response_t): Result[void, string] =
+  ## `blockchain.deployment_info`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Deployment_info_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs11 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Deployment_info_response_t]
+
+proc kitConfinedRequest11(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Deployment_info` (INTERFACE §2.4): `blockchain.deployment_info`'s inputs as request bytes.
+  let a = cast[ptr KitArgs11](args)
+  var r = kitRequest11()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond11(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Deployment_info`: the checked response as its outputs.
+  let a = cast[ptr KitArgs11](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Deployment_info_response_t
+  kitRespond11(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest12(): Result[seq[byte], string] =
+  ## `blockchain.fork_digest`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond12(a: var CallArena, v: CborValue, o2: var logos_blockchain_Fork_digest_response_t): Result[void, string] =
+  ## `blockchain.fork_digest`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Fork_digest_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs12 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Fork_digest_response_t]
+
+proc kitConfinedRequest12(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Fork_digest` (INTERFACE §2.4): `blockchain.fork_digest`'s inputs as request bytes.
+  let a = cast[ptr KitArgs12](args)
+  var r = kitRequest12()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond12(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Fork_digest`: the checked response as its outputs.
+  let a = cast[ptr KitArgs12](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Fork_digest_response_t
+  kitRespond12(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest13(): Result[seq[byte], string] =
+  ## `blockchain.known_addresses`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond13(a: var CallArena, v: CborValue, o2: var logos_blockchain_Known_addresses_response_t): Result[void, string] =
+  ## `blockchain.known_addresses`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Known_addresses_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs13 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Known_addresses_response_t]
+
+proc kitConfinedRequest13(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Known_addresses` (INTERFACE §2.4): `blockchain.known_addresses`'s inputs as request bytes.
+  let a = cast[ptr KitArgs13](args)
+  var r = kitRequest13()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond13(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Known_addresses`: the checked response as its outputs.
+  let a = cast[ptr KitArgs13](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Known_addresses_response_t
+  kitRespond13(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest14(p2: bool, p3: ptr logos_blockchain_Header_id_t): Result[seq[byte], string] =
+  ## `blockchain.leader_aged_notes`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  if p2:
+    let value697 = ?cIn_logos_blockchain_Header_id_t((?present(p3))[], depth + 1)
+    e.add((cbor("tip"), value697))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond14(a: var CallArena, v: CborValue, o4: var logos_blockchain_Leader_aged_notes_response_t): Result[void, string] =
+  ## `blockchain.leader_aged_notes`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Leader_aged_notes_response_t(a, v, o4, depth)
+  ok()
+
+type KitArgs14 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: bool, p3: ptr logos_blockchain_Header_id_t, p4: ptr logos_blockchain_Leader_aged_notes_response_t]
+
+proc kitConfinedRequest14(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Leader_aged_notes` (INTERFACE §2.4): `blockchain.leader_aged_notes`'s inputs as request bytes.
+  let a = cast[ptr KitArgs14](args)
+  var r = kitRequest14(a.p2, a.p3)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond14(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Leader_aged_notes`: the checked response as its outputs.
+  let a = cast[ptr KitArgs14](args)
+  var arena: CallArena
+  var o4: logos_blockchain_Leader_aged_notes_response_t
+  kitRespond14(arena, v, o4).isOkOr:
+    arena.release()
+    return err(error)
+  a.p4[] = o4
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest15(): Result[seq[byte], string] =
+  ## `blockchain.network_info`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond15(a: var CallArena, v: CborValue, o2: var logos_blockchain_Network_info_response_t): Result[void, string] =
+  ## `blockchain.network_info`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Network_info_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs15 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Network_info_response_t]
+
+proc kitConfinedRequest15(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Network_info` (INTERFACE §2.4): `blockchain.network_info`'s inputs as request bytes.
+  let a = cast[ptr KitArgs15](args)
+  var r = kitRequest15()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond15(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Network_info`: the checked response as its outputs.
+  let a = cast[ptr KitArgs15](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Network_info_response_t
+  kitRespond15(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest16(): Result[seq[byte], string] =
+  ## `blockchain.node_info`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond16(a: var CallArena, v: CborValue, o2: var logos_blockchain_Node_info_response_t): Result[void, string] =
+  ## `blockchain.node_info`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Node_info_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs16 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Node_info_response_t]
+
+proc kitConfinedRequest16(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Node_info` (INTERFACE §2.4): `blockchain.node_info`'s inputs as request bytes.
+  let a = cast[ptr KitArgs16](args)
+  var r = kitRequest16()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond16(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Node_info`: the checked response as its outputs.
+  let a = cast[ptr KitArgs16](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Node_info_response_t
+  kitRespond16(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest17(): Result[seq[byte], string] =
+  ## `blockchain.open_metrics`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond17(a: var CallArena, v: CborValue, o2: var logos_blockchain_Open_metrics_response_t): Result[void, string] =
+  ## `blockchain.open_metrics`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Open_metrics_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs17 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Open_metrics_response_t]
+
+proc kitConfinedRequest17(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Open_metrics` (INTERFACE §2.4): `blockchain.open_metrics`'s inputs as request bytes.
+  let a = cast[ptr KitArgs17](args)
+  var r = kitRequest17()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond17(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Open_metrics`: the checked response as its outputs.
+  let a = cast[ptr KitArgs17](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Open_metrics_response_t
+  kitRespond17(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest18(): Result[seq[byte], string] =
+  ## `blockchain.participation_data`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond18(a: var CallArena, v: CborValue, o2: var logos_blockchain_Participation_data_response_t): Result[void, string] =
+  ## `blockchain.participation_data`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Participation_data_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs18 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Participation_data_response_t]
+
+proc kitConfinedRequest18(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Participation_data` (INTERFACE §2.4): `blockchain.participation_data`'s inputs as request bytes.
+  let a = cast[ptr KitArgs18](args)
+  var r = kitRequest18()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond18(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Participation_data`: the checked response as its outputs.
+  let a = cast[ptr KitArgs18](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Participation_data_response_t
+  kitRespond18(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest19(): Result[seq[byte], string] =
+  ## `blockchain.pow_claimable_rewards`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond19(a: var CallArena, v: CborValue, o2: var logos_blockchain_Pow_claimable_rewards_response_t): Result[void, string] =
+  ## `blockchain.pow_claimable_rewards`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Pow_claimable_rewards_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs19 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Pow_claimable_rewards_response_t]
+
+proc kitConfinedRequest19(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Pow_claimable_rewards` (INTERFACE §2.4): `blockchain.pow_claimable_rewards`'s inputs as request bytes.
+  let a = cast[ptr KitArgs19](args)
+  var r = kitRequest19()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond19(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Pow_claimable_rewards`: the checked response as its outputs.
+  let a = cast[ptr KitArgs19](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Pow_claimable_rewards_response_t
+  kitRespond19(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest20(): Result[seq[byte], string] =
+  ## `blockchain.pow_status`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond20(a: var CallArena, v: CborValue, o2: var logos_blockchain_Pow_status_response_t): Result[void, string] =
+  ## `blockchain.pow_status`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Pow_status_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs20 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Pow_status_response_t]
+
+proc kitConfinedRequest20(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Pow_status` (INTERFACE §2.4): `blockchain.pow_status`'s inputs as request bytes.
+  let a = cast[ptr KitArgs20](args)
+  var r = kitRequest20()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond20(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Pow_status`: the checked response as its outputs.
+  let a = cast[ptr KitArgs20](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Pow_status_response_t
+  kitRespond20(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest21(): Result[seq[byte], string] =
+  ## `blockchain.time_info`'s request params: the empty map.
+  ok(encodeCbor(cborMap()))
+
+proc kitRespond21(a: var CallArena, v: CborValue, o2: var logos_blockchain_Time_info_response_t): Result[void, string] =
+  ## `blockchain.time_info`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Time_info_response_t(a, v, o2, depth)
+  ok()
+
+type KitArgs21 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Time_info_response_t]
+
+proc kitConfinedRequest21(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Time_info` (INTERFACE §2.4): `blockchain.time_info`'s inputs as request bytes.
+  let a = cast[ptr KitArgs21](args)
+  var r = kitRequest21()
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond21(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Time_info`: the checked response as its outputs.
+  let a = cast[ptr KitArgs21](args)
+  var arena: CallArena
+  var o2: logos_blockchain_Time_info_response_t
+  kitRespond21(arena, v, o2).isOkOr:
+    arena.release()
+    return err(error)
+  a.p2[] = o2
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest22(p2: ptr logos_blockchain_Hash_t): Result[seq[byte], string] =
+  ## `blockchain.transaction`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  let value698 = ?cIn_logos_blockchain_Hash_t((?present(p2))[], depth + 1)
+  e.add((cbor("hash"), value698))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond22(a: var CallArena, v: CborValue, o3: var logos_blockchain_Transaction_response_t): Result[void, string] =
+  ## `blockchain.transaction`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Transaction_response_t(a, v, o3, depth)
+  ok()
+
+type KitArgs22 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Hash_t, p3: ptr logos_blockchain_Transaction_response_t]
+
+proc kitConfinedRequest22(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Transaction` (INTERFACE §2.4): `blockchain.transaction`'s inputs as request bytes.
+  let a = cast[ptr KitArgs22](args)
+  var r = kitRequest22(a.p2)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond22(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Transaction`: the checked response as its outputs.
+  let a = cast[ptr KitArgs22](args)
+  var arena: CallArena
+  var o3: logos_blockchain_Transaction_response_t
+  kitRespond22(arena, v, o3).isOkOr:
+    arena.release()
+    return err(error)
+  a.p3[] = o3
+  a.p1[] = arena.owner
+  ok()
+
+proc kitRequest23(p2: ptr logos_blockchain_Key_t, p3: bool, p4: ptr logos_blockchain_Header_id_t): Result[seq[byte], string] =
+  ## `blockchain.wallet_notes`'s request params from its typed inputs.
+  let depth {.used.} = 1
+  var e: seq[CborEntry]
+  let value699 = ?cIn_logos_blockchain_Key_t((?present(p2))[], depth + 1)
+  e.add((cbor("address"), value699))
+  if p3:
+    let value700 = ?cIn_logos_blockchain_Header_id_t((?present(p4))[], depth + 1)
+    e.add((cbor("tip"), value700))
+  ok(encodeCbor(cborMap(e)))
+
+proc kitRespond23(a: var CallArena, v: CborValue, o5: var logos_blockchain_Wallet_notes_response_t): Result[void, string] =
+  ## `blockchain.wallet_notes`'s outputs from its checked response.
+  let depth {.used.} = 1
+  ?cOut_logos_blockchain_Wallet_notes_response_t(a, v, o5, depth)
+  ok()
+
+type KitArgs23 = tuple[p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Key_t, p3: bool, p4: ptr logos_blockchain_Header_id_t, p5: ptr logos_blockchain_Wallet_notes_response_t]
+
+proc kitConfinedRequest23(args: pointer, bytes: var seq[byte]): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Wallet_notes` (INTERFACE §2.4): `blockchain.wallet_notes`'s inputs as request bytes.
+  let a = cast[ptr KitArgs23](args)
+  var r = kitRequest23(a.p2, a.p3, a.p4)
+  if r.isErr:
+    return err(r.unsafeError)
+  bytes = move(r.get)
+  ok()
+
+proc kitConfinedRespond23(args: pointer, v: CborValue): Result[void, string] =
+  ## `logos_blockchain_module_CALL_blockchain_Wallet_notes`: the checked response as its outputs.
+  let a = cast[ptr KitArgs23](args)
+  var arena: CallArena
+  var o5: logos_blockchain_Wallet_notes_response_t
+  kitRespond23(arena, v, o5).isOkOr:
+    arena.release()
+    return err(error)
+  a.p5[] = o5
+  a.p1[] = arena.owner
+  ok()
+
 proc blockchainModuleLayout*(): seq[(string, int)] =
   ## [IMPL] Each mirror's size, alignment and member offsets, by C name (tests).
   @[
+    ("logos_blockchain_Balance_response_t", sizeof(logos_blockchain_Balance_response_t)),
+    ("logos_blockchain_Balance_response_t@align", alignof(logos_blockchain_Balance_response_t)),
+    ("logos_blockchain_Balance_response_t.kind", offsetOf(logos_blockchain_Balance_response_t, kind)),
+    ("logos_blockchain_Balance_response_t.value", offsetOf(logos_blockchain_Balance_response_t, value)),
+    ("logos_blockchain_Balance_response_t.value@size", sizeof(logos_blockchain_Balance_response_t_value)),
+    ("logos_blockchain_Balance_response_AR_Not_found_t", sizeof(logos_blockchain_Balance_response_AR_Not_found_t)),
+    ("logos_blockchain_Balance_response_AR_Not_found_t@align", alignof(logos_blockchain_Balance_response_AR_Not_found_t)),
+    ("logos_blockchain_Balance_response_AR_Not_found_t.status", offsetOf(logos_blockchain_Balance_response_AR_Not_found_t, m0)),
+    ("logos_blockchain_Balance_response_AR_Ok_t", sizeof(logos_blockchain_Balance_response_AR_Ok_t)),
+    ("logos_blockchain_Balance_response_AR_Ok_t@align", alignof(logos_blockchain_Balance_response_AR_Ok_t)),
+    ("logos_blockchain_Balance_response_AR_Ok_t.balance", offsetOf(logos_blockchain_Balance_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Balance_response_AR_Ok_t.status", offsetOf(logos_blockchain_Balance_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Balance_response_AR_Ok_t.tip", offsetOf(logos_blockchain_Balance_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Balance_response_AR_Unavailable_t", sizeof(logos_blockchain_Balance_response_AR_Unavailable_t)),
+    ("logos_blockchain_Balance_response_AR_Unavailable_t@align", alignof(logos_blockchain_Balance_response_AR_Unavailable_t)),
+    ("logos_blockchain_Balance_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Balance_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Balance_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Balance_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Balance_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Balance_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Blend_activity_t", sizeof(logos_blockchain_Blend_activity_t)),
+    ("logos_blockchain_Blend_activity_t@align", alignof(logos_blockchain_Blend_activity_t)),
+    ("logos_blockchain_Blend_activity_t.has_activity_epoch", offsetOf(logos_blockchain_Blend_activity_t, m0)),
+    ("logos_blockchain_Blend_activity_t.activity_epoch", offsetOf(logos_blockchain_Blend_activity_t, m1)),
+    ("logos_blockchain_Blend_activity_t.last_active_epoch", offsetOf(logos_blockchain_Blend_activity_t, m2)),
+    ("logos_blockchain_Blend_activity_t.has_last_fee", offsetOf(logos_blockchain_Blend_activity_t, m3)),
+    ("logos_blockchain_Blend_activity_t.last_fee", offsetOf(logos_blockchain_Blend_activity_t, m4)),
+    ("logos_blockchain_Blend_activity_t.proof", offsetOf(logos_blockchain_Blend_activity_t, m5)),
+    ("logos_blockchain_Blend_activity_t.has_proof_reason", offsetOf(logos_blockchain_Blend_activity_t, m6)),
+    ("logos_blockchain_Blend_activity_t.proof_reason", offsetOf(logos_blockchain_Blend_activity_t, m7)),
+    ("logos_blockchain_Blend_activity_proof_t", sizeof(logos_blockchain_Blend_activity_proof_t)),
+    ("logos_blockchain_Blend_activity_proof_t@align", alignof(logos_blockchain_Blend_activity_proof_t)),
+    ("logos_blockchain_Blend_activity_proof_t.epoch", offsetOf(logos_blockchain_Blend_activity_proof_t, m0)),
+    ("logos_blockchain_Blend_activity_proof_t.key_nullifier", offsetOf(logos_blockchain_Blend_activity_proof_t, m1)),
+    ("logos_blockchain_Blend_activity_proof_t.quota_proof", offsetOf(logos_blockchain_Blend_activity_proof_t, m2)),
+    ("logos_blockchain_Blend_activity_proof_t.selection_randomness", offsetOf(logos_blockchain_Blend_activity_proof_t, m3)),
+    ("logos_blockchain_Blend_activity_proof_t.signing_key", offsetOf(logos_blockchain_Blend_activity_proof_t, m4)),
+    ("logos_blockchain_Blend_core_t", sizeof(logos_blockchain_Blend_core_t)),
+    ("logos_blockchain_Blend_core_t@align", alignof(logos_blockchain_Blend_core_t)),
+    ("logos_blockchain_Blend_core_t.epoch_peers_healthy", offsetOf(logos_blockchain_Blend_core_t, m0)),
+    ("logos_blockchain_Blend_core_t.epoch_peers_total", offsetOf(logos_blockchain_Blend_core_t, m1)),
+    ("logos_blockchain_Blend_core_t.tokens_collected_in_current_epoch", offsetOf(logos_blockchain_Blend_core_t, m2)),
+    ("logos_blockchain_Blend_core_info_t", sizeof(logos_blockchain_Blend_core_info_t)),
+    ("logos_blockchain_Blend_core_info_t@align", alignof(logos_blockchain_Blend_core_info_t)),
+    ("logos_blockchain_Blend_core_info_t.current_epoch_peers", offsetOf(logos_blockchain_Blend_core_info_t, m0)),
+    ("logos_blockchain_Blend_core_info_t.current_epoch_peers_count", offsetOf(logos_blockchain_Blend_core_info_t, m1)),
+    ("logos_blockchain_Blend_core_info_t.has_old_epoch_peers", offsetOf(logos_blockchain_Blend_core_info_t, m2)),
+    ("logos_blockchain_Blend_core_info_t.old_epoch_peers", offsetOf(logos_blockchain_Blend_core_info_t, m3)),
+    ("logos_blockchain_Blend_core_info_t.old_epoch_peers_count", offsetOf(logos_blockchain_Blend_core_info_t, m4)),
+    ("logos_blockchain_Blend_declaration_t", sizeof(logos_blockchain_Blend_declaration_t)),
+    ("logos_blockchain_Blend_declaration_t@align", alignof(logos_blockchain_Blend_declaration_t)),
+    ("logos_blockchain_Blend_declaration_t.created_epoch", offsetOf(logos_blockchain_Blend_declaration_t, m0)),
+    ("logos_blockchain_Blend_declaration_t.first_epoch_in_snapshot", offsetOf(logos_blockchain_Blend_declaration_t, m1)),
+    ("logos_blockchain_Blend_declaration_t.id", offsetOf(logos_blockchain_Blend_declaration_t, m2)),
+    ("logos_blockchain_Blend_declaration_t.locators", offsetOf(logos_blockchain_Blend_declaration_t, m3)),
+    ("logos_blockchain_Blend_declaration_t.locators_count", offsetOf(logos_blockchain_Blend_declaration_t, m4)),
+    ("logos_blockchain_Blend_declaration_t.locked_note_id", offsetOf(logos_blockchain_Blend_declaration_t, m5)),
+    ("logos_blockchain_Blend_declaration_t.provider_id", offsetOf(logos_blockchain_Blend_declaration_t, m6)),
+    ("logos_blockchain_Blend_declaration_t.has_withdraw_at", offsetOf(logos_blockchain_Blend_declaration_t, m7)),
+    ("logos_blockchain_Blend_declaration_t.withdraw_at", offsetOf(logos_blockchain_Blend_declaration_t, m8)),
+    ("logos_blockchain_Blend_declaration_t.zk_id", offsetOf(logos_blockchain_Blend_declaration_t, m9)),
+    ("logos_blockchain_Blend_info_response_t", sizeof(logos_blockchain_Blend_info_response_t)),
+    ("logos_blockchain_Blend_info_response_t@align", alignof(logos_blockchain_Blend_info_response_t)),
+    ("logos_blockchain_Blend_info_response_t.kind", offsetOf(logos_blockchain_Blend_info_response_t, kind)),
+    ("logos_blockchain_Blend_info_response_t.value", offsetOf(logos_blockchain_Blend_info_response_t, value)),
+    ("logos_blockchain_Blend_info_response_t.value@size", sizeof(logos_blockchain_Blend_info_response_t_value)),
+    ("logos_blockchain_Blend_info_response_AR_Ok_t", sizeof(logos_blockchain_Blend_info_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_info_response_AR_Ok_t@align", alignof(logos_blockchain_Blend_info_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_info_response_AR_Ok_t.has_core", offsetOf(logos_blockchain_Blend_info_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Blend_info_response_AR_Ok_t.core", offsetOf(logos_blockchain_Blend_info_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Blend_info_response_AR_Ok_t.node_id", offsetOf(logos_blockchain_Blend_info_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Blend_info_response_AR_Ok_t.status", offsetOf(logos_blockchain_Blend_info_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Blend_info_response_AR_Unavailable_t", sizeof(logos_blockchain_Blend_info_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_info_response_AR_Unavailable_t@align", alignof(logos_blockchain_Blend_info_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_info_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Blend_info_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Blend_info_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Blend_info_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Blend_info_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Blend_info_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Blend_participation_t", sizeof(logos_blockchain_Blend_participation_t)),
+    ("logos_blockchain_Blend_participation_t@align", alignof(logos_blockchain_Blend_participation_t)),
+    ("logos_blockchain_Blend_participation_t.declaration_id", offsetOf(logos_blockchain_Blend_participation_t, m0)),
+    ("logos_blockchain_Blend_participation_t.locators", offsetOf(logos_blockchain_Blend_participation_t, m1)),
+    ("logos_blockchain_Blend_participation_t.locators_count", offsetOf(logos_blockchain_Blend_participation_t, m2)),
+    ("logos_blockchain_Blend_participation_t.provider_id", offsetOf(logos_blockchain_Blend_participation_t, m3)),
+    ("logos_blockchain_Blend_participation_t.service_type", offsetOf(logos_blockchain_Blend_participation_t, m4)),
+    ("logos_blockchain_Blend_participation_t.zk_id", offsetOf(logos_blockchain_Blend_participation_t, m5)),
+    ("logos_blockchain_Blend_peer_t", sizeof(logos_blockchain_Blend_peer_t)),
+    ("logos_blockchain_Blend_peer_t@align", alignof(logos_blockchain_Blend_peer_t)),
+    ("logos_blockchain_Blend_peer_t.healthy", offsetOf(logos_blockchain_Blend_peer_t, m0)),
+    ("logos_blockchain_Blend_peer_t.peer_id", offsetOf(logos_blockchain_Blend_peer_t, m1)),
+    ("logos_blockchain_Blend_requirements_response_t", sizeof(logos_blockchain_Blend_requirements_response_t)),
+    ("logos_blockchain_Blend_requirements_response_t@align", alignof(logos_blockchain_Blend_requirements_response_t)),
+    ("logos_blockchain_Blend_requirements_response_t.kind", offsetOf(logos_blockchain_Blend_requirements_response_t, kind)),
+    ("logos_blockchain_Blend_requirements_response_t.value", offsetOf(logos_blockchain_Blend_requirements_response_t, value)),
+    ("logos_blockchain_Blend_requirements_response_t.value@size", sizeof(logos_blockchain_Blend_requirements_response_t_value)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t", sizeof(logos_blockchain_Blend_requirements_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t@align", alignof(logos_blockchain_Blend_requirements_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t.declaration_activation_delay_epochs", offsetOf(logos_blockchain_Blend_requirements_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t.inactivity_timeout_epochs", offsetOf(logos_blockchain_Blend_requirements_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t.minimum_network_size_for_rewards", offsetOf(logos_blockchain_Blend_requirements_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t.minimum_stake", offsetOf(logos_blockchain_Blend_requirements_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t.status", offsetOf(logos_blockchain_Blend_requirements_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Blend_requirements_response_AR_Ok_t.withdrawal_unlock_delay_epochs", offsetOf(logos_blockchain_Blend_requirements_response_AR_Ok_t, m5)),
+    ("logos_blockchain_Blend_requirements_response_AR_Unavailable_t", sizeof(logos_blockchain_Blend_requirements_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_requirements_response_AR_Unavailable_t@align", alignof(logos_blockchain_Blend_requirements_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_requirements_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Blend_requirements_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Blend_requirements_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Blend_requirements_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Blend_requirements_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Blend_requirements_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Blend_reward_estimate_t", sizeof(logos_blockchain_Blend_reward_estimate_t)),
+    ("logos_blockchain_Blend_reward_estimate_t@align", alignof(logos_blockchain_Blend_reward_estimate_t)),
+    ("logos_blockchain_Blend_reward_estimate_t.activity_epoch", offsetOf(logos_blockchain_Blend_reward_estimate_t, m0)),
+    ("logos_blockchain_Blend_reward_estimate_t.did_submit_proof", offsetOf(logos_blockchain_Blend_reward_estimate_t, m1)),
+    ("logos_blockchain_Blend_reward_estimate_t.estimated_reward", offsetOf(logos_blockchain_Blend_reward_estimate_t, m2)),
+    ("logos_blockchain_Blend_reward_estimate_t.in_activity_epoch", offsetOf(logos_blockchain_Blend_reward_estimate_t, m3)),
+    ("logos_blockchain_Blend_reward_estimate_t.is_premium", offsetOf(logos_blockchain_Blend_reward_estimate_t, m4)),
+    ("logos_blockchain_Blend_reward_estimate_t.network_proofs", offsetOf(logos_blockchain_Blend_reward_estimate_t, m5)),
+    ("logos_blockchain_Blend_reward_estimate_t.network_size", offsetOf(logos_blockchain_Blend_reward_estimate_t, m6)),
+    ("logos_blockchain_Blend_reward_estimate_t.pool", offsetOf(logos_blockchain_Blend_reward_estimate_t, m7)),
+    ("logos_blockchain_Blend_rewards_response_t", sizeof(logos_blockchain_Blend_rewards_response_t)),
+    ("logos_blockchain_Blend_rewards_response_t@align", alignof(logos_blockchain_Blend_rewards_response_t)),
+    ("logos_blockchain_Blend_rewards_response_t.kind", offsetOf(logos_blockchain_Blend_rewards_response_t, kind)),
+    ("logos_blockchain_Blend_rewards_response_t.value", offsetOf(logos_blockchain_Blend_rewards_response_t, value)),
+    ("logos_blockchain_Blend_rewards_response_t.value@size", sizeof(logos_blockchain_Blend_rewards_response_t_value)),
+    ("logos_blockchain_Blend_rewards_response_AR_Ok_t", sizeof(logos_blockchain_Blend_rewards_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_rewards_response_AR_Ok_t@align", alignof(logos_blockchain_Blend_rewards_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_rewards_response_AR_Ok_t.has_estimate", offsetOf(logos_blockchain_Blend_rewards_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Blend_rewards_response_AR_Ok_t.estimate", offsetOf(logos_blockchain_Blend_rewards_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Blend_rewards_response_AR_Ok_t.status", offsetOf(logos_blockchain_Blend_rewards_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Blend_rewards_response_AR_Ok_t.zk_id", offsetOf(logos_blockchain_Blend_rewards_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Blend_rewards_response_AR_Unavailable_t", sizeof(logos_blockchain_Blend_rewards_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_rewards_response_AR_Unavailable_t@align", alignof(logos_blockchain_Blend_rewards_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_rewards_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Blend_rewards_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Blend_rewards_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Blend_rewards_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Blend_rewards_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Blend_rewards_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Blend_status_response_t", sizeof(logos_blockchain_Blend_status_response_t)),
+    ("logos_blockchain_Blend_status_response_t@align", alignof(logos_blockchain_Blend_status_response_t)),
+    ("logos_blockchain_Blend_status_response_t.kind", offsetOf(logos_blockchain_Blend_status_response_t, kind)),
+    ("logos_blockchain_Blend_status_response_t.value", offsetOf(logos_blockchain_Blend_status_response_t, value)),
+    ("logos_blockchain_Blend_status_response_t.value@size", sizeof(logos_blockchain_Blend_status_response_t_value)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t", sizeof(logos_blockchain_Blend_status_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t@align", alignof(logos_blockchain_Blend_status_response_AR_Ok_t)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.has_activity", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.activity", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.has_core", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.core", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.current_epoch", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.has_declaration", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m5)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.declaration", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m6)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.declaration_state", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m7)),
+    ("logos_blockchain_Blend_status_response_AR_Ok_t.status", offsetOf(logos_blockchain_Blend_status_response_AR_Ok_t, m8)),
+    ("logos_blockchain_Blend_status_response_AR_Unavailable_t", sizeof(logos_blockchain_Blend_status_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_status_response_AR_Unavailable_t@align", alignof(logos_blockchain_Blend_status_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blend_status_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Blend_status_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Blend_status_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Blend_status_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Blend_status_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Blend_status_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Block_data_t", sizeof(logos_blockchain_Block_data_t)),
+    ("logos_blockchain_Block_data_t@align", alignof(logos_blockchain_Block_data_t)),
+    ("logos_blockchain_Block_data_t.header", offsetOf(logos_blockchain_Block_data_t, m0)),
+    ("logos_blockchain_Block_data_t.signature", offsetOf(logos_blockchain_Block_data_t, m1)),
+    ("logos_blockchain_Block_data_t.transactions", offsetOf(logos_blockchain_Block_data_t, m2)),
+    ("logos_blockchain_Block_data_t.transactions_count", offsetOf(logos_blockchain_Block_data_t, m3)),
+    ("logos_blockchain_Block_data_t.uncles", offsetOf(logos_blockchain_Block_data_t, m4)),
+    ("logos_blockchain_Block_data_t.uncles_count", offsetOf(logos_blockchain_Block_data_t, m5)),
+    ("logos_blockchain_Block_event_item_t", sizeof(logos_blockchain_Block_event_item_t)),
+    ("logos_blockchain_Block_event_item_t@align", alignof(logos_blockchain_Block_event_item_t)),
+    ("logos_blockchain_Block_event_item_t.kind", offsetOf(logos_blockchain_Block_event_item_t, kind)),
+    ("logos_blockchain_Block_event_item_t.value", offsetOf(logos_blockchain_Block_event_item_t, value)),
+    ("logos_blockchain_Block_event_item_t.value@size", sizeof(logos_blockchain_Block_event_item_t_value)),
+    ("logos_blockchain_Block_events_response_t", sizeof(logos_blockchain_Block_events_response_t)),
+    ("logos_blockchain_Block_events_response_t@align", alignof(logos_blockchain_Block_events_response_t)),
+    ("logos_blockchain_Block_events_response_t.kind", offsetOf(logos_blockchain_Block_events_response_t, kind)),
+    ("logos_blockchain_Block_events_response_t.value", offsetOf(logos_blockchain_Block_events_response_t, value)),
+    ("logos_blockchain_Block_events_response_t.value@size", sizeof(logos_blockchain_Block_events_response_t_value)),
+    ("logos_blockchain_Block_events_response_AR_Not_found_t", sizeof(logos_blockchain_Block_events_response_AR_Not_found_t)),
+    ("logos_blockchain_Block_events_response_AR_Not_found_t@align", alignof(logos_blockchain_Block_events_response_AR_Not_found_t)),
+    ("logos_blockchain_Block_events_response_AR_Not_found_t.status", offsetOf(logos_blockchain_Block_events_response_AR_Not_found_t, m0)),
+    ("logos_blockchain_Block_events_response_AR_Ok_t", sizeof(logos_blockchain_Block_events_response_AR_Ok_t)),
+    ("logos_blockchain_Block_events_response_AR_Ok_t@align", alignof(logos_blockchain_Block_events_response_AR_Ok_t)),
+    ("logos_blockchain_Block_events_response_AR_Ok_t.events", offsetOf(logos_blockchain_Block_events_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Block_events_response_AR_Ok_t.events_count", offsetOf(logos_blockchain_Block_events_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Block_events_response_AR_Ok_t.status", offsetOf(logos_blockchain_Block_events_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Block_events_response_AR_Unavailable_t", sizeof(logos_blockchain_Block_events_response_AR_Unavailable_t)),
+    ("logos_blockchain_Block_events_response_AR_Unavailable_t@align", alignof(logos_blockchain_Block_events_response_AR_Unavailable_t)),
+    ("logos_blockchain_Block_events_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Block_events_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Block_events_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Block_events_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Block_events_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Block_events_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Block_response_t", sizeof(logos_blockchain_Block_response_t)),
+    ("logos_blockchain_Block_response_t@align", alignof(logos_blockchain_Block_response_t)),
+    ("logos_blockchain_Block_response_t.kind", offsetOf(logos_blockchain_Block_response_t, kind)),
+    ("logos_blockchain_Block_response_t.value", offsetOf(logos_blockchain_Block_response_t, value)),
+    ("logos_blockchain_Block_response_t.value@size", sizeof(logos_blockchain_Block_response_t_value)),
+    ("logos_blockchain_Block_response_AR_Not_found_t", sizeof(logos_blockchain_Block_response_AR_Not_found_t)),
+    ("logos_blockchain_Block_response_AR_Not_found_t@align", alignof(logos_blockchain_Block_response_AR_Not_found_t)),
+    ("logos_blockchain_Block_response_AR_Not_found_t.status", offsetOf(logos_blockchain_Block_response_AR_Not_found_t, m0)),
+    ("logos_blockchain_Block_response_AR_Ok_t", sizeof(logos_blockchain_Block_response_AR_Ok_t)),
+    ("logos_blockchain_Block_response_AR_Ok_t@align", alignof(logos_blockchain_Block_response_AR_Ok_t)),
+    ("logos_blockchain_Block_response_AR_Ok_t.block", offsetOf(logos_blockchain_Block_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Block_response_AR_Ok_t.status", offsetOf(logos_blockchain_Block_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Block_response_AR_Unavailable_t", sizeof(logos_blockchain_Block_response_AR_Unavailable_t)),
+    ("logos_blockchain_Block_response_AR_Unavailable_t@align", alignof(logos_blockchain_Block_response_AR_Unavailable_t)),
+    ("logos_blockchain_Block_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Block_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Block_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Block_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Block_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Block_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Blocks_entry_t", sizeof(logos_blockchain_Blocks_entry_t)),
+    ("logos_blockchain_Blocks_entry_t@align", alignof(logos_blockchain_Blocks_entry_t)),
+    ("logos_blockchain_Blocks_entry_t.kind", offsetOf(logos_blockchain_Blocks_entry_t, kind)),
+    ("logos_blockchain_Blocks_entry_t.value", offsetOf(logos_blockchain_Blocks_entry_t, value)),
+    ("logos_blockchain_Blocks_entry_t.value@size", sizeof(logos_blockchain_Blocks_entry_t_value)),
+    ("logos_blockchain_Blocks_entry_AR_Block_t", sizeof(logos_blockchain_Blocks_entry_AR_Block_t)),
+    ("logos_blockchain_Blocks_entry_AR_Block_t@align", alignof(logos_blockchain_Blocks_entry_AR_Block_t)),
+    ("logos_blockchain_Blocks_entry_AR_Block_t.block", offsetOf(logos_blockchain_Blocks_entry_AR_Block_t, m0)),
+    ("logos_blockchain_Blocks_entry_AR_Block_t.kind", offsetOf(logos_blockchain_Blocks_entry_AR_Block_t, m1)),
+    ("logos_blockchain_Blocks_entry_AR_Unmapped_t", sizeof(logos_blockchain_Blocks_entry_AR_Unmapped_t)),
+    ("logos_blockchain_Blocks_entry_AR_Unmapped_t@align", alignof(logos_blockchain_Blocks_entry_AR_Unmapped_t)),
+    ("logos_blockchain_Blocks_entry_AR_Unmapped_t.kind", offsetOf(logos_blockchain_Blocks_entry_AR_Unmapped_t, m0)),
+    ("logos_blockchain_Blocks_entry_AR_Unmapped_t.slot", offsetOf(logos_blockchain_Blocks_entry_AR_Unmapped_t, m1)),
+    ("logos_blockchain_Blocks_response_t", sizeof(logos_blockchain_Blocks_response_t)),
+    ("logos_blockchain_Blocks_response_t@align", alignof(logos_blockchain_Blocks_response_t)),
+    ("logos_blockchain_Blocks_response_t.kind", offsetOf(logos_blockchain_Blocks_response_t, kind)),
+    ("logos_blockchain_Blocks_response_t.value", offsetOf(logos_blockchain_Blocks_response_t, value)),
+    ("logos_blockchain_Blocks_response_t.value@size", sizeof(logos_blockchain_Blocks_response_t_value)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t", sizeof(logos_blockchain_Blocks_response_AR_Ok_t)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t@align", alignof(logos_blockchain_Blocks_response_AR_Ok_t)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t.blocks", offsetOf(logos_blockchain_Blocks_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t.blocks_count", offsetOf(logos_blockchain_Blocks_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t.lib_slot", offsetOf(logos_blockchain_Blocks_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t.has_next_slot", offsetOf(logos_blockchain_Blocks_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t.next_slot", offsetOf(logos_blockchain_Blocks_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Blocks_response_AR_Ok_t.status", offsetOf(logos_blockchain_Blocks_response_AR_Ok_t, m5)),
+    ("logos_blockchain_Blocks_response_AR_Unavailable_t", sizeof(logos_blockchain_Blocks_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blocks_response_AR_Unavailable_t@align", alignof(logos_blockchain_Blocks_response_AR_Unavailable_t)),
+    ("logos_blockchain_Blocks_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Blocks_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Blocks_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Blocks_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Blocks_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Blocks_response_AR_Unavailable_t, m2)),
     ("logos_blockchain_Chain_progress_event_t", sizeof(logos_blockchain_Chain_progress_event_t)),
     ("logos_blockchain_Chain_progress_event_t@align", alignof(logos_blockchain_Chain_progress_event_t)),
     ("logos_blockchain_Chain_progress_event_t.header_id", offsetOf(logos_blockchain_Chain_progress_event_t, m0)),
@@ -1111,6 +11817,105 @@ proc blockchainModuleLayout*(): seq[(string, int)] =
     ("logos_blockchain_Chain_progress_event_t.tip", offsetOf(logos_blockchain_Chain_progress_event_t, m5)),
     ("logos_blockchain_Chain_progress_event_t.tip_slot", offsetOf(logos_blockchain_Chain_progress_event_t, m6)),
     ("logos_blockchain_Chain_progress_event_t.transactions", offsetOf(logos_blockchain_Chain_progress_event_t, m7)),
+    ("logos_blockchain_Channel_config_op_t", sizeof(logos_blockchain_Channel_config_op_t)),
+    ("logos_blockchain_Channel_config_op_t@align", alignof(logos_blockchain_Channel_config_op_t)),
+    ("logos_blockchain_Channel_config_op_t.channel_id", offsetOf(logos_blockchain_Channel_config_op_t, m0)),
+    ("logos_blockchain_Channel_config_op_t.configuration_threshold", offsetOf(logos_blockchain_Channel_config_op_t, m1)),
+    ("logos_blockchain_Channel_config_op_t.keys", offsetOf(logos_blockchain_Channel_config_op_t, m2)),
+    ("logos_blockchain_Channel_config_op_t.keys_count", offsetOf(logos_blockchain_Channel_config_op_t, m3)),
+    ("logos_blockchain_Channel_config_op_t.kind", offsetOf(logos_blockchain_Channel_config_op_t, m4)),
+    ("logos_blockchain_Channel_config_op_t.parent", offsetOf(logos_blockchain_Channel_config_op_t, m5)),
+    ("logos_blockchain_Channel_config_op_t.posting_timeframe", offsetOf(logos_blockchain_Channel_config_op_t, m6)),
+    ("logos_blockchain_Channel_config_op_t.posting_timeout", offsetOf(logos_blockchain_Channel_config_op_t, m7)),
+    ("logos_blockchain_Channel_config_op_t.transfer_threshold", offsetOf(logos_blockchain_Channel_config_op_t, m8)),
+    ("logos_blockchain_Channel_deposit_op_t", sizeof(logos_blockchain_Channel_deposit_op_t)),
+    ("logos_blockchain_Channel_deposit_op_t@align", alignof(logos_blockchain_Channel_deposit_op_t)),
+    ("logos_blockchain_Channel_deposit_op_t.channel_id", offsetOf(logos_blockchain_Channel_deposit_op_t, m0)),
+    ("logos_blockchain_Channel_deposit_op_t.inputs", offsetOf(logos_blockchain_Channel_deposit_op_t, m1)),
+    ("logos_blockchain_Channel_deposit_op_t.inputs_count", offsetOf(logos_blockchain_Channel_deposit_op_t, m2)),
+    ("logos_blockchain_Channel_deposit_op_t.kind", offsetOf(logos_blockchain_Channel_deposit_op_t, m3)),
+    ("logos_blockchain_Channel_deposit_op_t.metadata", offsetOf(logos_blockchain_Channel_deposit_op_t, m4)),
+    ("logos_blockchain_Channel_deposit_op_t.metadata_len", offsetOf(logos_blockchain_Channel_deposit_op_t, m5)),
+    ("logos_blockchain_Channel_inscribe_op_t", sizeof(logos_blockchain_Channel_inscribe_op_t)),
+    ("logos_blockchain_Channel_inscribe_op_t@align", alignof(logos_blockchain_Channel_inscribe_op_t)),
+    ("logos_blockchain_Channel_inscribe_op_t.channel_id", offsetOf(logos_blockchain_Channel_inscribe_op_t, m0)),
+    ("logos_blockchain_Channel_inscribe_op_t.inscription", offsetOf(logos_blockchain_Channel_inscribe_op_t, m1)),
+    ("logos_blockchain_Channel_inscribe_op_t.inscription_len", offsetOf(logos_blockchain_Channel_inscribe_op_t, m2)),
+    ("logos_blockchain_Channel_inscribe_op_t.kind", offsetOf(logos_blockchain_Channel_inscribe_op_t, m3)),
+    ("logos_blockchain_Channel_inscribe_op_t.parent", offsetOf(logos_blockchain_Channel_inscribe_op_t, m4)),
+    ("logos_blockchain_Channel_inscribe_op_t.signer", offsetOf(logos_blockchain_Channel_inscribe_op_t, m5)),
+    ("logos_blockchain_Channel_multi_sig_proof_t", sizeof(logos_blockchain_Channel_multi_sig_proof_t)),
+    ("logos_blockchain_Channel_multi_sig_proof_t@align", alignof(logos_blockchain_Channel_multi_sig_proof_t)),
+    ("logos_blockchain_Channel_multi_sig_proof_t.kind", offsetOf(logos_blockchain_Channel_multi_sig_proof_t, m0)),
+    ("logos_blockchain_Channel_multi_sig_proof_t.signatures", offsetOf(logos_blockchain_Channel_multi_sig_proof_t, m1)),
+    ("logos_blockchain_Channel_multi_sig_proof_t.signatures_count", offsetOf(logos_blockchain_Channel_multi_sig_proof_t, m2)),
+    ("logos_blockchain_Channel_signature_t", sizeof(logos_blockchain_Channel_signature_t)),
+    ("logos_blockchain_Channel_signature_t@align", alignof(logos_blockchain_Channel_signature_t)),
+    ("logos_blockchain_Channel_signature_t.key_index", offsetOf(logos_blockchain_Channel_signature_t, m0)),
+    ("logos_blockchain_Channel_signature_t.signature", offsetOf(logos_blockchain_Channel_signature_t, m1)),
+    ("logos_blockchain_Channel_state_response_t", sizeof(logos_blockchain_Channel_state_response_t)),
+    ("logos_blockchain_Channel_state_response_t@align", alignof(logos_blockchain_Channel_state_response_t)),
+    ("logos_blockchain_Channel_state_response_t.kind", offsetOf(logos_blockchain_Channel_state_response_t, kind)),
+    ("logos_blockchain_Channel_state_response_t.value", offsetOf(logos_blockchain_Channel_state_response_t, value)),
+    ("logos_blockchain_Channel_state_response_t.value@size", sizeof(logos_blockchain_Channel_state_response_t_value)),
+    ("logos_blockchain_Channel_state_response_AR_Not_found_t", sizeof(logos_blockchain_Channel_state_response_AR_Not_found_t)),
+    ("logos_blockchain_Channel_state_response_AR_Not_found_t@align", alignof(logos_blockchain_Channel_state_response_AR_Not_found_t)),
+    ("logos_blockchain_Channel_state_response_AR_Not_found_t.status", offsetOf(logos_blockchain_Channel_state_response_AR_Not_found_t, m0)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t", sizeof(logos_blockchain_Channel_state_response_AR_Ok_t)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t@align", alignof(logos_blockchain_Channel_state_response_AR_Ok_t)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.accredited_keys", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.accredited_keys_count", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.config_tip_hash", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.configuration_threshold", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.posting_timeframe", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.posting_timeout", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m5)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.status", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m6)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.tip_message", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m7)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.tip_sequencer", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m8)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.tip_sequencer_starting_slot", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m9)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.tip_slot", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m10)),
+    ("logos_blockchain_Channel_state_response_AR_Ok_t.transfer_threshold", offsetOf(logos_blockchain_Channel_state_response_AR_Ok_t, m11)),
+    ("logos_blockchain_Channel_state_response_AR_Unavailable_t", sizeof(logos_blockchain_Channel_state_response_AR_Unavailable_t)),
+    ("logos_blockchain_Channel_state_response_AR_Unavailable_t@align", alignof(logos_blockchain_Channel_state_response_AR_Unavailable_t)),
+    ("logos_blockchain_Channel_state_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Channel_state_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Channel_state_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Channel_state_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Channel_state_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Channel_state_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Channel_transfer_op_t", sizeof(logos_blockchain_Channel_transfer_op_t)),
+    ("logos_blockchain_Channel_transfer_op_t@align", alignof(logos_blockchain_Channel_transfer_op_t)),
+    ("logos_blockchain_Channel_transfer_op_t.channel_id", offsetOf(logos_blockchain_Channel_transfer_op_t, m0)),
+    ("logos_blockchain_Channel_transfer_op_t.inputs", offsetOf(logos_blockchain_Channel_transfer_op_t, m1)),
+    ("logos_blockchain_Channel_transfer_op_t.inputs_count", offsetOf(logos_blockchain_Channel_transfer_op_t, m2)),
+    ("logos_blockchain_Channel_transfer_op_t.kind", offsetOf(logos_blockchain_Channel_transfer_op_t, m3)),
+    ("logos_blockchain_Channel_transfer_op_t.outputs", offsetOf(logos_blockchain_Channel_transfer_op_t, m4)),
+    ("logos_blockchain_Channel_transfer_op_t.outputs_count", offsetOf(logos_blockchain_Channel_transfer_op_t, m5)),
+    ("logos_blockchain_Channel_withdraw_op_t", sizeof(logos_blockchain_Channel_withdraw_op_t)),
+    ("logos_blockchain_Channel_withdraw_op_t@align", alignof(logos_blockchain_Channel_withdraw_op_t)),
+    ("logos_blockchain_Channel_withdraw_op_t.channel_id", offsetOf(logos_blockchain_Channel_withdraw_op_t, m0)),
+    ("logos_blockchain_Channel_withdraw_op_t.inputs", offsetOf(logos_blockchain_Channel_withdraw_op_t, m1)),
+    ("logos_blockchain_Channel_withdraw_op_t.inputs_count", offsetOf(logos_blockchain_Channel_withdraw_op_t, m2)),
+    ("logos_blockchain_Channel_withdraw_op_t.kind", offsetOf(logos_blockchain_Channel_withdraw_op_t, m3)),
+    ("logos_blockchain_Claimable_voucher_t", sizeof(logos_blockchain_Claimable_voucher_t)),
+    ("logos_blockchain_Claimable_voucher_t@align", alignof(logos_blockchain_Claimable_voucher_t)),
+    ("logos_blockchain_Claimable_voucher_t.commitment", offsetOf(logos_blockchain_Claimable_voucher_t, m0)),
+    ("logos_blockchain_Claimable_voucher_t.nullifier", offsetOf(logos_blockchain_Claimable_voucher_t, m1)),
+    ("logos_blockchain_Claimable_vouchers_response_t", sizeof(logos_blockchain_Claimable_vouchers_response_t)),
+    ("logos_blockchain_Claimable_vouchers_response_t@align", alignof(logos_blockchain_Claimable_vouchers_response_t)),
+    ("logos_blockchain_Claimable_vouchers_response_t.kind", offsetOf(logos_blockchain_Claimable_vouchers_response_t, kind)),
+    ("logos_blockchain_Claimable_vouchers_response_t.value", offsetOf(logos_blockchain_Claimable_vouchers_response_t, value)),
+    ("logos_blockchain_Claimable_vouchers_response_t.value@size", sizeof(logos_blockchain_Claimable_vouchers_response_t_value)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t", sizeof(logos_blockchain_Claimable_vouchers_response_AR_Ok_t)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t@align", alignof(logos_blockchain_Claimable_vouchers_response_AR_Ok_t)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t.reward_amount", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t.status", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t.tip", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t.total_claimable", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t.vouchers", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Ok_t.vouchers_count", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Ok_t, m5)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t", sizeof(logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t@align", alignof(logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Claimable_vouchers_response_AR_Unavailable_t, m2)),
     ("logos_blockchain_Cryptarchia_info_response_t", sizeof(logos_blockchain_Cryptarchia_info_response_t)),
     ("logos_blockchain_Cryptarchia_info_response_t@align", alignof(logos_blockchain_Cryptarchia_info_response_t)),
     ("logos_blockchain_Cryptarchia_info_response_t.kind", offsetOf(logos_blockchain_Cryptarchia_info_response_t, kind)),
@@ -1132,9 +11937,149 @@ proc blockchainModuleLayout*(): seq[(string, int)] =
     ("logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t, m0)),
     ("logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t, m1)),
     ("logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Cryptarchia_info_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Declaration_state_t", sizeof(logos_blockchain_Declaration_state_t)),
+    ("logos_blockchain_Declaration_state_t@align", alignof(logos_blockchain_Declaration_state_t)),
+    ("logos_blockchain_Declaration_state_t.kind", offsetOf(logos_blockchain_Declaration_state_t, kind)),
+    ("logos_blockchain_Deployment_info_response_t", sizeof(logos_blockchain_Deployment_info_response_t)),
+    ("logos_blockchain_Deployment_info_response_t@align", alignof(logos_blockchain_Deployment_info_response_t)),
+    ("logos_blockchain_Deployment_info_response_t.kind", offsetOf(logos_blockchain_Deployment_info_response_t, kind)),
+    ("logos_blockchain_Deployment_info_response_t.value", offsetOf(logos_blockchain_Deployment_info_response_t, value)),
+    ("logos_blockchain_Deployment_info_response_t.value@size", sizeof(logos_blockchain_Deployment_info_response_t_value)),
+    ("logos_blockchain_Deployment_info_response_AR_Ok_t", sizeof(logos_blockchain_Deployment_info_response_AR_Ok_t)),
+    ("logos_blockchain_Deployment_info_response_AR_Ok_t@align", alignof(logos_blockchain_Deployment_info_response_AR_Ok_t)),
+    ("logos_blockchain_Deployment_info_response_AR_Ok_t.chain_id", offsetOf(logos_blockchain_Deployment_info_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Deployment_info_response_AR_Ok_t.genesis_time", offsetOf(logos_blockchain_Deployment_info_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Deployment_info_response_AR_Ok_t.node_version", offsetOf(logos_blockchain_Deployment_info_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Deployment_info_response_AR_Ok_t.protocol_names", offsetOf(logos_blockchain_Deployment_info_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Deployment_info_response_AR_Ok_t.status", offsetOf(logos_blockchain_Deployment_info_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Deployment_info_response_AR_Unavailable_t", sizeof(logos_blockchain_Deployment_info_response_AR_Unavailable_t)),
+    ("logos_blockchain_Deployment_info_response_AR_Unavailable_t@align", alignof(logos_blockchain_Deployment_info_response_AR_Unavailable_t)),
+    ("logos_blockchain_Deployment_info_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Deployment_info_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Deployment_info_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Deployment_info_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Deployment_info_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Deployment_info_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Deposit_t", sizeof(logos_blockchain_Deposit_t)),
+    ("logos_blockchain_Deposit_t@align", alignof(logos_blockchain_Deposit_t)),
+    ("logos_blockchain_Deposit_t.amount", offsetOf(logos_blockchain_Deposit_t, m0)),
+    ("logos_blockchain_Deposit_t.channel_id", offsetOf(logos_blockchain_Deposit_t, m1)),
+    ("logos_blockchain_Deposit_t.kind", offsetOf(logos_blockchain_Deposit_t, m2)),
+    ("logos_blockchain_Deposit_t.metadata", offsetOf(logos_blockchain_Deposit_t, m3)),
+    ("logos_blockchain_Deposit_t.metadata_len", offsetOf(logos_blockchain_Deposit_t, m4)),
+    ("logos_blockchain_Deposit_t.notes", offsetOf(logos_blockchain_Deposit_t, m5)),
+    ("logos_blockchain_Deposit_t.notes_count", offsetOf(logos_blockchain_Deposit_t, m6)),
+    ("logos_blockchain_Deposit_t.op_id", offsetOf(logos_blockchain_Deposit_t, m7)),
+    ("logos_blockchain_Deposit_t.tx_hash", offsetOf(logos_blockchain_Deposit_t, m8)),
+    ("logos_blockchain_Deposit_note_t", sizeof(logos_blockchain_Deposit_note_t)),
+    ("logos_blockchain_Deposit_note_t@align", alignof(logos_blockchain_Deposit_note_t)),
+    ("logos_blockchain_Deposit_note_t.note_id", offsetOf(logos_blockchain_Deposit_note_t, m0)),
+    ("logos_blockchain_Deposit_note_t.public_key", offsetOf(logos_blockchain_Deposit_note_t, m1)),
+    ("logos_blockchain_Deposit_note_t.value", offsetOf(logos_blockchain_Deposit_note_t, m2)),
+    ("logos_blockchain_Ed25519_proof_t", sizeof(logos_blockchain_Ed25519_proof_t)),
+    ("logos_blockchain_Ed25519_proof_t@align", alignof(logos_blockchain_Ed25519_proof_t)),
+    ("logos_blockchain_Ed25519_proof_t.kind", offsetOf(logos_blockchain_Ed25519_proof_t, m0)),
+    ("logos_blockchain_Ed25519_proof_t.signature", offsetOf(logos_blockchain_Ed25519_proof_t, m1)),
+    ("logos_blockchain_Era_timing_t", sizeof(logos_blockchain_Era_timing_t)),
+    ("logos_blockchain_Era_timing_t@align", alignof(logos_blockchain_Era_timing_t)),
+    ("logos_blockchain_Era_timing_t.first_epoch", offsetOf(logos_blockchain_Era_timing_t, m0)),
+    ("logos_blockchain_Era_timing_t.slot_duration_ms", offsetOf(logos_blockchain_Era_timing_t, m1)),
+    ("logos_blockchain_Era_timing_t.slots_per_epoch", offsetOf(logos_blockchain_Era_timing_t, m2)),
+    ("logos_blockchain_Fork_digest_response_t", sizeof(logos_blockchain_Fork_digest_response_t)),
+    ("logos_blockchain_Fork_digest_response_t@align", alignof(logos_blockchain_Fork_digest_response_t)),
+    ("logos_blockchain_Fork_digest_response_t.kind", offsetOf(logos_blockchain_Fork_digest_response_t, kind)),
+    ("logos_blockchain_Fork_digest_response_t.value", offsetOf(logos_blockchain_Fork_digest_response_t, value)),
+    ("logos_blockchain_Fork_digest_response_t.value@size", sizeof(logos_blockchain_Fork_digest_response_t_value)),
+    ("logos_blockchain_Fork_digest_response_AR_Ok_t", sizeof(logos_blockchain_Fork_digest_response_AR_Ok_t)),
+    ("logos_blockchain_Fork_digest_response_AR_Ok_t@align", alignof(logos_blockchain_Fork_digest_response_AR_Ok_t)),
+    ("logos_blockchain_Fork_digest_response_AR_Ok_t.fork_digest", offsetOf(logos_blockchain_Fork_digest_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Fork_digest_response_AR_Ok_t.status", offsetOf(logos_blockchain_Fork_digest_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Fork_digest_response_AR_Unavailable_t", sizeof(logos_blockchain_Fork_digest_response_AR_Unavailable_t)),
+    ("logos_blockchain_Fork_digest_response_AR_Unavailable_t@align", alignof(logos_blockchain_Fork_digest_response_AR_Unavailable_t)),
+    ("logos_blockchain_Fork_digest_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Fork_digest_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Fork_digest_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Fork_digest_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Fork_digest_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Fork_digest_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Groth16_proof_t", sizeof(logos_blockchain_Groth16_proof_t)),
+    ("logos_blockchain_Groth16_proof_t@align", alignof(logos_blockchain_Groth16_proof_t)),
+    ("logos_blockchain_Groth16_proof_t.pi_a", offsetOf(logos_blockchain_Groth16_proof_t, m0)),
+    ("logos_blockchain_Groth16_proof_t.pi_b", offsetOf(logos_blockchain_Groth16_proof_t, m1)),
+    ("logos_blockchain_Groth16_proof_t.pi_c", offsetOf(logos_blockchain_Groth16_proof_t, m2)),
+    ("logos_blockchain_Hash_t", sizeof(logos_blockchain_Hash_t)),
+    ("logos_blockchain_Hash_t@align", alignof(logos_blockchain_Hash_t)),
+    ("logos_blockchain_Hash_t.data", offsetOf(logos_blockchain_Hash_t, m0)),
+    ("logos_blockchain_Header_t", sizeof(logos_blockchain_Header_t)),
+    ("logos_blockchain_Header_t@align", alignof(logos_blockchain_Header_t)),
+    ("logos_blockchain_Header_t.body_root", offsetOf(logos_blockchain_Header_t, m0)),
+    ("logos_blockchain_Header_t.leader_proof", offsetOf(logos_blockchain_Header_t, m1)),
+    ("logos_blockchain_Header_t.parent", offsetOf(logos_blockchain_Header_t, m2)),
+    ("logos_blockchain_Header_t.slot", offsetOf(logos_blockchain_Header_t, m3)),
     ("logos_blockchain_Header_id_t", sizeof(logos_blockchain_Header_id_t)),
     ("logos_blockchain_Header_id_t@align", alignof(logos_blockchain_Header_id_t)),
     ("logos_blockchain_Header_id_t.data", offsetOf(logos_blockchain_Header_id_t, m0)),
+    ("logos_blockchain_Key_t", sizeof(logos_blockchain_Key_t)),
+    ("logos_blockchain_Key_t@align", alignof(logos_blockchain_Key_t)),
+    ("logos_blockchain_Key_t.data", offsetOf(logos_blockchain_Key_t, m0)),
+    ("logos_blockchain_Known_addresses_response_t", sizeof(logos_blockchain_Known_addresses_response_t)),
+    ("logos_blockchain_Known_addresses_response_t@align", alignof(logos_blockchain_Known_addresses_response_t)),
+    ("logos_blockchain_Known_addresses_response_t.kind", offsetOf(logos_blockchain_Known_addresses_response_t, kind)),
+    ("logos_blockchain_Known_addresses_response_t.value", offsetOf(logos_blockchain_Known_addresses_response_t, value)),
+    ("logos_blockchain_Known_addresses_response_t.value@size", sizeof(logos_blockchain_Known_addresses_response_t_value)),
+    ("logos_blockchain_Known_addresses_response_AR_Ok_t", sizeof(logos_blockchain_Known_addresses_response_AR_Ok_t)),
+    ("logos_blockchain_Known_addresses_response_AR_Ok_t@align", alignof(logos_blockchain_Known_addresses_response_AR_Ok_t)),
+    ("logos_blockchain_Known_addresses_response_AR_Ok_t.addresses", offsetOf(logos_blockchain_Known_addresses_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Known_addresses_response_AR_Ok_t.addresses_count", offsetOf(logos_blockchain_Known_addresses_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Known_addresses_response_AR_Ok_t.status", offsetOf(logos_blockchain_Known_addresses_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Known_addresses_response_AR_Unavailable_t", sizeof(logos_blockchain_Known_addresses_response_AR_Unavailable_t)),
+    ("logos_blockchain_Known_addresses_response_AR_Unavailable_t@align", alignof(logos_blockchain_Known_addresses_response_AR_Unavailable_t)),
+    ("logos_blockchain_Known_addresses_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Known_addresses_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Known_addresses_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Known_addresses_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Known_addresses_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Known_addresses_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Leader_aged_note_t", sizeof(logos_blockchain_Leader_aged_note_t)),
+    ("logos_blockchain_Leader_aged_note_t@align", alignof(logos_blockchain_Leader_aged_note_t)),
+    ("logos_blockchain_Leader_aged_note_t.id", offsetOf(logos_blockchain_Leader_aged_note_t, m0)),
+    ("logos_blockchain_Leader_aged_note_t.public_key", offsetOf(logos_blockchain_Leader_aged_note_t, m1)),
+    ("logos_blockchain_Leader_aged_note_t.value", offsetOf(logos_blockchain_Leader_aged_note_t, m2)),
+    ("logos_blockchain_Leader_aged_notes_response_t", sizeof(logos_blockchain_Leader_aged_notes_response_t)),
+    ("logos_blockchain_Leader_aged_notes_response_t@align", alignof(logos_blockchain_Leader_aged_notes_response_t)),
+    ("logos_blockchain_Leader_aged_notes_response_t.kind", offsetOf(logos_blockchain_Leader_aged_notes_response_t, kind)),
+    ("logos_blockchain_Leader_aged_notes_response_t.value", offsetOf(logos_blockchain_Leader_aged_notes_response_t, value)),
+    ("logos_blockchain_Leader_aged_notes_response_t.value@size", sizeof(logos_blockchain_Leader_aged_notes_response_t_value)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Ok_t", sizeof(logos_blockchain_Leader_aged_notes_response_AR_Ok_t)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Ok_t@align", alignof(logos_blockchain_Leader_aged_notes_response_AR_Ok_t)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Ok_t.notes", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Ok_t.notes_count", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Ok_t.status", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Ok_t.tip", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Ok_t.total_value", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t", sizeof(logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t@align", alignof(logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Leader_aged_notes_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Leader_claim_op_t", sizeof(logos_blockchain_Leader_claim_op_t)),
+    ("logos_blockchain_Leader_claim_op_t@align", alignof(logos_blockchain_Leader_claim_op_t)),
+    ("logos_blockchain_Leader_claim_op_t.kind", offsetOf(logos_blockchain_Leader_claim_op_t, m0)),
+    ("logos_blockchain_Leader_claim_op_t.public_key", offsetOf(logos_blockchain_Leader_claim_op_t, m1)),
+    ("logos_blockchain_Leader_claim_op_t.rewards_root", offsetOf(logos_blockchain_Leader_claim_op_t, m2)),
+    ("logos_blockchain_Leader_claim_op_t.voucher_nullifier", offsetOf(logos_blockchain_Leader_claim_op_t, m3)),
+    ("logos_blockchain_Leader_claim_proof_t", sizeof(logos_blockchain_Leader_claim_proof_t)),
+    ("logos_blockchain_Leader_claim_proof_t@align", alignof(logos_blockchain_Leader_claim_proof_t)),
+    ("logos_blockchain_Leader_claim_proof_t.kind", offsetOf(logos_blockchain_Leader_claim_proof_t, m0)),
+    ("logos_blockchain_Leader_claim_proof_t.proof", offsetOf(logos_blockchain_Leader_claim_proof_t, m1)),
+    ("logos_blockchain_Leader_proof_t", sizeof(logos_blockchain_Leader_proof_t)),
+    ("logos_blockchain_Leader_proof_t@align", alignof(logos_blockchain_Leader_proof_t)),
+    ("logos_blockchain_Leader_proof_t.entropy_contribution", offsetOf(logos_blockchain_Leader_proof_t, m0)),
+    ("logos_blockchain_Leader_proof_t.leader_key", offsetOf(logos_blockchain_Leader_proof_t, m1)),
+    ("logos_blockchain_Leader_proof_t.proof", offsetOf(logos_blockchain_Leader_proof_t, m2)),
+    ("logos_blockchain_Leader_proof_t.voucher_cm", offsetOf(logos_blockchain_Leader_proof_t, m3)),
+    ("logos_blockchain_Leader_reward_claimed_t", sizeof(logos_blockchain_Leader_reward_claimed_t)),
+    ("logos_blockchain_Leader_reward_claimed_t@align", alignof(logos_blockchain_Leader_reward_claimed_t)),
+    ("logos_blockchain_Leader_reward_claimed_t.kind", offsetOf(logos_blockchain_Leader_reward_claimed_t, m0)),
+    ("logos_blockchain_Leader_reward_claimed_t.op_id", offsetOf(logos_blockchain_Leader_reward_claimed_t, m1)),
+    ("logos_blockchain_Leader_reward_claimed_t.tx_hash", offsetOf(logos_blockchain_Leader_reward_claimed_t, m2)),
+    ("logos_blockchain_Leader_reward_claimed_t.utxo", offsetOf(logos_blockchain_Leader_reward_claimed_t, m3)),
+    ("logos_blockchain_Leader_reward_claimed_t.voucher_nullifier", offsetOf(logos_blockchain_Leader_reward_claimed_t, m4)),
+    ("logos_blockchain_Lib_event_t", sizeof(logos_blockchain_Lib_event_t)),
+    ("logos_blockchain_Lib_event_t@align", alignof(logos_blockchain_Lib_event_t)),
+    ("logos_blockchain_Lib_event_t.header_id", offsetOf(logos_blockchain_Lib_event_t, m0)),
+    ("logos_blockchain_Lib_event_t.height", offsetOf(logos_blockchain_Lib_event_t, m1)),
     ("logos_blockchain_Network_info_response_t", sizeof(logos_blockchain_Network_info_response_t)),
     ("logos_blockchain_Network_info_response_t@align", alignof(logos_blockchain_Network_info_response_t)),
     ("logos_blockchain_Network_info_response_t.kind", offsetOf(logos_blockchain_Network_info_response_t, kind)),
@@ -1152,6 +12097,16 @@ proc blockchainModuleLayout*(): seq[(string, int)] =
     ("logos_blockchain_Network_info_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Network_info_response_AR_Unavailable_t, m0)),
     ("logos_blockchain_Network_info_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Network_info_response_AR_Unavailable_t, m1)),
     ("logos_blockchain_Network_info_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Network_info_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_New_block_event_t", sizeof(logos_blockchain_New_block_event_t)),
+    ("logos_blockchain_New_block_event_t@align", alignof(logos_blockchain_New_block_event_t)),
+    ("logos_blockchain_New_block_event_t.header_id", offsetOf(logos_blockchain_New_block_event_t, m0)),
+    ("logos_blockchain_New_block_event_t.parent_id", offsetOf(logos_blockchain_New_block_event_t, m1)),
+    ("logos_blockchain_New_block_event_t.slot", offsetOf(logos_blockchain_New_block_event_t, m2)),
+    ("logos_blockchain_New_block_event_t.transactions", offsetOf(logos_blockchain_New_block_event_t, m3)),
+    ("logos_blockchain_New_block_event_t.transactions_count", offsetOf(logos_blockchain_New_block_event_t, m4)),
+    ("logos_blockchain_No_proof_t", sizeof(logos_blockchain_No_proof_t)),
+    ("logos_blockchain_No_proof_t@align", alignof(logos_blockchain_No_proof_t)),
+    ("logos_blockchain_No_proof_t.kind", offsetOf(logos_blockchain_No_proof_t, m0)),
     ("logos_blockchain_Node_info_response_t", sizeof(logos_blockchain_Node_info_response_t)),
     ("logos_blockchain_Node_info_response_t@align", alignof(logos_blockchain_Node_info_response_t)),
     ("logos_blockchain_Node_info_response_t.kind", offsetOf(logos_blockchain_Node_info_response_t, kind)),
@@ -1169,6 +12124,256 @@ proc blockchainModuleLayout*(): seq[(string, int)] =
     ("logos_blockchain_Node_info_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Node_info_response_AR_Unavailable_t, m0)),
     ("logos_blockchain_Node_info_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Node_info_response_AR_Unavailable_t, m1)),
     ("logos_blockchain_Node_info_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Node_info_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Note_t", sizeof(logos_blockchain_Note_t)),
+    ("logos_blockchain_Note_t@align", alignof(logos_blockchain_Note_t)),
+    ("logos_blockchain_Note_t.public_key", offsetOf(logos_blockchain_Note_t, m0)),
+    ("logos_blockchain_Note_t.value", offsetOf(logos_blockchain_Note_t, m1)),
+    ("logos_blockchain_Note_id_t", sizeof(logos_blockchain_Note_id_t)),
+    ("logos_blockchain_Note_id_t@align", alignof(logos_blockchain_Note_id_t)),
+    ("logos_blockchain_Note_id_t.data", offsetOf(logos_blockchain_Note_id_t, m0)),
+    ("logos_blockchain_Op_t", sizeof(logos_blockchain_Op_t)),
+    ("logos_blockchain_Op_t@align", alignof(logos_blockchain_Op_t)),
+    ("logos_blockchain_Op_t.kind", offsetOf(logos_blockchain_Op_t, kind)),
+    ("logos_blockchain_Op_t.value", offsetOf(logos_blockchain_Op_t, value)),
+    ("logos_blockchain_Op_t.value@size", sizeof(logos_blockchain_Op_t_value)),
+    ("logos_blockchain_Op_proof_t", sizeof(logos_blockchain_Op_proof_t)),
+    ("logos_blockchain_Op_proof_t@align", alignof(logos_blockchain_Op_proof_t)),
+    ("logos_blockchain_Op_proof_t.kind", offsetOf(logos_blockchain_Op_proof_t, kind)),
+    ("logos_blockchain_Op_proof_t.value", offsetOf(logos_blockchain_Op_proof_t, value)),
+    ("logos_blockchain_Op_proof_t.value@size", sizeof(logos_blockchain_Op_proof_t_value)),
+    ("logos_blockchain_Open_metrics_response_t", sizeof(logos_blockchain_Open_metrics_response_t)),
+    ("logos_blockchain_Open_metrics_response_t@align", alignof(logos_blockchain_Open_metrics_response_t)),
+    ("logos_blockchain_Open_metrics_response_t.kind", offsetOf(logos_blockchain_Open_metrics_response_t, kind)),
+    ("logos_blockchain_Open_metrics_response_t.value", offsetOf(logos_blockchain_Open_metrics_response_t, value)),
+    ("logos_blockchain_Open_metrics_response_t.value@size", sizeof(logos_blockchain_Open_metrics_response_t_value)),
+    ("logos_blockchain_Open_metrics_response_AR_Ok_t", sizeof(logos_blockchain_Open_metrics_response_AR_Ok_t)),
+    ("logos_blockchain_Open_metrics_response_AR_Ok_t@align", alignof(logos_blockchain_Open_metrics_response_AR_Ok_t)),
+    ("logos_blockchain_Open_metrics_response_AR_Ok_t.status", offsetOf(logos_blockchain_Open_metrics_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Open_metrics_response_AR_Ok_t.text", offsetOf(logos_blockchain_Open_metrics_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Open_metrics_response_AR_Unavailable_t", sizeof(logos_blockchain_Open_metrics_response_AR_Unavailable_t)),
+    ("logos_blockchain_Open_metrics_response_AR_Unavailable_t@align", alignof(logos_blockchain_Open_metrics_response_AR_Unavailable_t)),
+    ("logos_blockchain_Open_metrics_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Open_metrics_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Open_metrics_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Open_metrics_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Open_metrics_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Open_metrics_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Participation_data_response_t", sizeof(logos_blockchain_Participation_data_response_t)),
+    ("logos_blockchain_Participation_data_response_t@align", alignof(logos_blockchain_Participation_data_response_t)),
+    ("logos_blockchain_Participation_data_response_t.kind", offsetOf(logos_blockchain_Participation_data_response_t, kind)),
+    ("logos_blockchain_Participation_data_response_t.value", offsetOf(logos_blockchain_Participation_data_response_t, value)),
+    ("logos_blockchain_Participation_data_response_t.value@size", sizeof(logos_blockchain_Participation_data_response_t_value)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t", sizeof(logos_blockchain_Participation_data_response_AR_Ok_t)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t@align", alignof(logos_blockchain_Participation_data_response_AR_Ok_t)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t.has_blend", offsetOf(logos_blockchain_Participation_data_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t.blend", offsetOf(logos_blockchain_Participation_data_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t.leader_funding_key", offsetOf(logos_blockchain_Participation_data_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t.sdp_funding_key", offsetOf(logos_blockchain_Participation_data_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t.stake_key", offsetOf(logos_blockchain_Participation_data_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Participation_data_response_AR_Ok_t.status", offsetOf(logos_blockchain_Participation_data_response_AR_Ok_t, m5)),
+    ("logos_blockchain_Participation_data_response_AR_Unavailable_t", sizeof(logos_blockchain_Participation_data_response_AR_Unavailable_t)),
+    ("logos_blockchain_Participation_data_response_AR_Unavailable_t@align", alignof(logos_blockchain_Participation_data_response_AR_Unavailable_t)),
+    ("logos_blockchain_Participation_data_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Participation_data_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Participation_data_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Participation_data_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Participation_data_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Participation_data_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Pow_auto_claim_t", sizeof(logos_blockchain_Pow_auto_claim_t)),
+    ("logos_blockchain_Pow_auto_claim_t@align", alignof(logos_blockchain_Pow_auto_claim_t)),
+    ("logos_blockchain_Pow_auto_claim_t.armed", offsetOf(logos_blockchain_Pow_auto_claim_t, m0)),
+    ("logos_blockchain_Pow_auto_claim_t.targets", offsetOf(logos_blockchain_Pow_auto_claim_t, m1)),
+    ("logos_blockchain_Pow_auto_claim_t.targets_count", offsetOf(logos_blockchain_Pow_auto_claim_t, m2)),
+    ("logos_blockchain_Pow_auto_claim_t.tick", offsetOf(logos_blockchain_Pow_auto_claim_t, m3)),
+    ("logos_blockchain_Pow_auto_claim_t.tick_unit", offsetOf(logos_blockchain_Pow_auto_claim_t, m4)),
+    ("logos_blockchain_Pow_claim_op_t", sizeof(logos_blockchain_Pow_claim_op_t)),
+    ("logos_blockchain_Pow_claim_op_t@align", alignof(logos_blockchain_Pow_claim_op_t)),
+    ("logos_blockchain_Pow_claim_op_t.block_hash", offsetOf(logos_blockchain_Pow_claim_op_t, m0)),
+    ("logos_blockchain_Pow_claim_op_t.epoch_nonce", offsetOf(logos_blockchain_Pow_claim_op_t, m1)),
+    ("logos_blockchain_Pow_claim_op_t.kind", offsetOf(logos_blockchain_Pow_claim_op_t, m2)),
+    ("logos_blockchain_Pow_claim_op_t.public_key", offsetOf(logos_blockchain_Pow_claim_op_t, m3)),
+    ("logos_blockchain_Pow_claim_target_t", sizeof(logos_blockchain_Pow_claim_target_t)),
+    ("logos_blockchain_Pow_claim_target_t@align", alignof(logos_blockchain_Pow_claim_target_t)),
+    ("logos_blockchain_Pow_claim_target_t.has_balance", offsetOf(logos_blockchain_Pow_claim_target_t, m0)),
+    ("logos_blockchain_Pow_claim_target_t.balance", offsetOf(logos_blockchain_Pow_claim_target_t, m1)),
+    ("logos_blockchain_Pow_claim_target_t.public_key", offsetOf(logos_blockchain_Pow_claim_target_t, m2)),
+    ("logos_blockchain_Pow_claim_target_t.threshold", offsetOf(logos_blockchain_Pow_claim_target_t, m3)),
+    ("logos_blockchain_Pow_claimable_rewards_response_t", sizeof(logos_blockchain_Pow_claimable_rewards_response_t)),
+    ("logos_blockchain_Pow_claimable_rewards_response_t@align", alignof(logos_blockchain_Pow_claimable_rewards_response_t)),
+    ("logos_blockchain_Pow_claimable_rewards_response_t.kind", offsetOf(logos_blockchain_Pow_claimable_rewards_response_t, kind)),
+    ("logos_blockchain_Pow_claimable_rewards_response_t.value", offsetOf(logos_blockchain_Pow_claimable_rewards_response_t, value)),
+    ("logos_blockchain_Pow_claimable_rewards_response_t.value@size", sizeof(logos_blockchain_Pow_claimable_rewards_response_t_value)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t", sizeof(logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t@align", alignof(logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t.claimable_tickets", offsetOf(logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t.slots_until_expiry", offsetOf(logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t.slots_until_expiry_count", offsetOf(logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t.status", offsetOf(logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t", sizeof(logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t@align", alignof(logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Pow_claimable_rewards_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Pow_reward_claimed_t", sizeof(logos_blockchain_Pow_reward_claimed_t)),
+    ("logos_blockchain_Pow_reward_claimed_t@align", alignof(logos_blockchain_Pow_reward_claimed_t)),
+    ("logos_blockchain_Pow_reward_claimed_t.kind", offsetOf(logos_blockchain_Pow_reward_claimed_t, m0)),
+    ("logos_blockchain_Pow_reward_claimed_t.op_id", offsetOf(logos_blockchain_Pow_reward_claimed_t, m1)),
+    ("logos_blockchain_Pow_reward_claimed_t.pow_nullifier", offsetOf(logos_blockchain_Pow_reward_claimed_t, m2)),
+    ("logos_blockchain_Pow_reward_claimed_t.tx_hash", offsetOf(logos_blockchain_Pow_reward_claimed_t, m3)),
+    ("logos_blockchain_Pow_reward_claimed_t.utxo", offsetOf(logos_blockchain_Pow_reward_claimed_t, m4)),
+    ("logos_blockchain_Pow_status_response_t", sizeof(logos_blockchain_Pow_status_response_t)),
+    ("logos_blockchain_Pow_status_response_t@align", alignof(logos_blockchain_Pow_status_response_t)),
+    ("logos_blockchain_Pow_status_response_t.kind", offsetOf(logos_blockchain_Pow_status_response_t, kind)),
+    ("logos_blockchain_Pow_status_response_t.value", offsetOf(logos_blockchain_Pow_status_response_t, value)),
+    ("logos_blockchain_Pow_status_response_t.value@size", sizeof(logos_blockchain_Pow_status_response_t_value)),
+    ("logos_blockchain_Pow_status_response_AR_Ok_t", sizeof(logos_blockchain_Pow_status_response_AR_Ok_t)),
+    ("logos_blockchain_Pow_status_response_AR_Ok_t@align", alignof(logos_blockchain_Pow_status_response_AR_Ok_t)),
+    ("logos_blockchain_Pow_status_response_AR_Ok_t.auto_claim", offsetOf(logos_blockchain_Pow_status_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Pow_status_response_AR_Ok_t.mining", offsetOf(logos_blockchain_Pow_status_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Pow_status_response_AR_Ok_t.rewards_enabled", offsetOf(logos_blockchain_Pow_status_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Pow_status_response_AR_Ok_t.status", offsetOf(logos_blockchain_Pow_status_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Pow_status_response_AR_Unavailable_t", sizeof(logos_blockchain_Pow_status_response_AR_Unavailable_t)),
+    ("logos_blockchain_Pow_status_response_AR_Unavailable_t@align", alignof(logos_blockchain_Pow_status_response_AR_Unavailable_t)),
+    ("logos_blockchain_Pow_status_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Pow_status_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Pow_status_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Pow_status_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Pow_status_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Pow_status_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Proof_reason_t", sizeof(logos_blockchain_Proof_reason_t)),
+    ("logos_blockchain_Proof_reason_t@align", alignof(logos_blockchain_Proof_reason_t)),
+    ("logos_blockchain_Proof_reason_t.kind", offsetOf(logos_blockchain_Proof_reason_t, kind)),
+    ("logos_blockchain_Proof_state_t", sizeof(logos_blockchain_Proof_state_t)),
+    ("logos_blockchain_Proof_state_t@align", alignof(logos_blockchain_Proof_state_t)),
+    ("logos_blockchain_Proof_state_t.kind", offsetOf(logos_blockchain_Proof_state_t, kind)),
+    ("logos_blockchain_Protocol_names_t", sizeof(logos_blockchain_Protocol_names_t)),
+    ("logos_blockchain_Protocol_names_t@align", alignof(logos_blockchain_Protocol_names_t)),
+    ("logos_blockchain_Protocol_names_t.blend", offsetOf(logos_blockchain_Protocol_names_t, m0)),
+    ("logos_blockchain_Protocol_names_t.chain_sync", offsetOf(logos_blockchain_Protocol_names_t, m1)),
+    ("logos_blockchain_Protocol_names_t.cryptarchia", offsetOf(logos_blockchain_Protocol_names_t, m2)),
+    ("logos_blockchain_Protocol_names_t.identify", offsetOf(logos_blockchain_Protocol_names_t, m3)),
+    ("logos_blockchain_Protocol_names_t.kademlia", offsetOf(logos_blockchain_Protocol_names_t, m4)),
+    ("logos_blockchain_Protocol_names_t.mempool", offsetOf(logos_blockchain_Protocol_names_t, m5)),
+    ("logos_blockchain_Sdp_active_op_t", sizeof(logos_blockchain_Sdp_active_op_t)),
+    ("logos_blockchain_Sdp_active_op_t@align", alignof(logos_blockchain_Sdp_active_op_t)),
+    ("logos_blockchain_Sdp_active_op_t.activity", offsetOf(logos_blockchain_Sdp_active_op_t, m0)),
+    ("logos_blockchain_Sdp_active_op_t.declaration_id", offsetOf(logos_blockchain_Sdp_active_op_t, m1)),
+    ("logos_blockchain_Sdp_active_op_t.kind", offsetOf(logos_blockchain_Sdp_active_op_t, m2)),
+    ("logos_blockchain_Sdp_active_op_t.nonce", offsetOf(logos_blockchain_Sdp_active_op_t, m3)),
+    ("logos_blockchain_Sdp_declare_op_t", sizeof(logos_blockchain_Sdp_declare_op_t)),
+    ("logos_blockchain_Sdp_declare_op_t@align", alignof(logos_blockchain_Sdp_declare_op_t)),
+    ("logos_blockchain_Sdp_declare_op_t.kind", offsetOf(logos_blockchain_Sdp_declare_op_t, m0)),
+    ("logos_blockchain_Sdp_declare_op_t.locators", offsetOf(logos_blockchain_Sdp_declare_op_t, m1)),
+    ("logos_blockchain_Sdp_declare_op_t.locators_count", offsetOf(logos_blockchain_Sdp_declare_op_t, m2)),
+    ("logos_blockchain_Sdp_declare_op_t.provider_id", offsetOf(logos_blockchain_Sdp_declare_op_t, m3)),
+    ("logos_blockchain_Sdp_declare_op_t.service_note_id", offsetOf(logos_blockchain_Sdp_declare_op_t, m4)),
+    ("logos_blockchain_Sdp_declare_op_t.service_type", offsetOf(logos_blockchain_Sdp_declare_op_t, m5)),
+    ("logos_blockchain_Sdp_declare_op_t.zk_id", offsetOf(logos_blockchain_Sdp_declare_op_t, m6)),
+    ("logos_blockchain_Sdp_note_unlocked_t", sizeof(logos_blockchain_Sdp_note_unlocked_t)),
+    ("logos_blockchain_Sdp_note_unlocked_t@align", alignof(logos_blockchain_Sdp_note_unlocked_t)),
+    ("logos_blockchain_Sdp_note_unlocked_t.declaration_id", offsetOf(logos_blockchain_Sdp_note_unlocked_t, m0)),
+    ("logos_blockchain_Sdp_note_unlocked_t.kind", offsetOf(logos_blockchain_Sdp_note_unlocked_t, m1)),
+    ("logos_blockchain_Sdp_note_unlocked_t.note_id", offsetOf(logos_blockchain_Sdp_note_unlocked_t, m2)),
+    ("logos_blockchain_Sdp_note_unlocked_t.service_type", offsetOf(logos_blockchain_Sdp_note_unlocked_t, m3)),
+    ("logos_blockchain_Sdp_reward_distributed_t", sizeof(logos_blockchain_Sdp_reward_distributed_t)),
+    ("logos_blockchain_Sdp_reward_distributed_t@align", alignof(logos_blockchain_Sdp_reward_distributed_t)),
+    ("logos_blockchain_Sdp_reward_distributed_t.kind", offsetOf(logos_blockchain_Sdp_reward_distributed_t, m0)),
+    ("logos_blockchain_Sdp_reward_distributed_t.service_type", offsetOf(logos_blockchain_Sdp_reward_distributed_t, m1)),
+    ("logos_blockchain_Sdp_reward_distributed_t.utxo", offsetOf(logos_blockchain_Sdp_reward_distributed_t, m2)),
+    ("logos_blockchain_Sdp_withdraw_op_t", sizeof(logos_blockchain_Sdp_withdraw_op_t)),
+    ("logos_blockchain_Sdp_withdraw_op_t@align", alignof(logos_blockchain_Sdp_withdraw_op_t)),
+    ("logos_blockchain_Sdp_withdraw_op_t.declaration_id", offsetOf(logos_blockchain_Sdp_withdraw_op_t, m0)),
+    ("logos_blockchain_Sdp_withdraw_op_t.kind", offsetOf(logos_blockchain_Sdp_withdraw_op_t, m1)),
+    ("logos_blockchain_Sdp_withdraw_op_t.nonce", offsetOf(logos_blockchain_Sdp_withdraw_op_t, m2)),
+    ("logos_blockchain_Signature_t", sizeof(logos_blockchain_Signature_t)),
+    ("logos_blockchain_Signature_t@align", alignof(logos_blockchain_Signature_t)),
+    ("logos_blockchain_Signature_t.data", offsetOf(logos_blockchain_Signature_t, m0)),
+    ("logos_blockchain_Signed_op_t", sizeof(logos_blockchain_Signed_op_t)),
+    ("logos_blockchain_Signed_op_t@align", alignof(logos_blockchain_Signed_op_t)),
+    ("logos_blockchain_Signed_op_t.op", offsetOf(logos_blockchain_Signed_op_t, m0)),
+    ("logos_blockchain_Signed_op_t.proof", offsetOf(logos_blockchain_Signed_op_t, m1)),
+    ("logos_blockchain_Tick_unit_t", sizeof(logos_blockchain_Tick_unit_t)),
+    ("logos_blockchain_Tick_unit_t@align", alignof(logos_blockchain_Tick_unit_t)),
+    ("logos_blockchain_Tick_unit_t.kind", offsetOf(logos_blockchain_Tick_unit_t, kind)),
+    ("logos_blockchain_Time_info_response_t", sizeof(logos_blockchain_Time_info_response_t)),
+    ("logos_blockchain_Time_info_response_t@align", alignof(logos_blockchain_Time_info_response_t)),
+    ("logos_blockchain_Time_info_response_t.kind", offsetOf(logos_blockchain_Time_info_response_t, kind)),
+    ("logos_blockchain_Time_info_response_t.value", offsetOf(logos_blockchain_Time_info_response_t, value)),
+    ("logos_blockchain_Time_info_response_t.value@size", sizeof(logos_blockchain_Time_info_response_t_value)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t", sizeof(logos_blockchain_Time_info_response_AR_Ok_t)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t@align", alignof(logos_blockchain_Time_info_response_AR_Ok_t)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t.current_epoch", offsetOf(logos_blockchain_Time_info_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t.current_slot", offsetOf(logos_blockchain_Time_info_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t.eras", offsetOf(logos_blockchain_Time_info_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t.eras_count", offsetOf(logos_blockchain_Time_info_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t.genesis_time", offsetOf(logos_blockchain_Time_info_response_AR_Ok_t, m4)),
+    ("logos_blockchain_Time_info_response_AR_Ok_t.status", offsetOf(logos_blockchain_Time_info_response_AR_Ok_t, m5)),
+    ("logos_blockchain_Time_info_response_AR_Unavailable_t", sizeof(logos_blockchain_Time_info_response_AR_Unavailable_t)),
+    ("logos_blockchain_Time_info_response_AR_Unavailable_t@align", alignof(logos_blockchain_Time_info_response_AR_Unavailable_t)),
+    ("logos_blockchain_Time_info_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Time_info_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Time_info_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Time_info_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Time_info_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Time_info_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Transaction_data_t", sizeof(logos_blockchain_Transaction_data_t)),
+    ("logos_blockchain_Transaction_data_t@align", alignof(logos_blockchain_Transaction_data_t)),
+    ("logos_blockchain_Transaction_data_t.fork_digest", offsetOf(logos_blockchain_Transaction_data_t, m0)),
+    ("logos_blockchain_Transaction_data_t.ops", offsetOf(logos_blockchain_Transaction_data_t, m1)),
+    ("logos_blockchain_Transaction_data_t.ops_count", offsetOf(logos_blockchain_Transaction_data_t, m2)),
+    ("logos_blockchain_Transaction_response_t", sizeof(logos_blockchain_Transaction_response_t)),
+    ("logos_blockchain_Transaction_response_t@align", alignof(logos_blockchain_Transaction_response_t)),
+    ("logos_blockchain_Transaction_response_t.kind", offsetOf(logos_blockchain_Transaction_response_t, kind)),
+    ("logos_blockchain_Transaction_response_t.value", offsetOf(logos_blockchain_Transaction_response_t, value)),
+    ("logos_blockchain_Transaction_response_t.value@size", sizeof(logos_blockchain_Transaction_response_t_value)),
+    ("logos_blockchain_Transaction_response_AR_Not_found_t", sizeof(logos_blockchain_Transaction_response_AR_Not_found_t)),
+    ("logos_blockchain_Transaction_response_AR_Not_found_t@align", alignof(logos_blockchain_Transaction_response_AR_Not_found_t)),
+    ("logos_blockchain_Transaction_response_AR_Not_found_t.status", offsetOf(logos_blockchain_Transaction_response_AR_Not_found_t, m0)),
+    ("logos_blockchain_Transaction_response_AR_Ok_t", sizeof(logos_blockchain_Transaction_response_AR_Ok_t)),
+    ("logos_blockchain_Transaction_response_AR_Ok_t@align", alignof(logos_blockchain_Transaction_response_AR_Ok_t)),
+    ("logos_blockchain_Transaction_response_AR_Ok_t.status", offsetOf(logos_blockchain_Transaction_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Transaction_response_AR_Ok_t.transaction", offsetOf(logos_blockchain_Transaction_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Transaction_response_AR_Unavailable_t", sizeof(logos_blockchain_Transaction_response_AR_Unavailable_t)),
+    ("logos_blockchain_Transaction_response_AR_Unavailable_t@align", alignof(logos_blockchain_Transaction_response_AR_Unavailable_t)),
+    ("logos_blockchain_Transaction_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Transaction_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Transaction_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Transaction_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Transaction_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Transaction_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Transfer_op_t", sizeof(logos_blockchain_Transfer_op_t)),
+    ("logos_blockchain_Transfer_op_t@align", alignof(logos_blockchain_Transfer_op_t)),
+    ("logos_blockchain_Transfer_op_t.inputs", offsetOf(logos_blockchain_Transfer_op_t, m0)),
+    ("logos_blockchain_Transfer_op_t.inputs_count", offsetOf(logos_blockchain_Transfer_op_t, m1)),
+    ("logos_blockchain_Transfer_op_t.kind", offsetOf(logos_blockchain_Transfer_op_t, m2)),
+    ("logos_blockchain_Transfer_op_t.outputs", offsetOf(logos_blockchain_Transfer_op_t, m3)),
+    ("logos_blockchain_Transfer_op_t.outputs_count", offsetOf(logos_blockchain_Transfer_op_t, m4)),
+    ("logos_blockchain_Uncle_t", sizeof(logos_blockchain_Uncle_t)),
+    ("logos_blockchain_Uncle_t@align", alignof(logos_blockchain_Uncle_t)),
+    ("logos_blockchain_Uncle_t.header", offsetOf(logos_blockchain_Uncle_t, m0)),
+    ("logos_blockchain_Uncle_t.signature", offsetOf(logos_blockchain_Uncle_t, m1)),
+    ("logos_blockchain_Utxo_t", sizeof(logos_blockchain_Utxo_t)),
+    ("logos_blockchain_Utxo_t@align", alignof(logos_blockchain_Utxo_t)),
+    ("logos_blockchain_Utxo_t.note", offsetOf(logos_blockchain_Utxo_t, m0)),
+    ("logos_blockchain_Utxo_t.op_id", offsetOf(logos_blockchain_Utxo_t, m1)),
+    ("logos_blockchain_Utxo_t.output_index", offsetOf(logos_blockchain_Utxo_t, m2)),
+    ("logos_blockchain_Wallet_note_t", sizeof(logos_blockchain_Wallet_note_t)),
+    ("logos_blockchain_Wallet_note_t@align", alignof(logos_blockchain_Wallet_note_t)),
+    ("logos_blockchain_Wallet_note_t.id", offsetOf(logos_blockchain_Wallet_note_t, m0)),
+    ("logos_blockchain_Wallet_note_t.value", offsetOf(logos_blockchain_Wallet_note_t, m1)),
+    ("logos_blockchain_Wallet_notes_response_t", sizeof(logos_blockchain_Wallet_notes_response_t)),
+    ("logos_blockchain_Wallet_notes_response_t@align", alignof(logos_blockchain_Wallet_notes_response_t)),
+    ("logos_blockchain_Wallet_notes_response_t.kind", offsetOf(logos_blockchain_Wallet_notes_response_t, kind)),
+    ("logos_blockchain_Wallet_notes_response_t.value", offsetOf(logos_blockchain_Wallet_notes_response_t, value)),
+    ("logos_blockchain_Wallet_notes_response_t.value@size", sizeof(logos_blockchain_Wallet_notes_response_t_value)),
+    ("logos_blockchain_Wallet_notes_response_AR_Not_found_t", sizeof(logos_blockchain_Wallet_notes_response_AR_Not_found_t)),
+    ("logos_blockchain_Wallet_notes_response_AR_Not_found_t@align", alignof(logos_blockchain_Wallet_notes_response_AR_Not_found_t)),
+    ("logos_blockchain_Wallet_notes_response_AR_Not_found_t.status", offsetOf(logos_blockchain_Wallet_notes_response_AR_Not_found_t, m0)),
+    ("logos_blockchain_Wallet_notes_response_AR_Ok_t", sizeof(logos_blockchain_Wallet_notes_response_AR_Ok_t)),
+    ("logos_blockchain_Wallet_notes_response_AR_Ok_t@align", alignof(logos_blockchain_Wallet_notes_response_AR_Ok_t)),
+    ("logos_blockchain_Wallet_notes_response_AR_Ok_t.notes", offsetOf(logos_blockchain_Wallet_notes_response_AR_Ok_t, m0)),
+    ("logos_blockchain_Wallet_notes_response_AR_Ok_t.notes_count", offsetOf(logos_blockchain_Wallet_notes_response_AR_Ok_t, m1)),
+    ("logos_blockchain_Wallet_notes_response_AR_Ok_t.status", offsetOf(logos_blockchain_Wallet_notes_response_AR_Ok_t, m2)),
+    ("logos_blockchain_Wallet_notes_response_AR_Ok_t.tip", offsetOf(logos_blockchain_Wallet_notes_response_AR_Ok_t, m3)),
+    ("logos_blockchain_Wallet_notes_response_AR_Unavailable_t", sizeof(logos_blockchain_Wallet_notes_response_AR_Unavailable_t)),
+    ("logos_blockchain_Wallet_notes_response_AR_Unavailable_t@align", alignof(logos_blockchain_Wallet_notes_response_AR_Unavailable_t)),
+    ("logos_blockchain_Wallet_notes_response_AR_Unavailable_t.code", offsetOf(logos_blockchain_Wallet_notes_response_AR_Unavailable_t, m0)),
+    ("logos_blockchain_Wallet_notes_response_AR_Unavailable_t.reason", offsetOf(logos_blockchain_Wallet_notes_response_AR_Unavailable_t, m1)),
+    ("logos_blockchain_Wallet_notes_response_AR_Unavailable_t.status", offsetOf(logos_blockchain_Wallet_notes_response_AR_Unavailable_t, m2)),
+    ("logos_blockchain_Zk_and_ed25519_proof_t", sizeof(logos_blockchain_Zk_and_ed25519_proof_t)),
+    ("logos_blockchain_Zk_and_ed25519_proof_t@align", alignof(logos_blockchain_Zk_and_ed25519_proof_t)),
+    ("logos_blockchain_Zk_and_ed25519_proof_t.ed25519_signature", offsetOf(logos_blockchain_Zk_and_ed25519_proof_t, m0)),
+    ("logos_blockchain_Zk_and_ed25519_proof_t.kind", offsetOf(logos_blockchain_Zk_and_ed25519_proof_t, m1)),
+    ("logos_blockchain_Zk_and_ed25519_proof_t.zk_signature", offsetOf(logos_blockchain_Zk_and_ed25519_proof_t, m2)),
+    ("logos_blockchain_Zk_proof_t", sizeof(logos_blockchain_Zk_proof_t)),
+    ("logos_blockchain_Zk_proof_t@align", alignof(logos_blockchain_Zk_proof_t)),
+    ("logos_blockchain_Zk_proof_t.kind", offsetOf(logos_blockchain_Zk_proof_t, m0)),
+    ("logos_blockchain_Zk_proof_t.signature", offsetOf(logos_blockchain_Zk_proof_t, m1)),
   ]
 
 template exportBlockchainModule*(T: typedesc) =
@@ -1249,26 +12454,173 @@ template exportBlockchainModule*(T: typedesc) =
   proc blockchainModuleKitAsyncApi(): ptr LogosAsyncProviderApi {.exportc: "logos_blockchain_module_MODULE_async_api", dynlib, cdecl, gcsafe, raises: [].} =
     unsafeAddr blockchainModuleKitAsyncApiData
 
-  proc blockchainModuleKitCall0(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Cryptarchia_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Cryptarchia_info", dynlib, cdecl, gcsafe, raises: [].} =
+  proc blockchainModuleKitCall0(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Key_t, p3: bool, p4: ptr logos_blockchain_Header_id_t, p5: ptr logos_blockchain_Balance_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Balance", dynlib, cdecl, gcsafe, raises: [].} =
     kitEnter()
-    if p0 == nil or p1 == nil or p2 == nil:
+    if p0 == nil or p1 == nil or p5 == nil:
       return failureResult(moduleError("a null module, response owner or output"))
-    var a: KitArgs0 = (p0, p1, p2)
-    confinedCall(p0, "cryptarchia_info", addr a, kitConfinedRequest0, kitConfinedRespond0, blockchainModuleKitRoute)
+    var a: KitArgs0 = (p0, p1, p2, p3, p4, p5)
+    confinedCall(p0, "balance", addr a, kitConfinedRequest0, kitConfinedRespond0, blockchainModuleKitRoute)
 
-  proc blockchainModuleKitCall1(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Network_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Network_info", dynlib, cdecl, gcsafe, raises: [].} =
+  proc blockchainModuleKitCall1(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Blend_info", dynlib, cdecl, gcsafe, raises: [].} =
     kitEnter()
     if p0 == nil or p1 == nil or p2 == nil:
       return failureResult(moduleError("a null module, response owner or output"))
     var a: KitArgs1 = (p0, p1, p2)
-    confinedCall(p0, "network_info", addr a, kitConfinedRequest1, kitConfinedRespond1, blockchainModuleKitRoute)
+    confinedCall(p0, "blend_info", addr a, kitConfinedRequest1, kitConfinedRespond1, blockchainModuleKitRoute)
 
-  proc blockchainModuleKitCall2(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Node_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Node_info", dynlib, cdecl, gcsafe, raises: [].} =
+  proc blockchainModuleKitCall2(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_requirements_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Blend_requirements", dynlib, cdecl, gcsafe, raises: [].} =
     kitEnter()
     if p0 == nil or p1 == nil or p2 == nil:
       return failureResult(moduleError("a null module, response owner or output"))
     var a: KitArgs2 = (p0, p1, p2)
-    confinedCall(p0, "node_info", addr a, kitConfinedRequest2, kitConfinedRespond2, blockchainModuleKitRoute)
+    confinedCall(p0, "blend_requirements", addr a, kitConfinedRequest2, kitConfinedRespond2, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall3(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_rewards_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Blend_rewards", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs3 = (p0, p1, p2)
+    confinedCall(p0, "blend_rewards", addr a, kitConfinedRequest3, kitConfinedRespond3, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall4(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Blend_status_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Blend_status", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs4 = (p0, p1, p2)
+    confinedCall(p0, "blend_status", addr a, kitConfinedRequest4, kitConfinedRespond4, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall5(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Header_id_t, p3: ptr logos_blockchain_Block_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Block", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p3 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs5 = (p0, p1, p2, p3)
+    confinedCall(p0, "block", addr a, kitConfinedRequest5, kitConfinedRespond5, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall6(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Header_id_t, p3: ptr logos_blockchain_Block_events_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Block_events", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p3 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs6 = (p0, p1, p2, p3)
+    confinedCall(p0, "block_events", addr a, kitConfinedRequest6, kitConfinedRespond6, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall7(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: uint64, p3: uint64, p4: ptr logos_blockchain_Blocks_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Blocks", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p4 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs7 = (p0, p1, p2, p3, p4)
+    confinedCall(p0, "blocks", addr a, kitConfinedRequest7, kitConfinedRespond7, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall8(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Hash_t, p3: ptr logos_blockchain_Channel_state_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Channel_state", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p3 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs8 = (p0, p1, p2, p3)
+    confinedCall(p0, "channel_state", addr a, kitConfinedRequest8, kitConfinedRespond8, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall9(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: bool, p3: ptr logos_blockchain_Header_id_t, p4: ptr logos_blockchain_Claimable_vouchers_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Claimable_vouchers", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p4 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs9 = (p0, p1, p2, p3, p4)
+    confinedCall(p0, "claimable_vouchers", addr a, kitConfinedRequest9, kitConfinedRespond9, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall10(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Cryptarchia_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Cryptarchia_info", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs10 = (p0, p1, p2)
+    confinedCall(p0, "cryptarchia_info", addr a, kitConfinedRequest10, kitConfinedRespond10, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall11(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Deployment_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Deployment_info", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs11 = (p0, p1, p2)
+    confinedCall(p0, "deployment_info", addr a, kitConfinedRequest11, kitConfinedRespond11, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall12(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Fork_digest_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Fork_digest", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs12 = (p0, p1, p2)
+    confinedCall(p0, "fork_digest", addr a, kitConfinedRequest12, kitConfinedRespond12, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall13(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Known_addresses_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Known_addresses", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs13 = (p0, p1, p2)
+    confinedCall(p0, "known_addresses", addr a, kitConfinedRequest13, kitConfinedRespond13, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall14(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: bool, p3: ptr logos_blockchain_Header_id_t, p4: ptr logos_blockchain_Leader_aged_notes_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Leader_aged_notes", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p4 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs14 = (p0, p1, p2, p3, p4)
+    confinedCall(p0, "leader_aged_notes", addr a, kitConfinedRequest14, kitConfinedRespond14, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall15(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Network_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Network_info", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs15 = (p0, p1, p2)
+    confinedCall(p0, "network_info", addr a, kitConfinedRequest15, kitConfinedRespond15, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall16(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Node_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Node_info", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs16 = (p0, p1, p2)
+    confinedCall(p0, "node_info", addr a, kitConfinedRequest16, kitConfinedRespond16, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall17(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Open_metrics_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Open_metrics", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs17 = (p0, p1, p2)
+    confinedCall(p0, "open_metrics", addr a, kitConfinedRequest17, kitConfinedRespond17, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall18(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Participation_data_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Participation_data", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs18 = (p0, p1, p2)
+    confinedCall(p0, "participation_data", addr a, kitConfinedRequest18, kitConfinedRespond18, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall19(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Pow_claimable_rewards_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Pow_claimable_rewards", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs19 = (p0, p1, p2)
+    confinedCall(p0, "pow_claimable_rewards", addr a, kitConfinedRequest19, kitConfinedRespond19, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall20(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Pow_status_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Pow_status", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs20 = (p0, p1, p2)
+    confinedCall(p0, "pow_status", addr a, kitConfinedRequest20, kitConfinedRespond20, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall21(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Time_info_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Time_info", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p2 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs21 = (p0, p1, p2)
+    confinedCall(p0, "time_info", addr a, kitConfinedRequest21, kitConfinedRespond21, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall22(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Hash_t, p3: ptr logos_blockchain_Transaction_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Transaction", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p3 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs22 = (p0, p1, p2, p3)
+    confinedCall(p0, "transaction", addr a, kitConfinedRequest22, kitConfinedRespond22, blockchainModuleKitRoute)
+
+  proc blockchainModuleKitCall23(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Key_t, p3: bool, p4: ptr logos_blockchain_Header_id_t, p5: ptr logos_blockchain_Wallet_notes_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Wallet_notes", dynlib, cdecl, gcsafe, raises: [].} =
+    kitEnter()
+    if p0 == nil or p1 == nil or p5 == nil:
+      return failureResult(moduleError("a null module, response owner or output"))
+    var a: KitArgs23 = (p0, p1, p2, p3, p4, p5)
+    confinedCall(p0, "wallet_notes", addr a, kitConfinedRequest23, kitConfinedRespond23, blockchainModuleKitRoute)
 
   proc blockchainModuleStaticSymbols*(): seq[(string, pointer)] =
     ## [SPEC RUNTIME §13.3] `blockchain_module`'s symbol table for static registration.
@@ -1280,9 +12632,30 @@ template exportBlockchainModule*(T: typedesc) =
       ("logos_blockchain_module_MODULE_free", cast[pointer](blockchainModuleKitFree)),
       ("logos_blockchain_module_MODULE_dispatch", cast[pointer](blockchainModuleKitDispatch)),
       ("logos_blockchain_module_MODULE_async_api", cast[pointer](blockchainModuleKitAsyncApi)),
-      ("logos_blockchain_module_CALL_blockchain_Cryptarchia_info", cast[pointer](blockchainModuleKitCall0)),
-      ("logos_blockchain_module_CALL_blockchain_Network_info", cast[pointer](blockchainModuleKitCall1)),
-      ("logos_blockchain_module_CALL_blockchain_Node_info", cast[pointer](blockchainModuleKitCall2)),
+      ("logos_blockchain_module_CALL_blockchain_Balance", cast[pointer](blockchainModuleKitCall0)),
+      ("logos_blockchain_module_CALL_blockchain_Blend_info", cast[pointer](blockchainModuleKitCall1)),
+      ("logos_blockchain_module_CALL_blockchain_Blend_requirements", cast[pointer](blockchainModuleKitCall2)),
+      ("logos_blockchain_module_CALL_blockchain_Blend_rewards", cast[pointer](blockchainModuleKitCall3)),
+      ("logos_blockchain_module_CALL_blockchain_Blend_status", cast[pointer](blockchainModuleKitCall4)),
+      ("logos_blockchain_module_CALL_blockchain_Block", cast[pointer](blockchainModuleKitCall5)),
+      ("logos_blockchain_module_CALL_blockchain_Block_events", cast[pointer](blockchainModuleKitCall6)),
+      ("logos_blockchain_module_CALL_blockchain_Blocks", cast[pointer](blockchainModuleKitCall7)),
+      ("logos_blockchain_module_CALL_blockchain_Channel_state", cast[pointer](blockchainModuleKitCall8)),
+      ("logos_blockchain_module_CALL_blockchain_Claimable_vouchers", cast[pointer](blockchainModuleKitCall9)),
+      ("logos_blockchain_module_CALL_blockchain_Cryptarchia_info", cast[pointer](blockchainModuleKitCall10)),
+      ("logos_blockchain_module_CALL_blockchain_Deployment_info", cast[pointer](blockchainModuleKitCall11)),
+      ("logos_blockchain_module_CALL_blockchain_Fork_digest", cast[pointer](blockchainModuleKitCall12)),
+      ("logos_blockchain_module_CALL_blockchain_Known_addresses", cast[pointer](blockchainModuleKitCall13)),
+      ("logos_blockchain_module_CALL_blockchain_Leader_aged_notes", cast[pointer](blockchainModuleKitCall14)),
+      ("logos_blockchain_module_CALL_blockchain_Network_info", cast[pointer](blockchainModuleKitCall15)),
+      ("logos_blockchain_module_CALL_blockchain_Node_info", cast[pointer](blockchainModuleKitCall16)),
+      ("logos_blockchain_module_CALL_blockchain_Open_metrics", cast[pointer](blockchainModuleKitCall17)),
+      ("logos_blockchain_module_CALL_blockchain_Participation_data", cast[pointer](blockchainModuleKitCall18)),
+      ("logos_blockchain_module_CALL_blockchain_Pow_claimable_rewards", cast[pointer](blockchainModuleKitCall19)),
+      ("logos_blockchain_module_CALL_blockchain_Pow_status", cast[pointer](blockchainModuleKitCall20)),
+      ("logos_blockchain_module_CALL_blockchain_Time_info", cast[pointer](blockchainModuleKitCall21)),
+      ("logos_blockchain_module_CALL_blockchain_Transaction", cast[pointer](blockchainModuleKitCall22)),
+      ("logos_blockchain_module_CALL_blockchain_Wallet_notes", cast[pointer](blockchainModuleKitCall23)),
     ]
 
   restoreHostSignals()

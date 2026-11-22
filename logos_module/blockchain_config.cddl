@@ -1,7 +1,11 @@
 ; The blockchain module's configuration (logos-core-nim's
-; tier5-plans/stepN-3-plan.md §3.3; DECISIONS G422). A new value takes effect
-; at the module's next start. The bounds in the comments are checked at start:
-; the schema language maps no integer range outside its prelude.
+; tier5-plans/stepN-3-plan.md §3.3; DECISIONS G422; widened once by
+; stepN-5-plan.md §4.6, G474). A new value takes effect at the module's next
+; start. The bounds in the comments are checked at start: the schema language
+; maps no integer range outside its prelude. Every field G474 added is
+; optional, and `runtime_threads` is gone (the library's stock start has no
+; worker count; draft 3d, [IMPL]), so a value of the first schema without
+; `runtime_threads` is a value of this one.
 
 blockchain_config.root = {
   ; The chain: the library's own deployment, or a deployment file (YAML:
@@ -13,8 +17,7 @@ blockchain_config.root = {
   time: blockchain_config.time,
   ? cryptarchia: blockchain_config.cryptarchia,
   ? log: blockchain_config.log,
-  ; tokio worker threads, 1 to 64; absent: one per CPU.
-  ? runtime_threads: uint16,
+  ? pow: blockchain_config.pow,
 }
 
 blockchain_config.deployment_file = {
@@ -66,4 +69,22 @@ blockchain_config.cryptarchia = {
 blockchain_config.log = {
   level: "error" / "warn" / "info" / "debug" / "trace",
   ? filter: tstr .size (1..512),
+}
+
+; Proof of work (G474; Q3 (a)): applied at start, so turning mining on or off
+; is a new value and a restart. The claim targets stay the keystore's PoW
+; claim key, as the library sets it, at the library's threshold.
+blockchain_config.pow = {
+  ; Mine from the start. Absent: false, as the library starts. A start told
+  ; to mine that cannot fails.
+  ? mining: bool,
+  ; ticket-search threads, 1 to 64; absent: 1, the library's default
+  ? max_threads: uint16,
+  ; ticket searches in flight per block, 1 to 64; absent: 1
+  ? max_tickets_per_block: uint16,
+  ; Pay the keystore's PoW claim key unattended. Absent: true, the library's
+  ; default. False: auto-claim is never armed.
+  ? auto_claim: bool,
+  ; seconds between claim attempts, 1 to 86400; absent: 10, the library's
+  ? claim_tick_seconds: uint32,
 }

@@ -1,7 +1,9 @@
 ## T11 (stepN-3-plan.md §6): the configured ports are on 127.0.0.1, and
-## nothing else listens: no TCP listener at all, 8080 included (the module
-## starts no HTTP API, §13 Q5 (c)), and no UDP socket on an address other than
-## loopback or the wildcard a client socket takes. The network port is bound
+## nothing else listens but the library's HTTP API: one TCP listener, on
+## 127.0.0.1, on a port the system picks, never the library's default 8080 (the
+## owner's (b) of 2026-11-22; `userconfig.apiListenAddress`), and no UDP
+## socket on an address other than loopback or the wildcard a client socket
+## takes. The network port is bound
 ## at start. Blend binds its port only in core mode, once its membership
 ## reaches the era's `minimum_network_size` (2 in the standalone deployment):
 ## a single node stays in broadcast mode and binds none. Its port is checked
@@ -44,9 +46,11 @@ suite "T11 ports":
     check ("listening_address: \"/ip4/127.0.0.1/udp/" & $blendPort & "/quic-v1\"") in
       rendered
     check now.allIt(it.port != 8080)
+    let api = tcpListeners(now)
+    check api.len == 1
     for s in now:
       if s.listening:
-        check s.port in [int(port), int(blendPort)]
+        check s.port in [int(port), int(blendPort)] or s in api
         check s.address == "127.0.0.1"
       elif s.port in [int(port), int(blendPort)]:
         check s.address == "127.0.0.1"

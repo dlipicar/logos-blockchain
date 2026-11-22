@@ -1,6 +1,7 @@
 /* The blockchain module's C glue (logos-core-nim tier5-plans/stepN-3-plan.md
- * §3.5, §3.6; DECISIONS G420, G423): the worker pool that makes the library's
- * blocking calls, the job table, the event copies and destroy's waits.
+ * §3.5, §3.6; DECISIONS G420, G423; stepN-5-plan.md §4.3, G471): the worker
+ * pool that makes the library's blocking calls, the job table, the event
+ * copies and destroy's waits.
  *
  * Nothing here touches Nim memory or calls Nim code. The module thread calls
  * these functions; workers and the library's threads reach the module thread
@@ -11,6 +12,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "lbmlib.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -18,25 +21,89 @@ extern "C" {
 typedef void (*lbg_post_fn)(void *payload);
 
 enum {
-  LBG_START = 1,       /* start_lb_node_embedded(text, text2 or NULL, threads) */
+  LBG_START = 1,       /* start_lb_node(text, text2 or NULL) */
   LBG_CRYPTARCHIA = 2, /* get_cryptarchia_info */
   LBG_NETWORK = 3,     /* get_network_info */
   LBG_NODE_INFO = 4,   /* get_chain_id, then get_cryptarchia_info as the liveness check */
   LBG_PEER_ID = 5,     /* get_peer_id(text) */
   LBG_SUBSCRIBE = 6,   /* subscribe_to_processed_blocks */
   LBG_GENCONFIG = 7,   /* generate_user_config(output = text, kms_file = text2) */
-  LBG_STOP_SERVICES = 8 /* test-hook builds only: lb_test_stop_services */
+  /* 8: unused (N-3's test-hook stop, removed with the library's hooks) */
+  /* v2's reads (stepN-5-plan.md §3). `a`, `b`: LbgArgs' 32-byte arguments. */
+  LBG_FORK_DIGEST = 9,         /* get_fork_digest: big */
+  /* The block reads answer the core form: no header id, no transaction hash
+   * (ISSUES.md 214). */
+  LBG_BLOCK = 10,              /* get_block(a): big (JSON) */
+  LBG_TRANSACTION = 11,        /* get_transaction(a): big (JSON) */
+  LBG_BLOCKS = 12,             /* get_blocks(n1, n2): big (JSON) */
+  LBG_BLOCK_EVENTS = 13,       /* get_block_events(a): big (JSON) */
+  LBG_TIME_INFO = 14,          /* get_time_info: v.time, items (EraTiming) */
+  LBG_OPEN_METRICS = 15,       /* get_open_metrics: big (text) */
+  /* get_deployment_info(text = user config, text2 = deployment or NULL), no
+   * node needed:
+   * value = genesis_time; strs = chain_id, node_version, then the protocol
+   * names blend, cryptarchia, kademlia, identify, chain_sync, mempool. */
+  LBG_DEPLOYMENT_INFO = 16,
+  LBG_PARTICIPATE = 17,        /* participate(text, text2): status only */
+  LBG_KNOWN_ADDRESSES = 18,    /* get_known_addresses: items (32 bytes each) */
+  LBG_BALANCE = 19,            /* get_balance(a, b?): value */
+  LBG_WALLET_NOTES = 20,       /* get_wallet_notes(a, b?): v.notes, items (WalletNote) */
+  LBG_LEADER_AGED_NOTES = 21,  /* get_leader_aged_notes(b?): v.aged, items (LeaderAgedNote) */
+  LBG_CLAIMABLE_VOUCHERS = 22, /* get_claimable_vouchers(b?): v.vouchers, items (ClaimableVoucher) */
+  LBG_CHANNEL_STATE = 23,      /* get_channel_state(a): big (JSON) */
+  LBG_POW_STATUS = 24,         /* pow_status: v.pow, items (PoWClaimTargetStatus) */
+  LBG_POW_REWARDS = 25,        /* pow_claimable_rewards: v.rewards, items (uint64_t) */
+  LBG_BLEND_INFO = 26,         /* blend_info: big (JSON) */
+  LBG_BLEND_REQUIREMENTS = 27, /* blend_requirements: v.blend_requirements */
+  LBG_BLEND_REWARDS = 28,      /* blend_rewards: v.blend_rewards */
+  LBG_BLEND_STATUS = 29,       /* blend_status: v.blend, strs (the locators) */
+  LBG_SUBSCRIBE_LIB = 30,      /* subscribe_to_lib_blocks */
+  LBG_POW_START_MINING = 31    /* pow_start_mining */
 };
+
+/* The worker classes (G471): four short workers, one for the watchdog, so the
+ * liveness check never waits behind another call, and one long worker, which
+ * serializes the module's spends (N-5.2). Each class has its own queue. */
+enum { LBG_SHORT = 0, LBG_WATCH = 1, LBG_LONG = 2 };
+
+/* Events: which subscription a copy came from. */
+enum { LBG_STREAM_BLOCKS = 0, LBG_STREAM_LIB = 1 };
 
 /* `code` values of the glue's own, beside the library's OperationStatusCode
  * (0 = Ok, 13 = NodeStopped). */
 enum {
   LBG_NO_NODE = -2,   /* no node: not started, or already shut down */
   LBG_TRUNCATED = -3, /* the library's answer does not fit the contract */
-  LBG_UNSUPPORTED = -4 /* a job kind this build does not have */
+  LBG_UNSUPPORTED = -4, /* a job kind this build does not have */
+  LBG_TOO_LARGE = -5,   /* `big` passed the job's `max_big` */
+  LBG_NO_MEMORY = -6    /* the glue's copy could not be made */
 };
 
 enum { LBG_MESSAGE_LEN = 512, LBG_CHAIN_ID_LEN = 256, LBG_PEER_ID_LEN = 128 };
+
+/* A job's arguments; the strings are copied at submit. */
+typedef struct {
+  const char *text, *text2;
+  int32_t has_a, has_b;
+  uint8_t a[32], b[32];
+  uint64_t n1, n2;
+  /* `big` longer than this answers LBG_TOO_LARGE (0: no bound but the glue's). */
+  uint64_t max_big;
+} LbgArgs;
+
+/* A library value, copied, with every pointer it held cleared: the arrays go
+ * to `items`, the strings to `strs`. Only the member the kind names is set. */
+typedef union {
+  struct TimeInfo time;
+  struct WalletNotes notes;
+  struct LeaderAgedNotes aged;
+  struct ClaimableVouchers vouchers;
+  struct PoWStatus pow;
+  struct PoWClaimableRewards rewards;
+  struct BlendRequirements blend_requirements;
+  struct BlendRewards blend_rewards;
+  struct BlendStatus blend;
+} LbgValue;
 
 typedef struct {
   int32_t code;                       /* the library's OperationStatusCode, or LBG_* */
@@ -50,6 +117,17 @@ typedef struct {
   uint32_t connections, pending_connections;
   /* LBG_NODE_INFO, LBG_PEER_ID */
   char text[LBG_CHAIN_ID_LEN + 1];
+  /* v2. The three pointers are the glue's malloc'd copies, never the
+   * library's; lbg_release frees them. */
+  int32_t kind;
+  uint64_t value;                     /* LBG_BALANCE; LBG_DEPLOYMENT_INFO's genesis_time */
+  LbgValue v;
+  char *big;                          /* NUL-terminated */
+  size_t big_len;
+  void *items;                        /* nitems elements of the kind's type */
+  size_t nitems;
+  char *strs;                         /* nstrs NUL-terminated strings, back to back */
+  size_t strs_len, nstrs;
 } LbgResult;
 
 /* Counts the tests read; every field only grows within one instance. */
@@ -64,6 +142,7 @@ typedef struct {
   uint64_t copies_overflowed;      /* not copied: the table was full */
   uint64_t callbacks_after_close;  /* library callbacks that met the closed mark */
   uint64_t takes_after_close;      /* lbg_take / lbg_take_event that met it */
+  uint64_t long_refused;           /* lbg_submit_with refusals: the long queue was full */
 } LbgCounters;
 
 typedef struct {
@@ -79,7 +158,14 @@ typedef struct {
 int lbg_setup(void *poster, lbg_post_fn on_done, lbg_post_fn on_event, const char *state_dir);
 
 /* A job; its strings are copied. The id, or 0 when the queue is closed or full. */
-uint64_t lbg_submit(int kind, const char *text, const char *text2, uint16_t threads);
+uint64_t lbg_submit(int kind, const char *text, const char *text2);
+
+/* The same in a worker class (LBG_SHORT, LBG_WATCH, LBG_LONG), with typed
+ * arguments. 0 also when the class's queue is full (LBG_LONG: 8 queued). */
+uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args);
+
+/* Frees what a taken result's pointers hold, and clears them. */
+void lbg_release(LbgResult *r);
 
 /* On the module thread, from the posted callback: 1 with the result (the job
  * is removed), 0 when the job is gone, -1 when the glue is closed. */
@@ -93,6 +179,8 @@ void lbg_cancel(uint64_t id);
  * (free it with lbg_free_event) or with *end set (the stream ended), 0 when the
  * copy is gone, -1 when the glue is closed. */
 int lbg_take_event(uint64_t id, char **json, int *end);
+/* The same, with the copy's stream (LBG_STREAM_*). */
+int lbg_take_event_from(uint64_t id, char **json, int *end, int *stream);
 void lbg_free_event(char *json);
 
 /* destroyModule's steps 2-6 (§3.6), on the module thread, which it blocks. */
@@ -102,6 +190,14 @@ void lbg_destroy(LbgDestroyReport *report);
 /* Test-hook builds only (core's no-test-hooks rule): every LBG_NETWORK job
  * first sleeps `network_slow_ms`. */
 void lbg_test_configure(uint32_t network_slow_ms);
+/* Test-hook builds only: every `big` and every event, as the library wrote
+ * it, also goes to `<dir>/<seq>-<name>.json` (the golden capture, T13); NULL
+ * stops it. */
+void lbg_test_capture(const char *dir);
+/* Test-hook builds only (T14): the stream's `end_at`th event (from 1; 0:
+ * never) ends it as the library's NULL would, and the module's next subscribe
+ * re-arms it; its `corrupt_at`th becomes a malformed payload. */
+void lbg_test_stream_faults(int stream, uint64_t end_at, uint64_t corrupt_at);
 #endif
 
 #ifdef __cplusplus
