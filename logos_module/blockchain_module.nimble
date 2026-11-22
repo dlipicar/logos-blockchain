@@ -3,9 +3,16 @@ version = "0.1.0"
 author = "Logos"
 description = "A Logos blockchain node as a Logos Core module"
 license = "MIT OR Apache-2.0"
-skipDirs = @["tests", "fixtures", "nix", "generated"]
+skipDirs = @["tests", "fixtures", "nix", "generated", "tools"]
 
-# G341's ranges. The SDK comes from LCN_CORE until it has a nimble file (N-3.4).
+when (NimbleMajor, NimbleMinor) < (0, 26):
+  {.error: "blockchain_module needs Nimble >= 0.26 (logos-core-nim DECISIONS G436)".}
+
+# G341's ranges. [G434] The SDK is required by name and one minor version.
+# Until the repository split's extraction gives it an address, it is installed
+# from a logos-core-nim checkout (tools/install_sdk.sh), and the module has no
+# nimble.lock (N-3.4; README, "Building").
+requires "logos_sdk >= 0.1.0 & < 0.2.0"
 requires "nim >= 2.2.14 & < 2.3.0"
 requires "results >= 0.5.0 & < 0.6.0"
 requires "chronos >= 4.4.0 & < 4.5.0"
@@ -38,8 +45,15 @@ task rustlib, "the test archive outside Nix, as build/rustlib (rust-toolchain.to
       writeFile(o / "nix-support/native-static-libs", line[at + "native-static-libs: ".len .. ^1])
   echo "LBM_LIB_TEST=" & o
 
-task kit, "regenerate generated/ with lcn-gen":
-  exec quoteShellCommand([need("LCN_GEN"), "kit", "--confined", "--async-api",
+proc lcnGen(): string =
+  ## `LCN_GEN`, or the installed SDK's (tools/install_sdk.sh).
+  result = getEnv("LCN_GEN", thisDir() / "nimbledeps" / "bin" / "lcn-gen")
+  if not fileExists(result):
+    raise newException(ValueError, "no lcn-gen at " & result &
+      ": set LCN_GEN or run tools/install_sdk.sh (see README.md)")
+
+task kit, "regenerate generated/ with lcn-gen (LCN_GEN, or the installed SDK's)":
+  exec quoteShellCommand([lcnGen(), "kit", "--confined", "--async-api",
     "--configuration:blockchain_config.cddl",
     "--configuration-root:blockchain_config.root", "--out:generated",
     "blockchain_module.cddl"])
@@ -55,7 +69,7 @@ task lib, "the module library (orc, release): LBM_LIB names the static library":
     "--nimMainPrefix:liblbm", "-d:lbmLib=" & need("LBM_LIB"), exports,
     "-o:build/libblockchain_module" & ext, "blockchain_impl.nim"])
 
-task test, "the suites (README.md, Tests: LCN_CORE, LBM_LIB_TEST, LBM_LIB for T1)":
+task test, "the suites (README.md, Tests: LBM_LIB_TEST, LBM_LIB for T1, LCN_CORE for T9)":
   for f in listFiles("tests"):
     let name = f.extractFilename
     if name.startsWith("test_") and name.endsWith(".nim"):

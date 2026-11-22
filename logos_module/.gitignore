@@ -2,3 +2,6 @@
 /build/
 /tests/test_*
 !/tests/test_*.nim
+# tools/install_sdk.sh and nimble setup -l (README, "Building").
+/nimbledeps/
+/nimble.paths

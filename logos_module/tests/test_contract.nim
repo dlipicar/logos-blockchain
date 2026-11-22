@@ -7,7 +7,9 @@
 ## one that leaves v1 out of `extends` fails a record's exact match of the
 ## contract references (INTERFACE §2.6 l.1717; TF-62, G393).
 ##
-## `LCN_GEN` names the generator (default `$LCN_CORE/build/tools/lcn-gen`).
+## `LCN_GEN` names the generator. The default is the installed SDK's
+## (`nimbledeps/bin/lcn-gen`, tools/install_sdk.sh), else
+## `$LCN_CORE/build/tools/lcn-gen`.
 
 import std/[os, osproc, strutils]
 import unittest2
@@ -45,7 +47,15 @@ func bytes(d: Digest): seq[byte] =
   @d
 
 proc gen(): string =
-  result = getEnv("LCN_GEN", getEnv("LCN_CORE") / "build" / "tools" / "lcn-gen")
+  let installed =
+    currentSourcePath().parentDir.parentDir / "nimbledeps" / "bin" / "lcn-gen"
+  result = getEnv(
+    "LCN_GEN",
+    if fileExists(installed):
+      installed
+    else:
+      getEnv("LCN_CORE") / "build" / "tools" / "lcn-gen",
+  )
   doAssert fileExists(result), "no lcn-gen at " & result & " (set LCN_GEN)"
 
 proc run(args: openArray[string]): (string, int) =

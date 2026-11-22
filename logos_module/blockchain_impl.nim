@@ -124,6 +124,11 @@ proc rcComplete(
     owner: LogosResponseOwner,
 ) {.cdecl, gcsafe, raises: [].} =
   ## On a Runtime thread: the outcome is kept, the response released.
+  ## [G339] That thread registers with this library's Nim runtime before it
+  ## allocates: under orc this sets up the thread's allocator, without which
+  ## copying the status's message faults (a Module Host's pool thread that had
+  ## run no entry of this library; T8's stub completes the same way).
+  callbackEnter()
   var (code, copy) = readCompletion(result, responseCbor, responseCborLen, owner)
   copy.free()
   reportOutcome.store(ord(code))
