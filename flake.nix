@@ -112,6 +112,12 @@
 
           logosBlockchainDependencies = craneLib.buildDepsOnly commonArgs;
 
+          # The blockchain module (logos_module/; logos-core-nim's
+          # tier5-plans/stepN-3-plan.md §4.1).
+          blockchainModule = import ./logos_module/nix/blockchain-module.nix {
+            inherit pkgs crane rustVersion commonArgs;
+          };
+
           logosBlockChainC = craneLib.buildPackage (
             commonArgs
             // {
@@ -130,7 +136,12 @@
           logos-blockchain-c = logosBlockChainC;
           default = logosBlockChainC;
         }
+        // blockchainModule.packages
       );
+
+      # The blockchain module's checks, reached through its static package
+      # (logos_module/nix/blockchain-module.nix).
+      checks = forAll (system: self.packages.${system}.logos-blockchain-c-static.passthru.tests);
 
       devShells = forAll (
         system:
