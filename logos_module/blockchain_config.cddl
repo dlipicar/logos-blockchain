@@ -1,0 +1,64 @@
+; The blockchain module's configuration (logos-core-nim's
+; tier5-plans/stepN-3-plan.md §3.3; DECISIONS G422). A new value takes effect
+; at the module's next start. The bounds in the comments are checked at start:
+; the schema language maps no integer range outside its prelude.
+
+blockchain_config.root = {
+  ; The chain: the library's own deployment, or a deployment file (YAML:
+  ; genesis and chain parameters) in the filesystem of the module's
+  ; realization. With `sha256` set, a file whose digest differs is refused.
+  deployment: "built-in" / blockchain_config.deployment_file,
+  network: blockchain_config.network,
+  blend: blockchain_config.blend,
+  time: blockchain_config.time,
+  ? cryptarchia: blockchain_config.cryptarchia,
+  ? log: blockchain_config.log,
+  ; tokio worker threads, 1 to 64; absent: one per CPU.
+  ? runtime_threads: uint16,
+}
+
+blockchain_config.deployment_file = {
+  file: blockchain_config.path,
+  ? sha256: bstr .size 32,
+}
+
+; An absolute path.
+blockchain_config.path = tstr .size (1..4096)
+
+blockchain_config.network = {
+  ; An IP literal: the address the node listens on (127.0.0.1 in tests).
+  listen_host: tstr .size (1..64),
+  ; 1 to 65535
+  port: uint16,
+  ; Multiaddrs of the peers to dial at start, at most 64 (checked at start:
+  ; the schema language takes no occurrence bounds, DECISIONS G10).
+  ? initial_peers: [* tstr .size (1..256)],
+  ; A multiaddr other nodes reach this one at.
+  ? external_address: tstr .size (1..256),
+  nat: "static" / "traversal",
+}
+
+blockchain_config.blend = {
+  ; 1 to 65535 (the library refuses 0)
+  port: uint16,
+}
+
+; The node's time source: an NTP server, asked at start and every
+; `update_interval`. Offline and test value: 127.0.0.1:9, an IP literal, so no
+; resolver is asked and nothing answers.
+blockchain_config.time = {
+  ; host:port
+  ntp_server: tstr .size (1..255),
+  ; seconds, 1 to 86400; absent: the library's default (15 s).
+  ? update_interval: uint32,
+}
+
+blockchain_config.cryptarchia = {
+  ; seconds, 0 to 86400; absent: the library's default (1 h).
+  prolonged_bootstrap_period: uint32,
+}
+
+blockchain_config.log = {
+  level: "error" / "warn" / "info" / "debug" / "trace",
+  ? filter: tstr .size (1..512),
+}

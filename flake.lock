@@ -34,6 +34,46 @@
         "type": "github"
       }
     },
+    "logos-core-nim": {
+      "inputs": {
+        "logos-lips": "logos-lips",
+        "nixpkgs": "nixpkgs_2",
+        "nixpkgs-nph": "nixpkgs-nph"
+      },
+      "locked": {
+        "lastModified": 1795312596,
+        "narHash": "sha256-tJUqCmb7xe0tFVgFmSHVKnDKmjEGsQ6OLDmSUbrRl58=",
+        "ref": "master",
+        "rev": "349f4a553c76c8211bf5d8c7c526989bba1840d0",
+        "revCount": 549,
+        "type": "git",
+        "url": "https://github.com/dlipicar/logos-core-nim"
+      },
+      "original": {
+        "ref": "master",
+        "rev": "349f4a553c76c8211bf5d8c7c526989bba1840d0",
+        "type": "git",
+        "url": "https://github.com/dlipicar/logos-core-nim"
+      }
+    },
+    "logos-lips": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794946157,
+        "narHash": "sha256-wX+sqcR8YtAmZj24Wg8Gq+7TB310IGU4E/W9apHc0C4=",
+        "ref": "draft/logos-core-module-specs",
+        "rev": "6cac8335af8cea0e5d4e2f9ccb2e584c5b27a7c2",
+        "revCount": 500,
+        "type": "git",
+        "url": "https://github.com/logos-co/logos-lips"
+      },
+      "original": {
+        "ref": "draft/logos-core-module-specs",
+        "rev": "6cac8335af8cea0e5d4e2f9ccb2e584c5b27a7c2",
+        "type": "git",
+        "url": "https://github.com/logos-co/logos-lips"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1767313136,
@@ -50,7 +90,39 @@
         "type": "github"
       }
     },
+    "nixpkgs-nph": {
+      "locked": {
+        "lastModified": 1794042290,
+        "narHash": "sha256-ziZn2PvCJE5JEEpqTdxXwJpPB+L3YqoCpTAMCzyaP3U=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "f4a03c008967841f2a0b3cb7c436fc6fc31671f6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "f4a03c008967841f2a0b3cb7c436fc6fc31671f6",
+        "type": "github"
+      }
+    },
     "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1783375776,
+        "narHash": "sha256-pg6hLjDeAWaUOzh2JM2Cw0BwYpGtOyNr6A4FBwP9Ymo=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "cd648d6ea62bc0ffba91e61fcfe5e33c1e2004b1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "cd648d6ea62bc0ffba91e61fcfe5e33c1e2004b1",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
       "locked": {
         "lastModified": 1781074563,
         "narHash": "sha256-md8WlXOlfnIeHeOScMTTHFyf2d6iaTwPl2apR5EQ3P4=",
@@ -66,7 +138,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1767313136,
         "narHash": "sha256-16KkgfdYqjaeRGBaYsNrhPRRENs0qzkQVUooNHtoy2w=",
@@ -86,7 +158,8 @@
       "inputs": {
         "crane": "crane",
         "logos-blockchain-circuits": "logos-blockchain-circuits",
-        "nixpkgs": "nixpkgs_2",
+        "logos-core-nim": "logos-core-nim",
+        "nixpkgs": "nixpkgs_3",
         "rust-overlay": "rust-overlay",
         "rust-rapidsnark": "rust-rapidsnark"
       }
@@ -114,7 +187,7 @@
     },
     "rust-rapidsnark": {
       "inputs": {
-        "nixpkgs": "nixpkgs_3"
+        "nixpkgs": "nixpkgs_4"
       },
       "locked": {
         "lastModified": 1781090841,

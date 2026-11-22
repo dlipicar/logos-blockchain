@@ -1,0 +1,4 @@
+# What nimble rustlib, lib and test leave in the directory.
+/build/
+/tests/test_*
+!/tests/test_*.nim

@@ -20,6 +20,13 @@
     rust-rapidsnark = {
       url = "github:logos-blockchain/logos-blockchain-rust-rapidsnark/e91187f8ccb5bbfc7bb00dac88169112428da78f";
     };
+
+    # The blockchain module's Nim, lcn-gen, SDK and locked Nim dependencies
+    # (logos_module/nix/blockchain-module.nix; logos-core-nim's
+    # tier5-plans/stepN-3-plan.md §4.1): the core commit the module was built
+    # on, through the git fetcher (a github: tarball's NAR hash has drifted).
+    # Local validation overrides it with a checkout (--override-input).
+    logos-core-nim.url = "git+https://github.com/dlipicar/logos-core-nim?ref=master&rev=349f4a553c76c8211bf5d8c7c526989bba1840d0";
   };
 
   outputs =
@@ -30,6 +37,7 @@
       crane,
       logos-blockchain-circuits,
       rust-rapidsnark,
+      logos-core-nim,
       ...
     }:
     let
@@ -116,6 +124,7 @@
           # tier5-plans/stepN-3-plan.md §4.1).
           blockchainModule = import ./logos_module/nix/blockchain-module.nix {
             inherit pkgs crane rustVersion commonArgs;
+            logosCore = logos-core-nim;
           };
 
           logosBlockChainC = craneLib.buildPackage (
