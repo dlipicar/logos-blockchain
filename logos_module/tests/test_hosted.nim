@@ -21,6 +21,12 @@
 ## `LCN_CALL_LIBRARY` may name prebuilt ones). Under refc the case skips: a
 ## refc logosd refuses the routes of a contract that marks a payload (G277),
 ## and the packaged logosd and host are orc builds.
+##
+## [IMPL] Each case's directory (`newCase`: the session, the node's state,
+## logosd's logs; about 0.8 GB) goes when the case passes and stays when it
+## fails, its path on standard error: the rule of core's `shortdir` since
+## `ca1dda5`, which the core this suite builds against predates. A crash or a
+## kill leaves it, `lbh<n>-<pid>`, for a manual clean-up.
 
 import std/[json, monotimes, os, posix, strutils, times]
 import unittest2
@@ -80,7 +86,22 @@ else:
       ## the devnet keystore, from a keystore the library generated in this
       ## process (T6): the node then holds the standalone deployment's stake
 
-  var cases = 0
+  var
+    cases = 0
+    caseDirs: seq[string] ## the current case's directories, ended by the teardown
+
+  proc endCaseDirs(failed: bool) =
+    ## The teardown's last statement, once logosd and its hosts are gone:
+    ## removes the case's directories, or keeps them when it `failed`.
+    for d in caseDirs:
+      if failed:
+        stderr.writeLine("kept for diagnosis: " & d)
+      else:
+        try:
+          removeDir(d)
+        except OSError as e:
+          stderr.writeLine("cannot remove " & d & ": " & e.msg)
+    caseDirs = @[]
 
   type Case = object
     dir: string ## the case's directory: the session is `dir/s`
@@ -92,6 +113,7 @@ else:
     result.dir = makeShortBase(
       "lbh" & $cases, deepest = "/s/run/ep/12345678/logos_blockchain_module.sock"
     )
+    caseDirs.add result.dir
     result.s = Session(dir: result.dir / "s")
     result.config = testConfig()
     loopbackOnly(result.config).expect("T9's configuration on loopback")
@@ -392,6 +414,7 @@ else:
   suite "T9 hosted":
     teardown:
       killAll()
+      endCaseDirs(testStatusIMPL == TestStatus.FAILED)
 
     test "[G421] the module in a Module Host under logosd: start, call, events, describe; T8's failure, then the restart policy; five stops, each unloaded":
       let c = newCase()
