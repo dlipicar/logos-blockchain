@@ -36,8 +36,12 @@ repository unchanged (§3.1).
   There is no `start`, `stop` or key method. An inner node that stops by
   itself makes every method answer `node-stopped`, and the module reports one
   failure to the Runtime (`report_failure`).
-- **Placement** (G421): `hosted_dynamic` with placement `process` only. One
-  node per process.
+- **Placement** (G421): `hosted_dynamic` with placement `process` only, one
+  node per process. The library's threads outlive `_destroy`, so a host must
+  never unload the library and must end with `_exit` after the release,
+  running no exit handlers beside those threads. logos-core-nim's Module Host
+  does both. Nothing in the module refuses another placement (NP-14 is open);
+  `direct_dynamic` and an in-process host are unsupported.
 - **Logs** go to standard error only: no file sink, no remote exporter.
 
 ## The state directory
@@ -52,6 +56,32 @@ repository unchanged (§3.1).
 The keys are the library's own (`generate_user_config`), never made in Nim.
 A keystore placed before the first start is used as is. Copying a state
 directory copies the node's identity and its funds.
+
+## Under logosd
+
+An operator instance in the daemon-config (logos-core-nim's `docs/DAEMON.md`;
+T9 builds this one):
+
+- `modules`: the instance with `implementation` `process_hosted_dynamic`
+  (the library as its artifact, with its BLAKE3-256 hash), `primary_contract`
+  the root of `blockchain_module.cddl`, `configuration` the declaration of
+  `blockchain_config.cddl` (root `blockchain_config.root`, no default),
+  `provisioned_configuration` the value, and a `state_assignment`: the state
+  directory is `<session>/state/modules/<assignment>/`;
+- `permissions.initial`: the module's entry holds
+  `logos-core-nim.host-ambient` (constraints the empty map). An entry without
+  it gets the start refused `NOT_AUTHORISED`; with no entry at all logosd adds
+  it (G280);
+- for `logosctl call`, `subscribe` and `describe`: a rule granting `lcn_call`
+  `provider-access` (discover, establish-route, renew-route, call,
+  subscribe-event) on the contract's root, and one granting the instance its
+  own `publish-event`;
+- `runtime.module_host`, and a session directory short enough for the
+  provider's endpoint, `<session>/run/ep/<8 hex>/logos_blockchain_module.sock`
+  (at most 75 bytes on macOS, 79 on Linux, G58);
+- `runtime.shutdown_grace_ms`: 20000 is the node profile's figure (G423). The
+  module's destroy takes milliseconds, so the default `stop_deadline_ms`
+  (10 s) holds.
 
 ## Building
 
@@ -111,8 +141,20 @@ and memory manager is a check (`blockchain-module-<suite>-<orc|refc|orcrelease>`
   modes (an exFAT volume reports 0700 for every file).
 - The suites: T1 `test_artifact`, T2 `test_contract`, T3 `test_signals`, T4
   `test_environment`, T5 `test_lifecycle` (with the ten-cycle thread plateau),
-  T6 `test_devnet`, T7 `test_threads`, T8 `test_failure`, T11 `test_ports`,
-  and `test_units`.
+  T6 `test_devnet`, T7 `test_threads`, T8 `test_failure`, T9 `test_hosted`,
+  T11 `test_ports`, and `test_units`.
+- T9 runs the supported placement: logosd realizes the module in a Module
+  Host, and the case drives it with `logosctl` (start, wait, call, subscribe,
+  describe, T8's failure and the restart policy's recovery, five stops). It
+  builds core's logosd, logosctl, Module Host and `lcn_call` in `$LCN_CORE`
+  with the suite's memory manager and mode (`LCN_LOGOSD`, `LCN_LOGOSCTL`,
+  `LCN_TEST_MODULE_HOST` and `LCN_CALL_LIBRARY` may name prebuilt ones). Its
+  Nix check runs core's packaged ones (an orc release logosd and logosctl,
+  `lcn_call`, and the Module Host from a copy, since the sandbox's store is
+  owned by nobody, which G272 refuses for a host). Its session directory is
+  under `TMPDIR` when the endpoint's path fits, else under `/tmp`. Under refc it skips: a refc logosd refuses the routes of a
+  contract that marks a payload (G277), and the packaged logosd and host are
+  orc builds.
 - `fixtures/standalone-deployment-flat.yaml` (G441): the library's
   `nodes/node/standalone-deployment-config.yaml` with `era/schedule/0.yaml`'s
   content inlined under `eras: 0:`, made by `nim r fixtures/flatten.nim` from

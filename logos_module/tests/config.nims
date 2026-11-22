@@ -25,3 +25,9 @@ switch("hint", "XDeclaredButNotUsed:off")
 
 # The suites' own sources (tests/support).
 switch("path", thisDir())
+# T9 (test_hosted) runs core's logosd: its daemon-config types from core's
+# `src`, and core's test support (`support/daemonproc` and the rest, which
+# build logosd, logosctl, the Module Host and lcn_call in the checkout).
+if core.len > 0:
+  switch("path", core & "/src")
+  switch("path", core & "/tests")
