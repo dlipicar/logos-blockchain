@@ -40,6 +40,8 @@ let
   nodeDir* = libraryDir / "nodes" / "node"
   standaloneDeployment* = nodeDir / "standalone-deployment-config.yaml"
   standaloneConfig* = nodeDir / "standalone-node-config.yaml"
+  flatDeployment* = moduleDir / "fixtures" / "standalone-deployment-flat.yaml"
+    ## the standalone deployment made self-contained (fixtures/flatten.nim, G441)
 
 proc need(name: string): string =
   result = getEnv(name)

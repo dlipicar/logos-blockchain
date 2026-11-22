@@ -9,6 +9,8 @@ skipDirs = @["tests", "fixtures", "nix", "generated"]
 requires "nim >= 2.2.14 & < 2.3.0"
 requires "results >= 0.5.0 & < 0.6.0"
 requires "chronos >= 4.4.0 & < 4.5.0"
+# [G441] BearSSL's br_sha256 for the deployment digest (digest.nim); chronos's own dependency.
+requires "bearssl >= 0.2.13 & < 0.3.0"
 requires "unittest2"
 
 import std/[os, strutils]

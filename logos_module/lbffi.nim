@@ -148,14 +148,6 @@ proc lbgDestroy*(
   report: ptr LbgDestroyReport
 ) {.importc: "lbg_destroy", header: glueHeader, cdecl.}
 
-proc lbgSha256File*(
-  path: cstring, digest: ptr array[32, uint8], error: ptr char, errorLen: csize_t
-): cint {.importc: "lbg_sha256_file", header: glueHeader, cdecl.}
-
-proc lbgSha256*(
-  data: ptr uint8, len: csize_t, digest: ptr array[32, uint8]
-) {.importc: "lbg_sha256", header: glueHeader, cdecl.}
-
 when defined(lcnTestHooks):
   proc lbgTestConfigure*(
     networkSlowMs: uint32

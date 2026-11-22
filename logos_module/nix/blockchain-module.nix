@@ -40,12 +40,18 @@ let
   toolchain = pkgs.rust-bin.stable.${rustVersion}.minimal;
   craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
 
-  # The library's source without this directory. crane's filter keeps every
+  # The library's source without this directory, nor the module's own test of
+  # the library (utils/tests/, lcnUtilsTests below). crane's filter keeps every
   # directory, empty, so each directory the module gains or loses (tests/,
   # generated/) would change the Rust packages' source and rebuild them. The
   # dependency builds are not affected: crane's dummy source keeps only the
   # directories that hold Cargo files.
-  notModule = path: type: !(type == "directory" && lib.hasSuffix "/logos_module" path);
+  notModule =
+    path: type:
+    !(
+      type == "directory"
+      && (lib.hasSuffix "/logos_module" path || lib.hasSuffix "/utils/tests" path)
+    );
   rustSrc = lib.cleanSourceWith {
     src = commonArgs.src;
     filter = notModule;
@@ -162,6 +168,45 @@ let
         set -o pipefail
         cargo test --locked --profile ci-release -p logos-blockchain-c ${testFeatures} 2>&1 \
           | tee cargo-test.log
+      '';
+      installPhaseCommand = ''
+        mkdir -p $out
+        cp cargo-test.log $out/
+      '';
+    }
+  );
+
+  # G441: what the module's rule for a deployment file with `sha256` set
+  # stands on, in the library's YAML loader (utils/tests/lcn_deployment.rs):
+  # the spellings it resolves as the include tag, and the module's flattened
+  # standalone deployment loading as the original. Its own source, so the
+  # packages and the cargo tests above stay as they are.
+  lcnUtilsSrc = lib.cleanSourceWith {
+    src = commonArgs.src.origSrc;
+    filter =
+      path: type:
+      if lib.hasSuffix "/logos_module" path || lib.hasInfix "/logos_module/" path then
+        lib.hasSuffix "/logos_module" path
+        || lib.hasSuffix "/logos_module/fixtures" path
+        || lib.hasSuffix "/logos_module/fixtures/standalone-deployment-flat.yaml" path
+      else
+        commonArgs.src.filter path type
+        || type == "directory"
+        || lib.hasSuffix "/nodes/node/standalone-deployment-config.yaml" path
+        || lib.hasInfix "/nodes/node/era/" path;
+  };
+
+  lcnUtilsTests = craneLib.mkCargoDerivation (
+    argsFor "ci-release"
+    // {
+      pname = "logos-blockchain-utils-lcn-tests";
+      src = lcnUtilsSrc;
+      cargoArtifacts = depsFor "ci-release";
+      doInstallCargoArtifacts = false;
+      buildPhaseCargoCommand = ''
+        set -o pipefail
+        cargo test --locked --profile ci-release -p logos-blockchain-utils \
+          --test lcn_deployment -- --nocapture 2>&1 | tee cargo-test.log
       '';
       installPhaseCommand = ''
         mkdir -p $out
@@ -288,6 +333,7 @@ let
 
   checks = {
     logos-blockchain-c-cargo-tests = cargoTests;
+    logos-blockchain-utils-lcn-tests = lcnUtilsTests;
   }
   // (module.checks or { });
 in

@@ -22,6 +22,16 @@ repository unchanged (§3.1).
   absent means the library's hour, during which a fresh node reports
   `bootstrapping` and does not lead; a lower value is logged once at start.
   `network.listen_host` takes IPv4 literals only (the library's limit).
+- **The deployment file** (G441). With `deployment.sha256` (the file's
+  SHA-256, as `sha256sum` gives it), `_init` reads the file once, at most
+  4 MiB, and refuses it unless it is self-contained: no `!include`, directive
+  (a line starting with `%`), verbatim tag (`!<`), `%` in a tag, byte order
+  mark or NUL byte, the spellings YAML has for the include tag. It hashes
+  those bytes (BearSSL's SHA-256) and the library starts from the module's
+  copy of them, `<state_dir>/run/deployment.yaml`, so a file changed after
+  the check never reaches it. Without `sha256` the library reads the file
+  named, with its includes. `fixtures/standalone-deployment-flat.yaml` is the
+  library's standalone deployment made self-contained.
 - **Life** (G423). `_init` starts the inner node and `_destroy` stops it.
   There is no `start`, `stop` or key method. An inner node that stops by
   itself makes every method answer `node-stopped`, and the module reports one
@@ -36,6 +46,7 @@ repository unchanged (§3.1).
 <state_dir>/keystore.yaml          0600; made at the first _init by the library, never rewritten
 <state_dir>/node/                  the library's state (RocksDB and the rest)
 <state_dir>/run/user_config.yaml   0600; rewritten at every _init; no secret
+<state_dir>/run/deployment.yaml    0600; with deployment.sha256, the bytes checked, which the library reads
 ```
 
 The keys are the library's own (`generate_user_config`), never made in Nim.
@@ -102,6 +113,12 @@ and memory manager is a check (`blockchain-module-<suite>-<orc|refc|orcrelease>`
   `test_environment`, T5 `test_lifecycle` (with the ten-cycle thread plateau),
   T6 `test_devnet`, T7 `test_threads`, T8 `test_failure`, T11 `test_ports`,
   and `test_units`.
+- `fixtures/standalone-deployment-flat.yaml` (G441): the library's
+  `nodes/node/standalone-deployment-config.yaml` with `era/schedule/0.yaml`'s
+  content inlined under `eras: 0:`, made by `nim r fixtures/flatten.nim` from
+  the files as of library commit 47f87124c (the last to change either).
+  `test_units` checks it against the two files, so a change to them fails
+  until it is made again. The suites that set `sha256` use it.
 - The devnet's keystore is made at test time: a keystore the library
   generated, with each title the standalone config holds replaced by that
   config's key (`tests/support/lbtest.nim`, `devnetKeystore`). The deployment
@@ -117,7 +134,10 @@ feature); a release artifact holds neither (T1). The module reads
 - `network_slow_ms=<n>`: `network_info` sleeps that long on its worker
   before the library's call (T7);
 - `stop_file=1`: a file `<state_dir>/lcn-test-stop` makes the next watchdog
-  tick stop the inner node's services (`lb_test_stop_services`, T8).
+  tick stop the inner node's services (`lb_test_stop_services`, T8);
+- `swap_deployment=<path>`: with `deployment.sha256` set, that file's bytes
+  replace `deployment.file` after the check and the copy, before the library
+  starts (T5).
 
 At destroy the glue writes its counters to `<state_dir>/lcn-test-hooks.report`
 and, 200 ms later, what a late post saw to `<state_dir>/lcn-test-hooks.late`.

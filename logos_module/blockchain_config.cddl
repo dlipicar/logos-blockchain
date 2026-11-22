@@ -6,7 +6,7 @@
 blockchain_config.root = {
   ; The chain: the library's own deployment, or a deployment file (YAML:
   ; genesis and chain parameters) in the filesystem of the module's
-  ; realization. With `sha256` set, a file whose digest differs is refused.
+  ; realization.
   deployment: "built-in" / blockchain_config.deployment_file,
   network: blockchain_config.network,
   blend: blockchain_config.blend,
@@ -19,6 +19,11 @@ blockchain_config.root = {
 
 blockchain_config.deployment_file = {
   file: blockchain_config.path,
+  ; The file's SHA-256, as sha256sum gives it. With `sha256` set, the file
+  ; must be self-contained: no include, directive, verbatim tag, escaped tag,
+  ; BOM or NUL, and at most 4 MiB. A file whose digest differs is refused,
+  ; and the node reads the module's copy of the bytes checked (DECISIONS
+  ; G441).
   ? sha256: bstr .size 32,
 }
 

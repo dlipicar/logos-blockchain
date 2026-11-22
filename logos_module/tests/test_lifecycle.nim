@@ -1,9 +1,9 @@
 ## T5 (stepN-3-plan.md §6): the state directory and the keystore across starts
-## (§3.4, H14), the deployment's digest, the node answering, the destroy's
-## duration (F7), the thread plateau over ten cycles in one process (planning's
-## ruling, Fable §9.3 (a)), no file left open, and a restart that keeps height
-## and keys. The cycles in one process are a test arrangement, not a supported
-## use (G421).
+## (§3.4, H14), the deployment's digest and the copy the library reads (G441),
+## the node answering, the destroy's duration (F7), the thread plateau over ten
+## cycles in one process (planning's ruling, Fable §9.3 (a)), no file left open,
+## and a restart that keeps height and keys. The cycles in one process are a
+## test arrangement, not a supported use (G421).
 
 import std/[os, osproc, sequtils, strutils]
 import unittest2
@@ -27,6 +27,16 @@ proc secretsOf(keystoreText: string): seq[string] =
       let words = line[at + 3 .. ^1].splitWhitespace
       if words.len == 2:
         result.add words[1]
+
+proc systemDigest(path: string): seq[byte] =
+  ## The system's tool, not the module's own SHA-256.
+  let tool = (when defined(macosx): "shasum -a 256 " else: "sha256sum ")
+  let (output, code) = execCmdEx(tool & quoteShell(path))
+  doAssert code == 0, output
+  let hex = output.splitWhitespace[0]
+  result = newSeq[byte](32)
+  for i in 0 ..< 32:
+    result[i] = byte(parseHexInt(hex[2 * i .. 2 * i + 1]))
 
 proc noKeygenLeft(dir: string): bool =
   for kind, path in walkDir(dir):
@@ -136,24 +146,83 @@ suite "T5 lifecycle":
     echo "config version: ", version
 
   test "a deployment whose sha256 does not match is refused":
+    # The self-contained fixture: with sha256 set, the file must be (G441).
     let dir = scratchDir("sha")
-    # The system's tool, not the module's own SHA-256.
-    let tool = (when defined(macosx): "shasum -a 256 " else: "sha256sum ")
-    let (output, code) = execCmdEx(tool & quoteShell(standaloneDeployment))
-    check code == 0
-    let hex = output.splitWhitespace[0]
-    var digest = newSeq[byte](32)
-    for i in 0 ..< 32:
-      digest[i] = byte(parseHexInt(hex[2 * i .. 2 * i + 1]))
+    let digest = systemDigest(flatDeployment)
     var wrong = digest
     wrong[0] = wrong[0] xor 1
-    let r = module.start(dir, testConfig(sha256 = Opt.some(wrong)))
+    let r = module.start(
+      dir, testConfig(deployment = flatDeployment, sha256 = Opt.some(wrong))
+    )
     check r.isErr
     if r.isErr:
       check "does not match" in r.error.message.get("")
-    # The right digest starts.
-    var inst = started(dir, testConfig(sha256 = Opt.some(digest)))
+    check not fileExists(dir / "run" / "deployment.yaml")
+    # The right digest starts, from the module's copy of the bytes it checked.
+    var inst =
+      started(dir, testConfig(deployment = flatDeployment, sha256 = Opt.some(digest)))
     check inst.cryptarchia().kind == BlockchainCryptarchiaInfoResponseKind.Ok
+    let copy = dir / "run" / "deployment.yaml"
+    check fileMode(copy) == 0o600
+    check fileMode(dir / "run") == 0o700
+    check readFile(copy) == readFile(flatDeployment)
+    check systemDigest(copy) == digest
+    discard inst.stop()
+
+  test "with sha256 set, a deployment that includes is refused":
+    # The library's own standalone file includes its era schedule.
+    let dir = scratchDir("sha-include")
+    let r = module.start(
+      dir, testConfig(sha256 = Opt.some(systemDigest(standaloneDeployment)))
+    )
+    check r.isErr
+    if r.isErr:
+      let why = r.error.message.get("")
+      echo "refused: ", why
+      check "must be self-contained" in why
+      check "an !include at line 2" in why
+    check not fileExists(dir / "run" / "deployment.yaml")
+
+  test "with sha256 set, a deployment over the size bound is refused":
+    let dir = scratchDir("sha-size")
+    let big = dir.parentDir / ("big-" & $getCurrentProcessId() & ".yaml")
+    writeFile(big, 'a'.repeat(4 * 1024 * 1024 + 1))
+    let r = module.start(
+      dir, testConfig(deployment = big, sha256 = Opt.some(systemDigest(big)))
+    )
+    check r.isErr
+    if r.isErr:
+      check "is larger than 4194304 bytes" in r.error.message.get("")
+    removeFile(big)
+
+  test "a source swapped after the check never reaches the library":
+    # The test hook replaces deployment.file after the module checked it and
+    # wrote its copy, before the library starts: the node starts from the
+    # checked bytes, though the file named now holds no deployment.
+    let dir = scratchDir("sha-swap")
+    let source = dir.parentDir / ("swap-source-" & $getCurrentProcessId() & ".yaml")
+    let junk = dir.parentDir / ("swap-junk-" & $getCurrentProcessId() & ".yaml")
+    writeFile(source, readFile(flatDeployment))
+    writeFile(junk, "not: [a deployment\n")
+    writeFile(dir / "lcn-test-hooks", "swap_deployment=" & junk & "\n")
+    var inst = started(
+      dir,
+      testConfig(deployment = source, sha256 = Opt.some(systemDigest(flatDeployment))),
+    )
+    check readFile(source) == readFile(junk) # the swap happened
+    check readFile(dir / "run" / "deployment.yaml") == readFile(flatDeployment)
+    check inst.cryptarchia().kind == BlockchainCryptarchiaInfoResponseKind.Ok
+    discard inst.stop()
+    removeFile(source)
+    removeFile(junk)
+
+  test "without sha256 the file named is read, includes and all, and no copy is kept":
+    let dir = scratchDir("no-sha")
+    createDir(dir / "run")
+    writeFile(dir / "run" / "deployment.yaml", "an earlier start's copy\n")
+    var inst = started(dir) # the standalone deployment, which includes
+    check inst.cryptarchia().kind == BlockchainCryptarchiaInfoResponseKind.Ok
+    check not fileExists(dir / "run" / "deployment.yaml")
     discard inst.stop()
 
   test "a restart keeps height and keys":

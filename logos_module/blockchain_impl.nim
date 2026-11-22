@@ -20,7 +20,7 @@
 import std/[atomics, json, os, strutils, tables]
 import logos_sdk/kit/rcclient
 import ./generated/blockchain_module_kit
-import ./[events, keystore, lbffi, userconfig]
+import ./[deployment, digest, events, keystore, lbffi, userconfig]
 
 when defined(lcnTestHooks):
   import logos_sdk/base/testhooks
@@ -47,6 +47,7 @@ type Node = ref object
   resubscribes, eventsDropped, eventsPublished: int
   when defined(lcnTestHooks):
     stopFile: string
+    swapDeployment: string
 
 var
   current {.threadvar.}: Node ## the instance, on its module thread
@@ -244,7 +245,8 @@ when defined(lcnTestHooks):
     ## [D27] `<state_dir>/lcn-test-hooks`, read only by test-hook builds:
     ## `watchdog_ms=<n>`, `network_slow_ms=<n>`, `stop_file=1` (a file
     ## `<state_dir>/lcn-test-stop` then stops the inner node's services at the
-    ## next watchdog tick, T8).
+    ## next watchdog tick, T8), `swap_deployment=<path>` (with `sha256` set,
+    ## that file's bytes replace `deployment.file` after the check, T5).
     let path = m.stateDir / "lcn-test-hooks"
     if not fileExists(path):
       return
@@ -266,6 +268,8 @@ when defined(lcnTestHooks):
         of "stop_file":
           if kv[1] == "1":
             m.stopFile = m.stateDir / "lcn-test-stop"
+        of "swap_deployment":
+          m.swapDeployment = kv[1]
         else:
           discard
       except ValueError:
@@ -289,6 +293,7 @@ proc initModule(
   if checked.isErr:
     return R.err(moduleError(clip("configuration: " & checked.error)))
   var deployment = ""
+  var pinned = Opt.none(string) ## the checked bytes, with `sha256` set
   if config.deployment.kind ==
       BlockchainConfigRootDeploymentChoiceKind.blockchain_config_Deployment_file:
     let d = config.deployment.arm_blockchain_config_Deployment_file
@@ -298,13 +303,25 @@ proc initModule(
         moduleError(clip("deployment.file is not a readable file: " & deployment))
       )
     if d.sha256.isSome:
-      var digest: array[32, uint8]
-      var why: array[256, char]
-      if lbgSha256File(cstring(deployment), addr digest, addr why[0], csize_t(why.len)) !=
-          0:
-        return R.err(moduleError(clip("deployment.file cannot be read: " & why.text)))
-      if @digest != d.sha256.get:
+      # [G441] Read once and bounded; refused unless self-contained; those
+      # bytes hashed (BearSSL), and the library gets a copy of them (step 4).
+      let bytes = readBounded(deployment)
+      if bytes.isErr:
+        return
+          R.err(moduleError(clip("deployment.file cannot be read: " & bytes.error)))
+      let contained = selfContained(bytes.get)
+      if contained.isErr:
+        return R.err(
+          moduleError(
+            clip(
+              "deployment.file must be self-contained when deployment.sha256 is set: " &
+                contained.error
+            )
+          )
+        )
+      if @(sha256(bytes.get)) != d.sha256.get:
         return R.err(moduleError("deployment.file does not match deployment.sha256"))
+      pinned = Opt.some(bytes.get)
   # 2. The state directory.
   let laid = layOut(sd)
   if laid.isErr:
@@ -352,6 +369,24 @@ proc initModule(
   if written.isErr:
     m.teardown()
     return R.err(moduleError(clip(written.error)))
+  # [G441] The checked deployment, 0600 in the 0700 run/; without `sha256`
+  # the library reads the file named, and a copy an earlier start left goes.
+  let copyPath = deploymentCopyPath(sd)
+  if pinned.isSome:
+    let copied = writePrivate(copyPath, pinned.get)
+    if copied.isErr:
+      m.teardown()
+      return R.err(moduleError(clip(copied.error)))
+    when defined(lcnTestHooks):
+      if m.swapDeployment.len > 0:
+        # T5: the source changes after the check, before the library starts.
+        try:
+          copyFile(m.swapDeployment, deployment)
+        except CatchableError as e:
+          log("swap_deployment: " & e.msg)
+    deployment = copyPath
+  else:
+    discard tryRemoveFile(copyPath)
   if rendered.bootstrapPeriod.isSome:
     let lowered = uint64(rendered.bootstrapPeriod.get)
     let default = defaultProlongedBootstrapPeriodSecs()

@@ -98,12 +98,6 @@ void lbg_free_event(char *json);
 /* destroyModule's steps 2-6 (§3.6), on the module thread, which it blocks. */
 void lbg_destroy(LbgDestroyReport *report);
 
-/* The SHA-256 of a file's contents: 0, or -1 with `error` set. */
-int lbg_sha256_file(const char *path, uint8_t digest[32], char *error, size_t error_len);
-
-/* The SHA-256 of a buffer, for the digest's own test. */
-void lbg_sha256(const uint8_t *data, size_t len, uint8_t digest[32]);
-
 #ifdef LCN_TEST_HOOKS
 /* Test-hook builds only (core's no-test-hooks rule): every LBG_NETWORK job
  * first sleeps `network_slow_ms`. */

@@ -5,6 +5,7 @@
 ## <state_dir>/keystore.yaml          0600; made at the first _init, never overwritten by _init
 ## <state_dir>/node/                  the library's state.base_folder
 ## <state_dir>/run/user_config.yaml   0600; rewritten at every _init, no secrets
+## <state_dir>/run/deployment.yaml    0600; with deployment.sha256 set, the checked bytes the library reads (G441)
 ## ```
 ##
 ## The keys are the library's own (`generate_user_config` with `kms_file`),
@@ -35,6 +36,9 @@ func keystorePath*(stateDir: string): string =
 
 func userConfigPath*(stateDir: string): string =
   stateDir / "run" / "user_config.yaml"
+
+func deploymentCopyPath*(stateDir: string): string =
+  stateDir / "run" / "deployment.yaml"
 
 func nodeDir*(stateDir: string): string =
   stateDir / "node"

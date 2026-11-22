@@ -4,7 +4,8 @@
 
 import std/[os, posix, sequtils, strutils]
 import unittest2
-import ../[events, keystore, userconfig]
+import ../[deployment, digest, events, keystore, userconfig]
+import ../fixtures/flatten
 import ../generated/blockchain_module_configuration_types
 import ./support/loopback
 
@@ -293,3 +294,81 @@ suite "keystore":
     check filterEntries("a=info,b=TRACE").get == @[("a", "INFO"), ("b", "TRACE")]
     check filterEntries("a=,b").isErr
     check filterEntries("").isErr
+
+suite "the deployment digest (G441)":
+  func hex(d: Sha256Digest): string =
+    for b in d:
+      result.add b.toHex(2).toLowerAscii
+
+  test "BearSSL's SHA-256 gives the NIST vectors (FIPS 180-4 examples)":
+    check hex(sha256("")) ==
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    check hex(sha256("abc")) ==
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    check hex(sha256("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")) ==
+      "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    check hex(sha256('a'.repeat(1_000_000))) ==
+      "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+
+suite "the deployment with sha256 set (G441)":
+  template refusedFor(bytes, words: string) =
+    let r = selfContained(bytes)
+    check r.isErr
+    if r.isErr:
+      check words in r.error
+
+  test "self-contained: plain YAML and other tags pass":
+    check selfContained("").isOk
+    check selfContained("eras:\n  0: !V1\n    blend: 1\n").isOk
+    check selfContained("a: 50%\nb: !V1 100%\nc: 'x % y'\n  %d\n").isOk
+    check selfContained("a: !!str x\nb: ! y\n").isOk
+
+  test "self-contained: every spelling that could build an include is refused":
+    refusedFor("eras:\n  0: !include era.yaml\n", "an !include at line 2")
+    refusedFor("a: !!include x\n", "an !include")
+    # A directive: %TAG builds the tag from a handle; %YAML too is refused.
+    refusedFor(
+      "%TAG !e! !inc\n---\na: !e!lude x.yaml\n",
+      "a directive (a line that starts with %) at line 1",
+    )
+    refusedFor("a: 1\n%YAML 1.2\n", "a directive (a line that starts with %) at line 2")
+    refusedFor("a: 1\r%TAG ! !\n", "a directive")
+    refusedFor("a: !<!incl> x.yaml\n", "a verbatim tag (!<)")
+    refusedFor("a: !<tag:yaml.org,2002:str> x\n", "a verbatim tag")
+    refusedFor("a: !incl%75de x.yaml\n", "a % in a tag")
+    refusedFor("a: !%69nclude x\n", "a % in a tag")
+    refusedFor("\xEF\xBB\xBFa: 1\n", "a UTF-8 byte order mark at line 1")
+    refusedFor("a: 1\n\xEF\xBB\xBFb: 2\n", "a UTF-8 byte order mark at line 2")
+    refusedFor("\xFF\xFEa\x00:\x00", "a UTF-16 or UTF-32 byte")
+    refusedFor("\xFE\xFF\x00a\x00:", "a UTF-16 or UTF-32 byte")
+    refusedFor("\x00\x00\xFE\xFF\x00\x00\x00a", "a NUL byte")
+    refusedFor("a\x00:\x00 \x001\x00", "a NUL byte") # UTF-16 with no mark
+    refusedFor("a: 1\x00\n", "a NUL byte")
+
+  test "the size bound, on the descriptor read":
+    let dir = getTempDir() / ("lbm-units-" & $getCurrentProcessId())
+    createDir(dir)
+    let f = dir / "deployment.yaml"
+    writeFile(f, "a".repeat(16))
+    check readBounded(f, limit = 16).get == "a".repeat(16)
+    check "is larger than 15 bytes" in readBounded(f, limit = 15).error
+    writeFile(f, "a".repeat(maxDeploymentBytes))
+    check readBounded(f).get.len == maxDeploymentBytes
+    writeFile(f, "a".repeat(maxDeploymentBytes + 1))
+    check "is larger than 4194304 bytes" in readBounded(f).error
+    writeFile(f, "")
+    check readBounded(f).get == ""
+    check "is not a regular file" in readBounded(dir).error
+    check "cannot open" in readBounded(dir / "absent.yaml").error
+    let fifo = dir / "fifo"
+    check posix.mkfifo(cstring(fifo), 0o600) == 0
+    check "is not a regular file" in readBounded(fifo).error
+    removeDir(dir)
+
+  test "the flattened standalone deployment: the library's files, self-contained":
+    let made = flattened()
+    check made.isOk
+    check made.get == readFile(flatDeployment)
+    check selfContained(made.get).isOk
+    check "!include" in readFile(nodeFiles / "standalone-deployment-config.yaml")
+    check selfContained(readFile(nodeFiles / "standalone-deployment-config.yaml")).isErr
