@@ -1,0 +1,514 @@
+## T9 (tier5-plans/stepN-3-plan.md §6): the supported placement. An orc logosd
+## realizes the module `hosted_dynamic` in a Module Host (`process`; G421),
+## with `logos-core-nim.host-ambient` in `permissions.initial`, a 5 s bootstrap
+## period, and a session directory short enough for the provider's endpoint
+## (`run/ep/<8 hex>/logos_blockchain_module.sock`) to fit `sun_path` (core's
+## `tests/support/shortdir`; G58 as amended). Every `logosctl` reply is bounded
+## by its `--timeout`, scaled for a loaded host.
+##
+## - `module start`, `module wait`, `call … cryptarchia_info`,
+##   `subscribe … chain_progress --count 3` and `describe`;
+## - without host-ambient the start is refused `NOT_AUTHORISED`;
+## - T8's failure path (the inner node stops by itself) ends in `error`, and
+##   the orchestrator's restart policy brings the instance back `ready`;
+## - over five stops, `logosctl module stop` ends each Module Host and the
+##   instance is `unloaded`, never `error`. Threads left running at the
+##   library's release would show there, in the supported placement.
+##
+## logosd, logosctl, the Module Host and `lcn_call` are core's test builds
+## (`tests/support`, built in `LCN_CORE` with this suite's memory manager and
+## mode; `LCN_LOGOSD`, `LCN_LOGOSCTL`, `LCN_TEST_MODULE_HOST` and
+## `LCN_CALL_LIBRARY` may name prebuilt ones). Under refc the case skips: a
+## refc logosd refuses the routes of a contract that marks a payload (G277),
+## and the packaged logosd and host are orc builds.
+
+import std/[json, monotimes, os, posix, strutils, times]
+import unittest2
+import logos_sdk/crypto/blake3
+import logos_sdk/iface/accept
+import logos_sdk/kit/rc_types
+import logos_sdk/testing/kitbuild
+import logos_core/daemon/[config, daemon_config_types, session, sessioninit]
+from logos_core/authority/scopes import encode, sortSet
+from logos_core/permissions import HostAmbient, HostAmbientConstraints
+import support/[clibuild, daemonbuild, daemonproc, modulehostbuild, shortdir, slowdown]
+import support/lbtest
+
+const
+  Hosted = "blockchain-1" ## the instance, and its state assignment
+  ReplyMs = 120_000 * Slow
+    ## [IMPL] each `logosctl` reply's `--timeout`: a start's `_init` on a
+    ## loaded host, well under `startup_deadline_ms`' default 120 s times Slow
+  RunMs = ReplyMs + 30_000 ## how long a `logosctl` run may take in all
+  EventsMs = 180_000 * Slow
+    ## three blocks after the 5 s bootstrap period: T6 waits 120 s for ten
+  RetryMs = 3_000 ## the restart policy's first delay: long enough to see `error` first
+  ShutdownGraceMs = 20_000 ## the node profile's `shutdown_grace_ms` (G423)
+  StopMs = 3 * ShutdownGraceMs * Slow ## how long logosd's own exit may take
+  SanitizerEnv =
+    ["ASAN_OPTIONS", "LSAN_OPTIONS", "MSAN_OPTIONS", "TSAN_OPTIONS", "UBSAN_OPTIONS"]
+  Unexpected = "the Module Host of " & Hosted & " ended unexpectedly"
+    ## logosd's line for a host that ended without its terminal message
+  LoweredLine =
+    "[blockchain_module] cryptarchia.prolonged_bootstrap_period is 5 s, below"
+
+when kitMm == "refc":
+  suite "T9 hosted":
+    test "skipped: a refc logosd refuses a contract that marks a payload (G277)":
+      skip()
+else:
+  proc digestOfFile(path: string): seq[byte] =
+    var h: Blake3Hasher
+    h.init()
+    let bytes = readFile(path)
+    h.update(bytes.toOpenArrayByte(0, bytes.high))
+    @(h.finish())
+
+  # Core's programs first: `buildModule` sets `LCN_KIT_SWITCHES` for the
+  # module's build, which `lcn_call`'s build would read too.
+  let
+    cliArt = cliArtifact()
+    dExe = logosdProgram()
+    ctlExe = logosctlProgram()
+    hostExe = moduleHostProgram()
+    lib = buildModule()
+    contractRoot = @(
+      acceptContractSet(readFile(moduleDir / "blockchain_module.cddl"))
+      .expect("the blockchain_module contract set").primary.root
+    ) ## recomputed from the contract's text (pins as data)
+    keystore = devnetKeystore(loadModule(lib).firstKeystore())
+      ## the devnet keystore, from a keystore the library generated in this
+      ## process (T6): the node then holds the standalone deployment's stake
+
+  var cases = 0
+
+  type Case = object
+    dir: string ## the case's directory: the session is `dir/s`
+    s: Session
+    config: BlockchainConfigRoot
+
+  proc newCase(): Case =
+    inc cases
+    result.dir = makeShortBase(
+      "lbh" & $cases, deepest = "/s/run/ep/12345678/logos_blockchain_module.sock"
+    )
+    result.s = Session(dir: result.dir / "s")
+    result.config = testConfig()
+    loopbackOnly(result.config).expect("T9's configuration on loopback")
+
+  proc stateOf(c: Case): string =
+    ## The instance's state directory (DAEMON.md §2; G143).
+    c.s.modulesDir / Hosted
+
+  proc ctl(c: Case, args: varargs[string]): Ran =
+    let r = runOnce(
+      ctlExe,
+      @["--session-dir", c.s.dir, "--json", "--timeout", $ReplyMs] & @args,
+      c.dir,
+      timeoutMs = RunMs,
+    )
+    checkpoint(
+      "logosctl " & args.join(" ") & ": " & $r.code & "\n" & r.stdout & r.stderr
+    )
+    r
+
+  proc parsed(r: Ran): JsonNode =
+    try:
+      parseJson(r.stdout)
+    except CatchableError:
+      newJNull()
+
+  proc entry(c: Case): JsonNode =
+    ## The instance's `module ls` entry; null when it is not listed.
+    let r = runOnce(
+      ctlExe,
+      ["--session-dir", c.s.dir, "--json", "--timeout", $ReplyMs, "module", "ls"],
+      c.dir,
+      timeoutMs = RunMs,
+    )
+    result = newJNull()
+    if r.code == 0:
+      for m in r.parsed{"result", "modules"}.getElems:
+        if m{"instance"}.getStr == Hosted:
+          return m
+
+  proc state(c: Case): string =
+    c.entry(){"state"}.getStr
+
+  proc settlesAt(c: Case, want: string, ms = ReplyMs): bool =
+    ## Whether the instance's state is `want` within `ms`, polled.
+    let until = getMonoTime() + initDuration(milliseconds = ms)
+    var seen = c.state
+    while seen != want and getMonoTime() < until:
+      sleep(50)
+      seen = c.state
+    if seen != want:
+      checkpoint(Hosted & " is " & seen & ", not " & want)
+    seen == want
+
+  proc cliHostPids(log: string): seq[int] =
+    ## The pids of `lcn_call`'s Module Hosts: logosd starts `lcn_call` in a
+    ## host of the same program at the first `logosctl call`, and logs that
+    ## host's lines as `logosd[<its pid>]: info: lcn_call: …`.
+    for line in log.splitLines:
+      if line.startsWith("logosd[") and "]: info: lcn_call: " in line:
+        try:
+          let pid = parseInt(line["logosd[".len ..< line.find(']')])
+          if pid notin result:
+            result.add(pid)
+        except ValueError:
+          discard
+
+  proc moduleHosts(d: Child): seq[int] =
+    ## The live Module Hosts that are not `lcn_call`'s: the blockchain
+    ## module's.
+    let cli = cliHostPids(d.errText)
+    for pid in hostPids(hostExe):
+      if pid notin cli:
+        result.add(pid)
+
+  proc gone(pids: proc(): seq[int], ms = 10_000 * Slow): bool =
+    ## `pids` is empty within `ms`, polled; what is left is shown.
+    let until = getMonoTime() + initDuration(milliseconds = ms)
+    while pids().len > 0:
+      if getMonoTime() >= until:
+        for pid in pids():
+          var detail = ""
+          when defined(linux):
+            try:
+              detail = ": " & readFile("/proc/" & $pid & "/stat")
+            except IOError:
+              discard
+          checkpoint("a Module Host is left: pid " & $pid & detail)
+        return false
+      sleep(20)
+    true
+
+  proc hostsGone(): bool =
+    ## No Module Host of this build is left at all.
+    gone(
+      proc(): seq[int] =
+        hostPids(hostExe)
+    )
+
+  proc moduleHostGone(d: Child): bool =
+    gone(
+      proc(): seq[int] =
+        d.moduleHosts
+    )
+
+  proc hostGone(pid: int): bool =
+    ## The Module Host `pid` has ended (another may have started since).
+    gone(
+      proc(): seq[int] =
+        (if pid in hostPids(hostExe): @[pid] else: @[])
+    )
+
+  proc providerAccess(instance: string, actions: seq[LcnApAction]): LcnApRule =
+    LcnApRule(
+      kind: LcnApRuleKind.lcn_Ap_allow,
+      arm_lcn_Ap_allow: LcnApAllow(
+        subject: LcnApSubject(instances: Opt.some(@[instance])),
+        scopes: @[
+          LcnApScope(
+            kind: LcnApScopeKind.lcn_Ap_provider_access,
+            arm_lcn_Ap_provider_access: LcnApProviderAccess(
+              contract: LcnApProviderAccessContractChoice(
+                kind: LcnApProviderAccessContractChoiceKind.logos_Schema_commitment,
+                arm_logos_Schema_commitment: SchemaCommitment(schema_root: contractRoot),
+              ),
+              actions: actions,
+            ),
+          )
+        ],
+      ),
+    )
+
+  proc declaration(): seq[byte] =
+    ## [SPEC CONFIGURATION §2] The instance's `configuration_declaration`: the
+    ## schema binding of `blockchain_config.cddl`, its roots recomputed from
+    ## the text; no package default, no live reconfiguration (a new value
+    ## takes effect at the next start).
+    encode(
+      LogosNSModuleConfigurationConfigurationDeclaration(
+        schema: LogosNSModuleConfigurationSchemaBinding(
+          document: readFile(moduleDir / "blockchain_config.cddl"),
+          root: "blockchain_config.root",
+          schema_commitment: configurationCommitment(),
+        )
+      )
+    )
+      .expect("the configuration declaration encodes")
+
+  proc daemonConfig(c: Case, ambient: bool): LcnDaemonConfig =
+    ## [DAEMON.md §3, §7a] The default configuration with the module as an
+    ## operator instance (`process_hosted_dynamic`, not started), its
+    ## configuration provisioned, its state assignment, its permission
+    ## settings (host-ambient, or none), `lcn_call` granted its provider
+    ## actions and the module its own `publish-event`, and a restart policy.
+    result = defaultDaemonConfig("assigned-by-init")
+    result.runtime.module_host = Opt.some(hostExe)
+    result.runtime.module_host_env = Opt.some(@SanitizerEnv)
+    result.runtime.shutdown_grace_ms = Opt.some(uint32(ShutdownGraceMs * Slow))
+    when Slow > 1:
+      result.runtime.stop_deadline_ms = Opt.some(uint32(10_000 * Slow))
+    result.modules = Opt.some(
+      @[
+        LcnAppModule(
+          instance: Hosted,
+          module: moduleName,
+          primary_contract: Opt.some(SchemaCommitment(schema_root: contractRoot)),
+          implementation: LcnAppImplementation(
+            kind: LcnAppImplementationKind.Process_hosted_dynamic,
+            arm_Process_hosted_dynamic: LcnAppImplementationARProcessHostedDynamicMap(
+              artifact:
+                LcnAppArtifact(id: moduleName, local_path: lib, hash: digestOfFile(lib))
+            ),
+          ),
+          configuration: Opt.some(declaration()),
+          provisioned_configuration:
+            Opt.some(encode(c.config).expect("the configuration encodes")),
+          state_assignment: Opt.some(Hosted),
+        )
+      ]
+    )
+    # [G110, plan §3.10] The module's own entry: host-ambient, as the node
+    # profile has it, or nothing.
+    result.permissions = Opt.some(
+      LcnDcPermissions(
+        initial: Opt.some(
+          @[
+            LcnAppInitialSettings(
+              module: moduleName,
+              permissions:
+                if ambient:
+                  @[
+                    LcnAppPermissionSetting(
+                      permission: HostAmbient, constraints: HostAmbientConstraints
+                    )
+                  ]
+                else:
+                  @[],
+            )
+          ]
+        )
+      )
+    )
+    var actions = @[
+      LcnApAction(kind: LcnApActionKind.Discover),
+      LcnApAction(kind: LcnApActionKind.Establish_route),
+      LcnApAction(kind: LcnApActionKind.Renew_route),
+      LcnApAction(kind: LcnApActionKind.Call),
+      LcnApAction(kind: LcnApActionKind.Subscribe_event),
+    ]
+    sortSet(actions)
+    result.policy.arm_Capability_authority.rules = @[
+      providerAccess(CliInstance, actions),
+      # [SPEC CA l.244-247] A delivery needs the provider's own
+      # `publish-event` as well as the subscriber's `subscribe-event`.
+      providerAccess(Hosted, @[LcnApAction(kind: LcnApActionKind.Publish_event)]),
+    ]
+    sortSet(result.policy.arm_Capability_authority.rules)
+    result.orchestration = Opt.some(
+      LcnDcOrchestration(
+        restart: Opt.some(
+          LcnDcRestart(
+            kind: LcnDcRestartKind.Backoff,
+            arm_Backoff: LcnDcRestartARBackoffMap(
+              initial_delay_ms: RetryMs,
+              max_delay_ms: 4 * RetryMs,
+              multiplier: 2,
+              stable_ms: 10_000,
+            ),
+          )
+        )
+      )
+    )
+    result.cli = Opt.some(LcnDcCli(artifact: Opt.some(cliArt)))
+
+  proc initCase(c: Case, ambient = true): Ran =
+    ## `logosctl init` with the case's configuration; then the state directory
+    ## (0700) with the devnet keystore (0600) and T8's test hooks, before the
+    ## first start.
+    let path = c.dir / "config.cbor"
+    writeFile(
+      path, cast[string](c.daemonConfig(ambient).encode.expect("the daemon-config"))
+    )
+    result = c.ctl("init", "--config", "@" & path)
+    if result.code != 0:
+      return
+    for dir in [c.s.stateDir, c.s.modulesDir, c.stateOf]:
+      if not dirExists(dir):
+        createDir(dir)
+      doAssert posix.chmod(cstring(dir), 0o700) == 0
+    writeMode(c.stateOf / "keystore.yaml", keystore, 0o600)
+    writeMode(c.stateOf / "lcn-test-hooks", "watchdog_ms=300\nstop_file=1\n", 0o600)
+
+  proc launch(c: Case): Child =
+    result = spawnChild(dExe, ["--session-dir", c.s.dir], c.dir, "logosd")
+    let until = getMonoTime() + initDuration(milliseconds = ReplyMs)
+    while result.alive and getMonoTime() < until:
+      # The socket's file is not a regular file, so the check is `status`.
+      if runOnce(
+        ctlExe,
+        ["--session-dir", c.s.dir, "--timeout", "2000", "status"],
+        c.dir,
+        timeoutMs = 10_000,
+      ).code == 0:
+        return
+      sleep(100)
+    checkpoint("logosd did not answer:\n" & result.errText)
+    fail()
+
+  proc stopped(d: Child): int =
+    result = stopChild(d, StopMs)
+    if result != 0:
+      checkpoint("logosd stderr:\n" & d.errText)
+
+  proc startHosted(c: Case): bool =
+    ## `module start`, then `module wait` for `ready`: the host's pid differs
+    ## from logosd's, and the module wrote a loopback configuration.
+    if c.ctl("module", "start", moduleName, "--instance", Hosted).code != 0:
+      return false
+    if c.ctl("module", "wait", moduleName, "--instance", Hosted, "--state", "ready").code !=
+        0:
+      return false
+    renderedLoopbackOnly(readFile(c.stateOf / "run" / "user_config.yaml")).isOk
+
+  proc stopHosted(c: Case, d: Child): bool =
+    ## `module stop` (it answers `stopping`), then `module wait` for
+    ## `unloaded`: no failure, and its Module Host gone.
+    if c.ctl("module", "stop", moduleName, "--instance", Hosted).code != 0:
+      return false
+    if c.ctl("module", "wait", moduleName, "--instance", Hosted, "--state", "unloaded").code !=
+        0:
+      return false
+    let e = c.entry()
+    checkpoint("after the stop: " & $e)
+    let failure = e{"failure"}
+    e{"state"}.getStr == "unloaded" and (failure.isNil or failure.kind == JNull) and
+      d.moduleHostGone
+
+  suite "T9 hosted":
+    teardown:
+      killAll()
+
+    test "[G421] the module in a Module Host under logosd: start, call, events, describe; T8's failure, then the restart policy; five stops, each unloaded":
+      let c = newCase()
+      check c.initCase().code == 0
+      let d = c.launch()
+      # Start: placed in a Module Host, not in logosd.
+      check c.startHosted()
+      let hosts = d.moduleHosts
+      check hosts.len == 1
+      if hosts.len == 1:
+        check hosts[0] != int(d.pid)
+      check fileMode(c.stateOf / "keystore.yaml") == 0o600
+      # A call through lcn_call.
+      let info = c.ctl("call", moduleName, "cryptarchia_info")
+      check info.code == 0
+      let res = info.parsed{"result"}
+      check res{"status"}.getStr == "ok"
+      check res{"mode"}.getStr in ["bootstrapping", "online", "other"]
+      # Three chain_progress events, with rising slots.
+      let sub = runOnce(
+        ctlExe,
+        [
+          "--session-dir",
+          c.s.dir,
+          "--json",
+          "--timeout",
+          $ReplyMs,
+          "subscribe",
+          moduleName,
+          "chain_progress",
+          "--count",
+          "3",
+        ],
+        c.dir,
+        timeoutMs = EventsMs,
+      )
+      checkpoint("subscribe: " & $sub.code & "\n" & sub.stdout & sub.stderr)
+      check sub.code == 0
+      var slots: seq[int]
+      for line in sub.stdout.splitLines:
+        if line.strip.len == 0:
+          continue
+        try:
+          let j = parseJson(line)
+          check j{"event"}.getStr == "blockchain.chain_progress_event"
+          slots.add(j{"data", "slot"}.getInt)
+        except CatchableError:
+          checkpoint("not JSON: " & line)
+          fail()
+      check slots.len == 3
+      for i in 1 ..< slots.len:
+        check slots[i] > slots[i - 1]
+      # The contract, as discovery shows it.
+      let described = c.ctl("describe", moduleName)
+      check described.code == 0
+      for name in ["cryptarchia_info", "node_info", "network_info", "chain_progress"]:
+        check name in described.stdout
+      # The module's standard error reaches logosd's log (G146): its one line
+      # about the lowered bootstrap period.
+      check LoweredLine in d.errText
+
+      # T8's failure path: the inner node stops by itself; the module reports
+      # its failure and the instance is `error`, its host released.
+      writeFile(c.stateOf / "lcn-test-stop", "")
+      check c.settlesAt("error", ms = 60_000 * Slow)
+      let failed = c.entry()
+      checkpoint("in error: " & $failed)
+      check failed{"failure"}.getStr == "reported-by-module"
+      check failed{"reason"}.getStr.startsWith(
+        "the blockchain node stopped by itself: "
+      )
+      # Its host ended with the release (the restart policy may already have
+      # started the next one).
+      if hosts.len == 1:
+        check hostGone(hosts[0])
+      # The restart policy recovers it: `ready` again, and it answers.
+      let until = getMonoTime() + initDuration(milliseconds = ReplyMs)
+      while c.state == "error" and getMonoTime() < until:
+        sleep(50)
+      check c.ctl(
+        "module", "wait", moduleName, "--instance", Hosted, "--state", "ready"
+      ).code == 0
+      let again = c.ctl("call", moduleName, "cryptarchia_info")
+      check again.code == 0 and again.parsed{"result", "status"}.getStr == "ok"
+      let recovered = d.moduleHosts
+      check recovered.len == 1 and recovered != hosts
+
+      # Five stops (the plan's condition (d), planning's ruling (a)): each
+      # Module Host ends orderly (its terminal lane-0 message read, released
+      # by the Runtime). What is observable is asserted: the instance reaches
+      # `unloaded` with no failure, never `error` (`module wait` exits 4 on an
+      # `error` it sees, and an `error` leaves its failure in the entry);
+      # logosd logs no "ended unexpectedly"; no Module Host is left;
+      # logosd exits 0. The host's exit status is recorded only inside the
+      # Runtime (`HostEnd.status`, core's `runtime/hostsup.nim` l.89-100), so
+      # T9 cannot see it.
+      for round in 1 .. 5:
+        checkpoint("stop " & $round)
+        check c.stopHosted(d)
+        check Unexpected notin d.errText
+        if round < 5:
+          check c.startHosted()
+      check d.stopped == 0
+      check hostsGone()
+      check Unexpected notin d.errText
+
+    test "[G110] [plan §3.10] without host-ambient in its permission settings, the hosted start is refused NOT_AUTHORISED and no Module Host runs":
+      let c = newCase()
+      check c.initCase(ambient = false).code == 0
+      let d = c.launch()
+      let r = c.ctl("module", "start", moduleName, "--instance", Hosted)
+      check r.code == 4
+      check "NOT_AUTHORISED" in r.stdout & r.stderr
+      let e = c.entry()
+      checkpoint("refused: " & $e)
+      check e{"state"}.getStr == "unloaded"
+      check "authority-denied" in $e{"failure"}
+      check hostPids(hostExe).len == 0
+      check not fileExists(c.stateOf / "run" / "user_config.yaml")
+      check d.stopped == 0

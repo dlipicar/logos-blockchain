@@ -293,12 +293,28 @@ let
         "devnet"
         "threads"
         "lifecycle"
+        "hosted"
       ];
       variants = {
         orc = "--mm:orc";
         refc = "--mm:refc";
         orcrelease = "--mm:orc -d:release";
       };
+      # T9 (N-3.3) runs core's packaged programs: an orc release logosd and
+      # logosctl, its Module Host and lcn_call. The sandbox cannot build core's
+      # test builds, which go into the core checkout. The Module Host runs from
+      # a copy: the sandbox shows the store as owned by nobody, which G272
+      # refuses for a Module Host (core's logosd-smoke does the same). Under
+      # refc the case skips (G277).
+      hostedEnv = ''
+        mkdir -p $TMPDIR/host
+        cp ${corePkgs.logosd}/libexec/logos-core/logos-module-host $TMPDIR/host/
+        chmod 0755 $TMPDIR/host/logos-module-host
+        export LCN_LOGOSD=${lib.getExe corePkgs.logosd}
+        export LCN_LOGOSCTL=${lib.getExe corePkgs.logosctl}
+        export LCN_TEST_MODULE_HOST=$TMPDIR/host/logos-module-host
+        export LCN_CALL_LIBRARY=${corePkgs.logosd}/lib/logos-core/liblcn_call${ext}
+      '';
       suiteCheck =
         suite: variant:
         nimDerivation {
@@ -309,6 +325,7 @@ let
           buildPhase = ''
             runHook preBuild
             ${env}
+            ${lib.optionalString (suite == "hosted") hostedEnv}
             export LBM_LIB_TEST=${staticTest} LBM_ARTIFACT=${moduleLib}/lib/libblockchain_module${ext}
             export LBM_BUILD_DIR=$TMPDIR/kit LBM_SCRATCH=$TMPDIR/scratch
             nim c -r --hints:off ${variants.${variant}} --nimcache:$TMPDIR/nimcache \
