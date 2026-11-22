@@ -166,14 +166,59 @@ var
   reportCount*: Atomic[int]
   submitCount*: Atomic[int]
   wrongMethods*: Atomic[int] ## a Runtime Control method other than report_failure
+  completions*: Atomic[int] ## completions the stub ran, each on a thread of its own
   reportParams: array[1024, byte] ## the request's bytes; a reason is at most 512 bytes
   reportParamsLen: int
   stubCallVtable: LogosAsyncCallVtable
   stubCallState: byte
+  stubCallbacks: LogosAsyncCallbacks ## the prepared call's completion
+  stubCompleter: Pthread
+  stubCompleterStarted: Atomic[bool]
+  stubCompleterDone: Atomic[bool]
 initLock(rcLock)
 
+proc stubComplete(arg: pointer): pointer {.noconv.} =
+  ## The completion as a Runtime's thread runs it: on a thread neither Nim
+  ## runtime created, which has run no entry of the module library, with a
+  ## failure status whose message the module copies, so it allocates there
+  ## (G339). Nothing here allocates; `pthread_create` ordered the callbacks'
+  ## store before this read.
+  let cb = cast[ptr LogosAsyncCallbacks](arg)
+  if cb.complete != nil:
+    cb.complete(
+      cb.userData,
+      LogosResult(
+        code: CErrorCode(ord(ecNotReady)), message: "the test stub's completion"
+      ),
+      nil,
+      0,
+      LogosResponseOwner(),
+    )
+    completions += 1
+  stubCompleterDone.store(true)
+  nil
+
 proc stubSubmit(call: ptr LogosAsyncCall) {.cdecl, gcsafe, raises: [].} =
+  ## Returns at once; the completion runs on a thread of its own, as on a
+  ## Runtime's pool thread. One at a time: `stop` joins it.
   submitCount += 1
+  {.cast(gcsafe).}:
+    if not stubCompleterStarted.load:
+      stubCompleterDone.store(false)
+      if pthread_create(addr stubCompleter, nil, stubComplete, addr stubCallbacks) == 0:
+        stubCompleterStarted.store(true)
+
+proc joinStubCompleter*() =
+  ## Waits for the stub's completion thread, as a Runtime's `release` waits for
+  ## a running completion (INTERFACE l.2038-2046): up to 10 s, then the test
+  ## fails rather than hangs (a completion that faulted never returns).
+  if stubCompleterStarted.load:
+    let until = epochTime() + 10.0
+    while not stubCompleterDone.load and epochTime() < until:
+      sleep(10)
+    doAssert stubCompleterDone.load, "the stub's completion did not return within 10 s"
+    discard pthread_join(stubCompleter, nil)
+    stubCompleterStarted.store(false)
 
 proc stubNoop(call: ptr LogosAsyncCall) {.cdecl, gcsafe, raises: [].} =
   discard
@@ -198,6 +243,7 @@ proc stubPrepare(
       for i in 0 ..< n:
         reportParams[i] = paramsCbor[i]
       reportParamsLen = n
+    stubCallbacks = callbacks[]
     outCall[] = LogosAsyncCall(vtable: addr stubCallVtable, state: addr stubCallState)
   reportCount += 1
   LogosResult()
@@ -216,6 +262,7 @@ proc armReportStub*() =
   reportCount.store(0)
   submitCount.store(0)
   wrongMethods.store(0)
+  completions.store(0)
 
 proc reportedReason*(): string =
   ## The last `report_failure` request's reason, decoded; empty if it had none
@@ -467,7 +514,8 @@ proc start*(
   )
 
 proc stop*(inst: var Instance): float =
-  ## `_MODULE_destroy`; its duration in ms.
+  ## `_MODULE_destroy`, after the stub's completion; its duration in ms.
+  joinStubCompleter()
   let t0 = epochTime()
   inst.module.destroy(inst.ctx)
   inst.ctx = nil

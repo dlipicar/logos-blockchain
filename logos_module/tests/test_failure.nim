@@ -3,7 +3,10 @@
 ## a worker at the watchdog's next tick; then every node method answers
 ## `unavailable` with `node-stopped` and the module's own reason, and the
 ## Runtime hears of it once, through `report_failure`, with the library's
-## message in the reason (RUN-0688, a module duty).
+## message in the reason (RUN-0688, a module duty). The test stub completes that
+## call as a Runtime does, on a thread that never entered the module library and
+## with a status whose message the module copies (`lbtest.stubComplete`), so the
+## completion's registration with the module's Nim runtime is tested (G339).
 
 import std/[os, strutils]
 import unittest2
@@ -40,6 +43,12 @@ suite "T8 failure":
     check reportCount.load == 1
     check submitCount.load == 1
     check wrongMethods.load == 0
+    check waitFor(
+      "the completion",
+      10.0,
+      proc(): bool =
+        completions.load == 1,
+    )
     let reason = reportedReason()
     echo "report_failure reason: ", reason
     check reason.startsWith("the blockchain node stopped by itself: ")
