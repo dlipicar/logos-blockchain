@@ -292,6 +292,11 @@ let
         "contract_v2"
         "events_v2"
         "reads"
+        "spending"
+        "long_calls"
+        "channels"
+        "two_nodes"
+        "keys"
       ];
       variants = {
         orc = "--mm:orc";

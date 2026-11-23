@@ -8,6 +8,7 @@
     logos_blockchain_module_MODULE_free;
     logos_blockchain_module_MODULE_dispatch;
     logos_blockchain_module_MODULE_async_api;
+    logos_blockchain_module_CALL_blockchain_Add_placed_key;
     logos_blockchain_module_CALL_blockchain_Balance;
     logos_blockchain_module_CALL_blockchain_Blend_info;
     logos_blockchain_module_CALL_blockchain_Blend_join_as_core_node;
@@ -25,6 +26,7 @@
     logos_blockchain_module_CALL_blockchain_Cryptarchia_info;
     logos_blockchain_module_CALL_blockchain_Deployment_info;
     logos_blockchain_module_CALL_blockchain_Fork_digest;
+    logos_blockchain_module_CALL_blockchain_Generate_key;
     logos_blockchain_module_CALL_blockchain_Known_addresses;
     logos_blockchain_module_CALL_blockchain_Leader_aged_notes;
     logos_blockchain_module_CALL_blockchain_Leader_claim;

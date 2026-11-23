@@ -2,7 +2,9 @@
 ## tier5-plans/stepN-3-plan.md §3.4; DECISIONS G422).
 ##
 ## ```
-## <state_dir>/keystore.yaml          0600; made at the first _init, never overwritten by _init
+## <state_dir>/keystore.yaml          0600; made at the first _init, never overwritten by _init;
+##                                    rewritten by the key methods only (G473): a copy, renamed over it
+## <state_dir>/key-import             the operator's placed key, while add_placed_key has not taken it
 ## <state_dir>/node/                  the library's state.base_folder
 ## <state_dir>/run/user_config.yaml   0600; rewritten at every _init, no secrets
 ## <state_dir>/run/deployment.yaml    0600; with deployment.sha256 set, the checked bytes the library reads (G441)
@@ -81,12 +83,20 @@ proc removeTree(path: string) =
   except OSError:
     discard
 
+const keystoreCopyPrefix* = keystoreName & ".tmp-"
+  ## a key method's copy of the keystore (lbglue.c's key jobs)
+
 proc layOut*(stateDir: string): Result[void, string] =
-  ## `node/`, `run/` and `prover/`, and no `.keygen-*` a crash left.
+  ## `node/`, `run/` and `prover/`, and no `.keygen-*` or keystore copy a
+  ## crash left. A copy holds every secret; it is removed, not erased (the
+  ## README: what is left on the medium).
   try:
     for kind, path in walkDir(stateDir):
-      if kind == pcDir and path.extractFilename.startsWith(keygenPrefix):
+      let name = path.extractFilename
+      if kind == pcDir and name.startsWith(keygenPrefix):
         removeTree(path)
+      elif kind == pcFile and name.startsWith(keystoreCopyPrefix):
+        discard tryRemoveFile(path)
   except OSError as e:
     return err("cannot list the state directory: " & e.msg)
   ?privateDir(nodeDir(stateDir))

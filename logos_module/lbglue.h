@@ -78,7 +78,27 @@ enum {
    * `<text>.tmp-<pid>`, 0600 from its creation, written, synced and renamed
    * over the path, then the directory synced. Always on the store worker; no
    * node needed. `call_ms`: the write's own time. */
-  LBG_WRITE_DURABLE = 41
+  LBG_WRITE_DURABLE = 41,
+  /* N-5.3's key methods (stepN-5-plan.md §4.5, G473): no node needed; on a
+   * short worker, one at a time (the module submits the next once the last
+   * is done). `text`: the keystore; `text2`: the title; n1: the library's
+   * KeyType (0 ed25519, 1 zk). The keystore's title is checked first
+   * (LBG_KEY_TITLE_EXISTS). The keystore is then copied to a new
+   * `<text>.tmp-<pid>`, 0600 from its creation; the library changes the copy,
+   * which is synced, read back and renamed over the keystore, and the
+   * directory synced. `big`: the new keystore's `public_keys:` lines. No
+   * secret leaves the job: a library refusal's `message` is the glue's own,
+   * and every buffer that held the keystore or a key is erased. */
+  LBG_GENERATE_KEY = 42, /* generate_key: `text`, the new key's id */
+  /* add_key with the key placed at `text3`, checked in this order: opened
+   * O_NOFOLLOW | O_NONBLOCK (none: LBG_KEY_MISSING); on the descriptor, a
+   * regular file with one link, mode 0600, the process's user, at most 256
+   * bytes (else LBG_KEY_UNSAFE); read; 64 hex digits and at most one '\n'
+   * (else LBG_KEY_MALFORMED). Once read, `value` is 1 while the file is
+   * there: after a refusal, and when its removal failed. Once the keystore
+   * is in place, the file is overwritten with zeros, synced and removed, and
+   * the directory synced. */
+  LBG_ADD_PLACED_KEY = 43
 };
 
 /* The worker classes (G471): four short workers, one for the watchdog, so the
@@ -99,7 +119,12 @@ enum {
   LBG_UNSUPPORTED = -4, /* a job kind this build does not have */
   LBG_TOO_LARGE = -5,   /* `big` passed the job's `max_big` */
   LBG_NO_MEMORY = -6,   /* the glue's copy could not be made */
-  LBG_IO_ERROR = -7     /* LBG_WRITE_DURABLE: the file was not written; `message` says why */
+  LBG_IO_ERROR = -7,    /* LBG_WRITE_DURABLE, the key jobs: a file was not written; `message` says why */
+  /* The key jobs' refusals (stepN-5-plan.md §4.5). */
+  LBG_KEY_TITLE_EXISTS = -8, /* the keystore holds the title */
+  LBG_KEY_MISSING = -9,      /* no file at the placed key's path */
+  LBG_KEY_UNSAFE = -10,      /* not a private regular file of this user, one link, ≤ 256 bytes */
+  LBG_KEY_MALFORMED = -11    /* not 64 hex digits and at most one newline */
 };
 
 enum { LBG_MESSAGE_LEN = 512, LBG_CHAIN_ID_LEN = 256, LBG_PEER_ID_LEN = 128 };
@@ -134,6 +159,8 @@ typedef struct {
   /* LBG_WRITE_DURABLE: the file's bytes, copied at submit. */
   const uint8_t *data;
   size_t data_len;
+  /* LBG_ADD_PLACED_KEY: the placed key's path, copied at submit. */
+  const char *text3;
 } LbgArgs;
 
 /* A library value, copied, with every pointer it held cleared: the arrays go
@@ -258,6 +285,10 @@ void lbg_test_long_slow(uint32_t long_slow_ms);
 /* Test-hook builds only (G479's condition 4): `blend_withdraw` answers a
  * stock success with this hash (32 bytes) and epoch, in place of the call. */
 void lbg_test_withdraw_stub(const uint8_t *tx_hash, uint32_t unlocks_at_epoch);
+/* Test-hook builds only (T17): a key job that has its new keystore copy
+ * writes `<state_dir>/lcn-test-hooks.key-paused` and sleeps `pause_ms` before
+ * the rename, so a test can kill the process there. */
+void lbg_test_key_pause(uint32_t pause_ms);
 /* Test-hook builds only: every `big` and every event, as the library wrote
  * it, also goes to `<dir>/<seq>-<name>.json` (the golden capture, T13); NULL
  * stops it. */

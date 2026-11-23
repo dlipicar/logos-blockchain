@@ -6,7 +6,8 @@
 ## against the pinned source; N-5.2's (stepN-5-plan.md §4.4): the spend
 ## records, their digest and file, the wallet's refusal texts against the
 ## source, and the JSON the module writes for `wallet_fund_tx` and
-## `submit_signed_transaction`, read back by `jreads`.
+## `submit_signed_transaction`, read back by `jreads`; N-5.3's (§4.5): the
+## title rule and the keystore's `public_keys:` lines.
 
 import std/[algorithm, os, osproc, posix, sequtils, sets, strutils]
 import unittest2
@@ -14,7 +15,7 @@ import logos_sdk/testing/lockcheck
 import logos_sdk/cbor
 import
   ../[
-    deployment, digest, events, jmaps, jreads, jwrite, keystore, libenv, ljson,
+    deployment, digest, events, jmaps, jreads, jwrite, keys, keystore, libenv, ljson,
     participation, spends, userconfig,
   ]
 import ../generated/blockchain_module_types
@@ -314,10 +315,14 @@ suite "keystore":
   teardown:
     removeDir(dir)
 
-  test "layOut makes node/, run/ and prover/ 0700 and removes a crashed key generation":
+  test "layOut makes node/, run/ and prover/ 0700 and removes a crashed key generation and a key method's copy":
     createDir(dir / ".keygen-abcdef")
+    writeFile(dir / "keystore.yaml.tmp-4242", "a copy")
+    writeFile(dir / "keystore.yaml.other", "not a copy")
     check layOut(dir).isOk
     check not dirExists(dir / ".keygen-abcdef")
+    check not fileExists(dir / "keystore.yaml.tmp-4242")
+    check fileExists(dir / "keystore.yaml.other")
     check proverLogPath(dir) == dir / "prover" / "MyLogFile.log"
     var st: Stat
     for d in ["node", "run", "prover"]:
@@ -1043,3 +1048,30 @@ suite "jwrite (N-5.2)":
     let none = body.replace("\"transfer_proof\":" & proof, "\"transfer_proof\":null")
     check fundedOf(none).get.transfer_proof.isNone
     check fundedOf(body.replace("\"tip\"", "\"tips\"")).isErr
+
+suite "keys (N-5.3)":
+  test "the title rule: 1 to 64 of A-Z, a-z, 0-9, _ and -":
+    for t in ["a", "Z", "0", "_", "-", "OpsWallet", "user-key_1", "x".repeat(64)]:
+      checkpoint t
+      check validTitle(t)
+    for t in [
+      "", "x".repeat(65), "a b", "a:b", "a.b", "ü", "'q'", "\"q\"", "a\nb", "a\0b"
+    ]:
+      checkpoint t
+      check not validTitle(t)
+
+  test "the public_keys lines, plain or quoted, as serde_yaml writes them":
+    let id = "ab".repeat(32)
+    let sec = parsePublicSection(
+      "  Plain: " & id & "\n  '123': " & id.toUpperAscii & "\n  \"null\": '" & id &
+        "'\nnot: indented\n  noColon\n"
+    )
+    check sec == @[("Plain", id), ("123", id.toUpperAscii), ("null", id)]
+    check sec.idOf("123") == Opt.some(id.toUpperAscii)
+    check sec.idOf("Other").isNone
+    check sec.titlesHolding(id) == 3
+    check hexKey(id) == Opt.some(newSeqWith(32, 0xab'u8))
+    check hexKey(id.toUpperAscii) == Opt.some(newSeqWith(32, 0xab'u8))
+    for bad in ["", id[0 .. 61], id & "00", "0x" & id[2 .. ^1], "zz" & id[2 .. ^1]]:
+      checkpoint bad
+      check hexKey(bad).isNone

@@ -198,6 +198,66 @@ stated below. This directory moves to the module's own repository unchanged
       The suites send each spend that must land with eight slots left in
       the epoch and the funding node's tip in it (`epochRoom`): every
       eviction of a funded spend seen in N-5.2's runs (seven) fits this.
+- **Keys** (N-5.3; plan §4.5, Q2 (c), G473). `generate_key { title,
+  key_type }` has the library make a key in the node's keystore, and
+  `add_placed_key { title, key_type }` adds the key the operator placed at
+  `<state_dir>/key-import`. No request or answer carries a secret: an answer
+  names the title and the public key (for `"zk"`, the wallet address). Both
+  are local only (the `keys` class, below).
+  - **They change the keystore the node reads at its start**, never the
+    running node: every answer says `applies: "next-start"`. Until then,
+    `balance` and `wallet_notes` of a `"zk"` key a key method added answer
+    `unavailable` with `key-not-loaded`. From the next start the wallet holds
+    it, but it indexes the ledger at its first start only, so notes the key
+    received before that start are never counted (The state directory,
+    below): a key that already holds funds goes in before a new instance's
+    first start, and a generated key's address is not given out before the
+    next start.
+  - **The keystore is changed through a copy** [IMPL]. The library rewrites
+    a keystore in place, with no sync and no mode of its own. The glue copies
+    the keystore to `keystore.yaml.tmp-<pid>` (0600 from its creation), has
+    the library change the copy, syncs it and renames it over the keystore,
+    then syncs the directory: a kill leaves the old keystore or the new one,
+    and `_init` removes a copy a kill left. One key method runs at a time; a
+    cancelled one still queued never runs, and a running one finishes.
+  - **Refusals.** A title the keystore holds, the node's own keys' included,
+    answers `title-exists`: the library would replace that key silently. A
+    title is 1 to 64 of A-Z, a-z, 0-9, `_` and `-`, else `bad-request`
+    [IMPL]. `keystore-write-failed` [IMPL]: the keystore could not be read
+    (a link in its place is not followed), copied, synced or renamed into
+    place, and is unchanged. The library's own
+    refusal answers `library-error` and is logged with its code only: its
+    text could quote the keystore.
+  - **`add_placed_key`'s order.** The title first, so a refused request never
+    opens the file. Then the file, opened without following a link and
+    without blocking (a FIFO), and checked on the open descriptor, never the
+    name: a regular file, one link (a hard link would have another file read,
+    then overwritten), mode 0600, the node's user, at most 256 bytes, else
+    `key-file-unsafe` (no file: `key-file-missing`). Then its content: 64 hex
+    digits and at most one trailing newline, as a shell writes it, else
+    `key-file-malformed`; the module checks it, so the library's error text
+    never sees it. A refusal after the file was read leaves it in place, and
+    the reason says so: remove it. On success the file is overwritten with
+    zeros, synced and removed, and the directory synced.
+  - The library's `add_key` prints `Successfully added key '<title>' to the
+    keystore.` to the process's standard output (the title, no secret);
+    `generate_key` prints nothing.
+  - **What is left on the medium.** Every secret at rest in the state
+    directory is protected by file modes only. Each key method writes a new
+    keystore and renames it over the old one, whose blocks, with every
+    secret, are then free but not erased. The overwrite of `key-import` is
+    best effort: an APFS local snapshot (Time Machine makes them by default)
+    keeps the old blocks, ext4 under `data=journal` keeps a copy in its
+    journal for a while, and an SSD writes the zeros to a new page and keeps
+    the old one until it reclaims it. An operator who needs more puts the
+    state directory on an encrypted volume. The key file is a plain file the
+    operator made: their shell history and editor backups are theirs to
+    mind. The library's keystore code leaves copies of the secrets in its
+    memory that nothing erases, as at every start; the glue erases the
+    buffers it reads the keystore and the placed key into.
+  - `remove_key` is not in v2 (draft 3c): a removed key's funds would be
+    lost, and the module cannot prove a key empty that a key method added
+    after the wallet's first start.
 - **Policy classes** (`policy-classes.json`, format 1,
   `logos-core-nim.policy-classes.v1`: provisional, [IMPL] under G476 as
   revised). This module owns the format; N-6a's node-profile generator (G140)
@@ -220,10 +280,11 @@ stated below. This directory moves to the module's own repository unchanged
   deployment, channels, and the events), `node-status` (network, metrics, PoW
   and Blend status, Blend's view of the network), `wallet-read` (addresses,
   balances, notes, vouchers, rewards, `participation_data`), `spend` and
-  `keys` (empty until N-5.3). Every class is local by default; the
-  file can only forbid, with `"remote": "never"` (spend and keys), and the
-  generator refuses to grant a never-remote class to a subject that names a
-  Runtime. Paths in `contracts` are relative to the file; the generator reads
+  `keys` (`generate_key`, `add_placed_key`). Every class is local by
+  default; the file can only forbid, with `"remote": "never"` (spend and
+  keys), and the generator refuses to grant a never-remote class to a
+  subject that names a Runtime. Paths in `contracts` are relative to the
+  file; the generator reads
   it from the installed package, at the paths its manifest declares. A
   contract's root is `schemaRoot(buildSchema(text, pinnedContext()))` over the
   document's bytes, the procedure `lcn-gen` uses for the kit, and a name's is
@@ -366,7 +427,9 @@ stated below. This directory moves to the module's own repository unchanged
 ## The state directory
 
 ```
-<state_dir>/keystore.yaml          0600; made at the first _init by the library, never rewritten
+<state_dir>/keystore.yaml          0600; made at the first _init by the library; rewritten by the key methods only
+<state_dir>/keystore.yaml.tmp-<pid> 0600; a key method's copy, renamed over the keystore; one a kill left goes at _init
+<state_dir>/key-import             the operator's placed key, until add_placed_key takes it
 <state_dir>/node/                  the library's state (RocksDB and the rest)
 <state_dir>/run/user_config.yaml   0600; rewritten at every _init; no secret
 <state_dir>/run/deployment.yaml    0600; with deployment.sha256, the bytes checked, which the library reads
@@ -500,9 +563,9 @@ logos-core-nim input.
   T11 `test_ports`, T12 `test_contract_v2` (v2 against v1, the freeze, the
   policy classes), T13 `test_reads` (the goldens, the full `u64` range, the
   `unmapped` entries, `blocks`' paging, and every read on the devnet), T14
-  `test_events_v2`, T15 `test_spending`, T16 `test_long_calls`, T18
-  `test_two_nodes`, T19 `test_channels`, T20 `test_prover_log`, and
-  `test_units`.
+  `test_events_v2`, T15 `test_spending`, T16 `test_long_calls`, T17
+  `test_keys`, T18 `test_two_nodes`, T19 `test_channels`, T20
+  `test_prover_log`, and `test_units`.
 - T15, T16, T18 and T19 run on the short-epoch deployment
   (`tests/support/spending.nim`, `shortEpochDeployment`): the flat
   standalone one with 12-slot epochs and a block every two slots or so,
@@ -516,6 +579,10 @@ logos-core-nim input.
 - T18 runs the second node in a child process, the suite's own binary again
   with `LBM_NODE2` set (one node per process), driven over its standard input
   and output; its log is `node2.log` beside its state directory.
+- T17's kill case runs its node in a child the same way (`LBM_KEYS_CHILD`),
+  whose key job pauses before its rename and is killed there with SIGKILL;
+  its log is `child.log` beside the state directory. The other-owner case of
+  `key-file-unsafe` runs only as root.
 - T19's channel key is RFC 8032's first test vector
   (`fixtures/channel-key.hex`), never used to sign.
 - `tests/golden/` (G470) holds the library's own text of each JSON read and of
@@ -585,7 +652,10 @@ none (T1), and the library has no hook of ours. The module reads
   successful `BlendWithdrawal` with that hash and `unlocks_at_epoch` in place
   of the library's call (T15, G479);
 - `channel_deposit_stock=1`: `channel_deposit`'s guard is off, so the
-  library's entry is called (T19's tripwire, G479).
+  library's entry is called (T19's tripwire, G479);
+- `key_pause_ms=<n>`: a key job, its new keystore copy written, creates
+  `<state_dir>/lcn-test-hooks.key-paused` and sleeps that long before the
+  rename (T17's kill).
 
 At destroy the glue writes its counters to `<state_dir>/lcn-test-hooks.report`
 and, 200 ms later, what a late post saw to `<state_dir>/lcn-test-hooks.late`

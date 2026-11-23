@@ -253,6 +253,7 @@ type
     blob_len*: csize_t
     data*: ptr uint8
     data_len*: csize_t
+    text3*: cstring
 
   LbgResult* {.importc: "LbgResult", header: glueHeader, bycopy.} = object
     code*: int32
@@ -335,6 +336,9 @@ const
   lbgBlendJoin* = 39.cint
   lbgBlendWithdraw* = 40.cint
   lbgWriteDurable* = 41.cint ## §4.4: the spend records, on the store worker
+  # N-5.3's key methods (§4.5): a short worker, one at a time.
+  lbgGenerateKey* = 42.cint
+  lbgAddPlacedKey* = 43.cint
   lbgMaxList* = 255 ## a spend's list bound
   lbgMaxBlob* = 1024 ## a deposit's metadata bound
   # Worker classes (G471).
@@ -352,6 +356,10 @@ const
   lbgTooLarge* = -5'i32
   lbgNoMemory* = -6'i32
   lbgIoError* = -7'i32
+  lbgKeyTitleExists* = -8'i32
+  lbgKeyMissing* = -9'i32
+  lbgKeyUnsafe* = -10'i32
+  lbgKeyMalformed* = -11'i32
   # [SPEC: the library's OperationStatusCode] NotFound.
   StatusNotFound* = 1'i32
   # The library's State.
@@ -416,6 +424,10 @@ when defined(lcnTestHooks):
   proc lbgTestConfigure*(
     networkSlowMs: uint32
   ) {.importc: "lbg_test_configure", header: glueHeader, cdecl.}
+
+  proc lbgTestKeyPause*(
+    pauseMs: uint32
+  ) {.importc: "lbg_test_key_pause", header: glueHeader, cdecl.}
 
   proc lbgTestLongSlow*(
     longSlowMs: uint32

@@ -579,6 +579,17 @@ else:
       # The module's standard error reaches logosd's log (G146): its one line
       # about the configured bootstrap period.
       check LoweredLine in d.errText
+      # [N-5.3] A key method through lcn_call (the keys class): it answers at
+      # once, for the next start, and the keystore stays 0600; the restart
+      # below starts on the new keystore.
+      let made =
+        c.ctl("call", moduleName, "generate_key", "title=T9Key", "key_type=ed25519")
+      check made.code == 0
+      check made.parsed{"result", "status"}.getStr == "ok"
+      check made.parsed{"result", "applies"}.getStr == "next-start"
+      check made.parsed{"result", "title"}.getStr == "T9Key"
+      check fileMode(c.stateOf / "keystore.yaml") == 0o600
+      check "  T9Key: " in readFile(c.stateOf / "keystore.yaml")
 
       # T8's failure path: SIGINT to the Module Host, whose SystemSig shuts
       # the library down; the module reports its failure and the instance is
@@ -646,7 +657,7 @@ else:
       check hostsGone()
       check Unexpected notin d.errText
 
-    test "[N-5.2] lcn_call holding chain-read only: a chain read and its event answer; a wallet read and two spends are refused NOT_AUTHORISED":
+    test "[N-5.2] lcn_call holding chain-read only: a chain read and its event answer; a wallet read, two spends and a key method are refused NOT_AUTHORISED":
       let c = newCase()
       check c.initCase(classes = @["chain-read"]).code == 0
       let d = c.launch()
@@ -679,6 +690,7 @@ else:
         @["call", moduleName, "known_addresses"],
         @["call", moduleName, "spend_status", id],
         @["call", moduleName, "leader_claim", id],
+        @["call", moduleName, "generate_key", "title=T9Key", "key_type=zk"],
       ]:
         let r = c.ctl(args)
         check r.code == 4

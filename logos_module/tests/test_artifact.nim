@@ -161,11 +161,11 @@ suite "T1 artifact":
     # The module's own hooks (`-d:lcnTestHooks`, `LCN_TEST_HOOKS` in the
     # glue; only `buildModule` passes it): no hook file, no key, no glue
     # entry. N-5.2's `withdraw_stub` and `channel_deposit_stock` among them
-    # (planning, 2026-11-22).
+    # (planning, 2026-11-22), and N-5.3's `key_pause_ms`.
     for marker in [
       "lcn-test-hooks", "withdraw_stub", "channel_deposit_stock", "long_slow_ms",
       "spend_keep_ms", "network_slow_ms", "block_stream_faults", "swap_deployment",
-      "fail_start_mining", "lbg_test_",
+      "fail_start_mining", "key_pause_ms", "key-paused", "lbg_test_",
     ]:
       checkpoint marker
       check marker notin bytes
