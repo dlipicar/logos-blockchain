@@ -533,10 +533,12 @@ T9 builds this one):
   `blockchain_config.cddl` (root `blockchain_config.root`, no default),
   `provisioned_configuration` the value, and a `state_assignment`: the state
   directory is `<session>/state/modules/<assignment>/`;
-- `permissions.initial`: the module's entry holds
-  `logos-core-nim.host-ambient` (constraints the empty map). Without it (no
-  entry, or an entry that lacks it) the instance has no permission and its
-  start is refused `NOT_AUTHORISED` (`authority-denied`, G110);
+- `permissions.initial`: the module's settings must hold
+  `logos-core-nim.host-ambient` (constraints the empty map). The entry is
+  optional: with none, logosd writes that module entry itself (core's
+  DAEMON.md, "Permission settings"; G294). An entry that is present but lacks
+  host-ambient leaves the instance no permission, and its start is refused
+  `NOT_AUTHORISED` (`authority-denied`, G110);
 - for `logosctl call`, `subscribe` and `describe`: a rule granting `lcn_call`
   `provider-access` (discover, establish-route, renew-route, call,
   subscribe-event) on v2's root and on v1's (the Runtime describes a provider
