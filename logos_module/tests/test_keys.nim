@@ -7,6 +7,10 @@
 ## FIFO, over 256 bytes, mode 0644, another owner when the suite runs as
 ## root) and `key-file-malformed`, each in the plan's order: a refused title
 ## or type never opens the file, and a refusal after the read leaves it.
+## A directory sync that fails after the rename answers `keystore-not-synced`
+## (the `key_dir_sync_fail` test hook): no public key, the placed file kept;
+## a directory whose first open fails is opened again. Titles that YAML quotes
+## (`null`, `true`, `123`, `-`, `---`) are read back under their titles.
 ##
 ## The kill case runs a child: this binary again with `LBM_KEYS_CHILD` set,
 ## whose key job pauses before its rename (the `key_pause_ms` test hook) and
@@ -141,6 +145,29 @@ proc edSecret(): string =
 
 proc started(dir: string): Instance =
   module.start(dir, testConfig()).expect("a start")
+
+proc quotedKey(dir, title: string): seq[byte] =
+  ## keystoreKey for a title serde_yaml may quote: the `public_keys` line
+  ## whose title, bare, '...' or "...", is `title`; empty when none is.
+  var inPublic = false
+  for raw in readFile(dir / "keystore.yaml").splitLines:
+    if raw.len > 0 and raw[0] != ' ':
+      inPublic = raw.strip == "public_keys:"
+      continue
+    let line = raw.strip
+    let at = line.find(": ")
+    if not inPublic or at <= 0:
+      continue
+    var t = line[0 ..< at]
+    if t.len >= 2 and t[0] in {'"', '\''} and t[^1] == t[0]:
+      t = t[1 ..^ 2]
+    if t == title:
+      echo "  keystore line: ", line
+      let h = line[at + 2 .. ^1].strip
+      if h.len == 64:
+        for i in 0 ..< 32:
+          result.add byte(parseHexInt(h[2 * i .. 2 * i + 1]))
+      return
 
 proc refusedByContract(inst: Instance, bare, request: string): bool =
   ## Whether the contract refuses the request (diagnostic notation) before
@@ -363,3 +390,83 @@ suite "T17 keys":
     check copiesIn(dir).len == 0
     check readFile(keystore) == before
     discard inst.stop()
+
+  test "[G473] titles YAML quotes (null, true, 123, -, ---): each key read back under its title, each title taken, and the next start loads the zk ones":
+    inst = started(dir)
+    var zkKeys: seq[seq[byte]]
+    for (title, zk) in [
+      ("null", true), ("true", false), ("123", true), ("-", false), ("---", true)
+    ]:
+      checkpoint title
+      let r = inst.generate(title, zk)
+      check r.kind == BlockchainGenerateKeyResponseKind.Next_start_ok
+      if r.kind == BlockchainGenerateKeyResponseKind.Next_start_ok:
+        check r.arm_Next_start_ok.title == title
+        check r.arm_Next_start_ok.public_key.len == 32
+        check r.arm_Next_start_ok.public_key == quotedKey(dir, title)
+        if zk:
+          zkKeys.add r.arm_Next_start_ok.public_key
+      check inst.generate(title, not zk).codeOf == "title-exists"
+    check zkKeys.len == 3
+    discard inst.stop()
+    inst = started(dir)
+    let known = inst.addresses()
+    for key in zkKeys:
+      check key in known
+    discard inst.stop()
+
+  test "[G473] a directory sync that fails after the rename: keystore-not-synced for both methods, no public key, the placed file kept as it was; the next start loads both keys, and adding the file again answers title-exists":
+    let hooks = dir / "lcn-test-hooks"
+    writeFile(hooks, "key_dir_sync_fail=flush\n")
+    inst = started(dir)
+    let g = inst.generate("UnsyncedWallet", true)
+    check g.codeOf == "keystore-not-synced"
+    check "new title" in g.reasonOf
+    # In place: the title is taken, and the zk key is the module's own.
+    let gKey = keystoreKey(dir, "UnsyncedWallet")
+    check inst.walletCode(gKey) == ("key-not-loaded", "key-not-loaded")
+    check inst.generate("UnsyncedWallet", false).codeOf == "title-exists"
+    check fileMode(keystore) == 0o600
+    check copiesIn(dir).len == 0
+    let secret = zkSecret() & "\n"
+    writeMode(placed, secret, 0o600)
+    let before = placed.stamp
+    let a = inst.addPlaced("UnsyncedImport", true)
+    check a.codeOf == "keystore-not-synced"
+    check "keep key-import" in a.reasonOf
+    check "remove" notin a.reasonOf
+    check fileExists(placed) and readFile(placed) == secret
+    check placed.stamp == before
+    let aKey = keystoreKey(dir, "UnsyncedImport")
+    check inst.walletCode(aKey) == ("key-not-loaded", "key-not-loaded")
+    discard inst.stop()
+    removeFile(hooks)
+    # The rename was kept here: the next start loads both.
+    inst = started(dir)
+    let known = inst.addresses()
+    check gKey in known
+    check aKey in known
+    check inst.walletCode(gKey) == ("", "")
+    check inst.walletCode(aKey) == ("", "")
+    # Adding the kept file again says the key is in, and leaves the file.
+    check inst.addPlaced("UnsyncedImport", true).codeOf == "title-exists"
+    check placed.stamp == before
+    removeFile(placed)
+    discard inst.stop()
+
+  test "[G473] a directory whose first open fails is opened again: ok for both methods, the placed file removed, the second try logged":
+    let hooks = dir / "lcn-test-hooks"
+    writeFile(hooks, "key_dir_sync_fail=open\n")
+    inst = started(dir)
+    let log = dir.parentDir / "keys-retry.stderr"
+    captureStderr(log)
+    let g = inst.generate("RetriedSigning", false)
+    writeMode(placed, edSecret(), 0o600)
+    let a = inst.addPlaced("RetriedImport", false)
+    restoreStderr()
+    check g.kind == BlockchainGenerateKeyResponseKind.Next_start_ok
+    check a.kind == BlockchainAddPlacedKeyResponseKind.Next_start_ok
+    check not fileExists(placed)
+    check readFile(log).count("opened at the second try") == 2
+    discard inst.stop()
+    removeFile(hooks)

@@ -257,15 +257,41 @@ stated below. This directory moves to the module's own repository unchanged
     the keystore to `keystore.yaml.tmp` (0600 from its creation), has
     the library change the copy, syncs it and renames it over the keystore,
     then syncs the directory: a kill leaves the old keystore or the new one,
-    and `_init` removes a copy a kill left. One key method runs at a time; a
-    cancelled one still queued never runs, and a running one finishes.
+    and `_init` removes a copy a kill left. `ok` says the rename is on the
+    medium. The directory's open is tried twice, its flush once [IMPL]: after
+    a refused flush, a later success would not show that the rename reached
+    the medium. One key method runs at a time; a cancelled one still queued
+    never runs, and a running one finishes.
+  - **`keystore-not-synced`** [IMPL] (Fable's freeze check, planning's ruling
+    of 2026-11-23): the new keystore is in place, but its directory was not
+    synced, so a power cut may bring the old one back. Nothing is undone: the
+    title is taken, a zk key answers `key-not-loaded` as after `ok`, and no
+    public key is given. After `generate_key`, the key is not used: make
+    another under a new title. After `add_placed_key`, the placed file is
+    kept, with the key, since it may be the key's only copy: after the next
+    start, add it again; `title-exists` then means the key is in, and the
+    file can go.
+  - **Before giving a zk key's address out**, after the next start: once
+    `known_addresses` shows the key, the wallet loaded it. Nothing shows an
+    ed25519 key.
+  - **A lost answer is not had again** (v2 has no listing of the keystore's
+    titles and public keys; planning, 2026-11-23). A `generate_key` answer
+    lost to a cancel while its job runs, a destroy, a transport failure or
+    `keystore-not-synced` leaves its title taken, and no method gives its
+    public key. The way round is a new title; the first key stays (v2 has no
+    `remove_key`) and is harmless, since nobody has its address. So making
+    keys through the module is not idempotent: an installer that must be
+    safe to run twice places its keys (`add_placed_key`) or has them made at
+    the first start.
   - **Refusals.** A title the keystore holds, the node's own keys' included,
     answers `title-exists`: the library would replace that key silently. A title
     is 1 to 64 of A-Z, a-z, 0-9, `_` and `-`, else `bad-request` [IMPL].
     `keystore-write-failed` [IMPL]: the keystore could not be read (a link in
     its place is not followed), copied, synced or renamed into place, and is
-    unchanged. The library's own refusal answers `library-error` and is logged
-    with its code only: its text could quote the keystore.
+    unchanged. A keystore over 1 MiB [IMPL] makes every key method answer it,
+    while the node still starts with that keystore. The library's own refusal
+    answers `library-error` and is logged with its code only: its text could
+    quote the keystore.
   - **`add_placed_key`'s order.** The title first, so a refused request never
     opens the file. Then the file, opened without following a link and
     without blocking (a FIFO), and checked on the open descriptor, never the
@@ -275,8 +301,13 @@ stated below. This directory moves to the module's own repository unchanged
     digits and at most one trailing newline, as a shell writes it, else
     `key-file-malformed`; the module checks it, so the library's error text
     never sees it. A refusal after the file was read leaves it in place, and
-    the reason says so: remove it. On success the file is overwritten with
-    zeros, synced and removed, and the directory synced.
+    the reason says so. On success the file is overwritten with zeros, synced
+    and removed, and the directory synced. An `ok` whose file could not be
+    removed says so only in the log: check that `key-import` is gone after an
+    add. `title-exists` on an add is answered before the file is opened, so
+    the file stays where it is: after a kill between the rename and the
+    removal it still holds the key, and the next add of it answers
+    `title-exists`, so the file can go.
   - The library's `add_key` prints `Successfully added key '<title>' to the
     keystore.` to the process's standard output (the title, no secret);
     `generate_key` prints nothing.
@@ -695,6 +726,9 @@ none (T1), and the library has no hook of ours. The module reads
 - `key_pause_ms=<n>`: a key job, its new keystore copy written, creates
   `<state_dir>/lcn-test-hooks.key-paused` and sleeps that long before the
   rename (T17's kill).
+- `key_dir_sync_fail=flush` or `=open`: after a key job's rename, the
+  directory's flush fails (EIO), or its first open does (EMFILE), so the
+  second is tried (T17).
 
 At destroy the glue writes its counters to `<state_dir>/lcn-test-hooks.report`
 and, 200 ms later, what a late post saw to `<state_dir>/lcn-test-hooks.late`

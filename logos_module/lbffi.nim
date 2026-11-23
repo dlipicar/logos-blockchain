@@ -360,6 +360,7 @@ const
   lbgKeyMissing* = -9'i32
   lbgKeyUnsafe* = -10'i32
   lbgKeyMalformed* = -11'i32
+  lbgKeyNotSynced* = -12'i32
   # [SPEC: the library's OperationStatusCode] NotFound.
   StatusNotFound* = 1'i32
   # The library's State.
@@ -428,6 +429,10 @@ when defined(lcnTestHooks):
   proc lbgTestKeyPause*(
     pauseMs: uint32
   ) {.importc: "lbg_test_key_pause", header: glueHeader, cdecl.}
+
+  proc lbgTestKeyDirFail*(
+    mode: cint
+  ) {.importc: "lbg_test_key_dir_fail", header: glueHeader, cdecl.}
 
   proc lbgTestLongSlow*(
     longSlowMs: uint32

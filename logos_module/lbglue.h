@@ -88,9 +88,13 @@ enum {
    * `<text>.tmp` (one name: one key job runs at a time), 0600 from its
    * creation; the library changes the copy, which is synced, read back and
    * renamed over the keystore, and the directory synced, each sync as
-   * LBG_WRITE_DURABLE's. `big`: the new keystore's `public_keys:` lines. No
-   * secret leaves the job: a library refusal's `message` is the glue's own,
-   * and every buffer that held the keystore or a key is erased. */
+   * LBG_WRITE_DURABLE's. The directory's open is tried twice, its flush once
+   * [IMPL]: after a refused flush a later success would not show that the
+   * rename reached the medium. When it is not synced the job answers
+   * LBG_KEY_NOT_SYNCED, the new keystore in place. `big`: the new keystore's
+   * `public_keys:` lines, also with LBG_KEY_NOT_SYNCED. No secret leaves the
+   * job: a library refusal's `message` is the glue's own, and every buffer
+   * that held the keystore or a key is erased. */
   LBG_GENERATE_KEY = 42, /* generate_key: `text`, the new key's id */
   /* add_key with the key placed at `text3`, checked in this order: opened
    * O_NOFOLLOW | O_NONBLOCK (none: LBG_KEY_MISSING); on the descriptor, a
@@ -98,8 +102,10 @@ enum {
    * bytes (else LBG_KEY_UNSAFE); read; 64 hex digits and at most one '\n'
    * (else LBG_KEY_MALFORMED). Once read, `value` is 1 while the file is
    * there: after a refusal, and when its removal failed. Once the keystore
-   * is in place, the file is overwritten with zeros, synced and removed, and
-   * the directory synced. */
+   * is in place and its directory synced, the file is overwritten with
+   * zeros, synced and removed, and the directory synced. With
+   * LBG_KEY_NOT_SYNCED the file is left as it is: it may be the key's only
+   * copy on the medium. */
   LBG_ADD_PLACED_KEY = 43
 };
 
@@ -129,7 +135,8 @@ enum {
   LBG_KEY_TITLE_EXISTS = -8, /* the keystore holds the title */
   LBG_KEY_MISSING = -9,      /* no file at the placed key's path */
   LBG_KEY_UNSAFE = -10,      /* not a private regular file of this user, one link, ≤ 256 bytes */
-  LBG_KEY_MALFORMED = -11    /* not 64 hex digits and at most one newline */
+  LBG_KEY_MALFORMED = -11,   /* not 64 hex digits and at most one newline */
+  LBG_KEY_NOT_SYNCED = -12   /* the new keystore is in place, its directory not synced */
 };
 
 enum { LBG_MESSAGE_LEN = 512, LBG_CHAIN_ID_LEN = 256, LBG_PEER_ID_LEN = 128 };
@@ -294,6 +301,10 @@ void lbg_test_withdraw_stub(const uint8_t *tx_hash, uint32_t unlocks_at_epoch);
  * writes `<state_dir>/lcn-test-hooks.key-paused` and sleeps `pause_ms` before
  * the rename, so a test can kill the process there. */
 void lbg_test_key_pause(uint32_t pause_ms);
+/* Test-hook builds only (T17): after a key job's rename, 1: the directory's
+ * flush fails (EIO); 2: its first open fails (EMFILE), so the second is
+ * tried; 0: neither. */
+void lbg_test_key_dir_fail(int mode);
 /* Test-hook builds only: every `big` and every event, as the library wrote
  * it, also goes to `<dir>/<seq>-<name>.json` (the golden capture, T13); NULL
  * stops it. */

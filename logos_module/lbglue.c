@@ -85,6 +85,7 @@ static struct LogosBlockchainNode *node;
 static uint32_t test_network_slow_ms;
 static uint32_t test_long_slow_ms;
 static uint32_t test_key_pause_ms;
+static int test_key_dir_fail; /* lbg_test_key_dir_fail's mode */
 /* `withdraw_stub`: the success the library's `blend_withdraw` would answer,
  * in place of the call (G479's condition 4). */
 static int test_withdraw_set;
@@ -1103,11 +1104,46 @@ static void run_key(Job *j) {
     io_failed(r, e, "cannot move into place", tmp);
     return;
   }
-  if ((e = sync_dir_of(ks)) != 0) {
-    /* In place, not yet on the medium: the answer stands, the log says so. */
-    snprintf(r->message, sizeof r->message, "the keystore's directory was not synced: %s",
-             strerror(e));
+  /* The directory [IMPL]: its open is tried twice, since nothing was asked
+   * of the medium then; its flush once, since after a refused flush a later
+   * success would not show that the rename reached the medium. */
+  int dir_fail = 0;
+#ifdef LCN_TEST_HOOKS
+  pthread_mutex_lock(&mu);
+  dir_fail = test_key_dir_fail;
+  pthread_mutex_unlock(&mu);
+#endif
+  char dir[4200];
+  dir_of(dir, sizeof dir, ks);
+  int dfd = -1, first = 0;
+  for (int attempt = 0; attempt < 2 && dfd < 0; attempt++) {
+    dfd = open(dir, O_RDONLY | O_CLOEXEC);
+    e = dfd < 0 ? errno : 0;
+    if (attempt == 0 && dir_fail == 2) {
+      if (dfd >= 0) close(dfd);
+      dfd = -1;
+      e = EMFILE;
+    }
+    if (attempt == 0) first = e;
   }
+  if (dfd >= 0) {
+    e = flush_fd(dfd) != 0 ? errno : 0;
+    if (dir_fail == 1) e = EIO;
+    close(dfd);
+  }
+  if (e) {
+    /* In place, not known to be on the medium: a power cut may bring the old
+     * keystore back, so an add keeps the placed file (`value` stays 1). */
+    r->code = LBG_KEY_NOT_SYNCED;
+    snprintf(r->message, sizeof r->message,
+             "the new keystore is in place, its directory not synced: %s", strerror(e));
+    r->call_ms = now_ms() - t0;
+    return;
+  }
+  if (first)
+    snprintf(r->message, sizeof r->message,
+             "the keystore's directory was opened at the second try (the first: %s)",
+             strerror(first));
   /* 6. The placed key's file. */
   if (j->kind == LBG_ADD_PLACED_KEY && remove_placed(r, j->text3, &placed) == 0) r->value = 0;
   r->call_ms = now_ms() - t0;
@@ -1445,6 +1481,7 @@ int lbg_setup(void *p, lbg_post_fn on_done, lbg_post_fn on_event, const char *st
   test_network_slow_ms = 0;
   test_long_slow_ms = 0;
   test_key_pause_ms = 0;
+  test_key_dir_fail = 0;
   test_withdraw_set = 0;
   free(test_state_dir);
   test_state_dir = state_dir ? strdup(state_dir) : NULL;
@@ -1679,6 +1716,12 @@ void lbg_test_configure(uint32_t network_slow_ms) {
 void lbg_test_key_pause(uint32_t pause_ms) {
   pthread_mutex_lock(&mu);
   test_key_pause_ms = pause_ms;
+  pthread_mutex_unlock(&mu);
+}
+
+void lbg_test_key_dir_fail(int mode) {
+  pthread_mutex_lock(&mu);
+  test_key_dir_fail = mode;
   pthread_mutex_unlock(&mu);
 }
 
