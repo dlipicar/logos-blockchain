@@ -141,6 +141,10 @@ proc transactionOf*(
   let t = ?mapped(n.readTransaction("transaction"))
   ok(BlockchainTransactionResponseAROkMap(transaction: t))
 
+proc fundedOf*(text: string): Result[BlockchainWalletFundTxResponseAROkMap, ReadError] =
+  let n = ?jsonOf(text, "funded transaction")
+  mapped(n.readFunded("funded transaction"))
+
 proc blockEventsOf*(
     text: string
 ): Result[BlockchainBlockEventsResponseAROkMap, ReadError] =

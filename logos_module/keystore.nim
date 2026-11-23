@@ -160,6 +160,21 @@ proc writePrivate*(path, contents: string): Result[void, string] =
     return err(osError("cannot move " & tmp & " into place"))
   ok()
 
+proc writeDurable*(path, contents: string): Result[void, string] =
+  ## `writePrivate`, then the directory synced too, so the rename is on the
+  ## medium when this returns (the spend records, stepN-5-plan.md §4.4).
+  ?writePrivate(path, contents)
+  let dir = path.parentDir
+  let fd = posix.open(cstring(if dir.len > 0: dir else: "."), O_RDONLY or O_CLOEXEC)
+  if fd < 0:
+    return err(osError("cannot open " & dir))
+  let synced = posix.fsync(fd) == 0
+  let e = (if synced: "" else: osError("cannot sync " & dir))
+  discard posix.close(fd)
+  if not synced:
+    return err(e)
+  ok()
+
 {.pop.}
 
 proc boundLog*(path: string, bound: int): Result[bool, string] =

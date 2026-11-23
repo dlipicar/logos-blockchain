@@ -467,6 +467,29 @@ proc readTransaction*(n: JNode, what: string): R[BlockchainTransactionData] =
   let fork_digest = ?m.hex32At("fork_digest", mw)
   ok(BlockchainTransactionData(fork_digest: fork_digest, ops: signed))
 
+proc readFunded*(n: JNode, what: string): R[BlockchainWalletFundTxResponseAROkMap] =
+  ## `WalletFundResponseBody` (N-5.2): the tip it was funded at, the funded
+  ## `Ops` (the caller's operations, then the fee transfer), and the fee
+  ## transfer's proof, null when no transfer was needed.
+  ?n.only(["tip", "funded_tx", "transfer_proof"], what)
+  let tip = ?n.hex32At("tip", what)
+  let m = ?n.member("funded_tx", what)
+  let mw = what.at("funded_tx")
+  ?m.only(["fork_digest", "ops"], mw)
+  let fork_digest = ?m.hex32At("fork_digest", mw)
+  var ops: seq[BlockchainOp]
+  for i, o in ?m.listAt("ops", mw, maxOpsPerTx):
+    ops.add ?o.readOp(mw & ".ops[" & $i & "]")
+  let p = ?n.member("transfer_proof", what)
+  var proof = Opt.none(BlockchainOpProof)
+  if not p.isNull:
+    proof = Opt.some(?p.readProof(what.at("transfer_proof")))
+  ok(
+    BlockchainWalletFundTxResponseAROkMap(
+      tip: tip, fork_digest: fork_digest, ops: ops, transfer_proof: proof
+    )
+  )
+
 proc readUncle(n: JNode, what: string): R[BlockchainUncle] =
   ?n.only(["header", "signature"], what)
   let header = ?(?n.member("header", what)).readHeader(what.at("header"))

@@ -21,12 +21,13 @@
 {.push raises: [], gcsafe.}
 
 import std/[atomics, json, os, strutils, tables]
+import logos_sdk/cbor
 import logos_sdk/kit/rcclient
 import ./generated/blockchain_module_kit
 import
   ./[
-    deployment, digest, jreads, keystore, lbffi, libenv, participation, reads,
-    userconfig,
+    deployment, digest, jreads, jwrite, keystore, lbffi, libenv, participation, reads,
+    spends, userconfig,
   ]
 
 when defined(lcnTestHooks):
@@ -45,38 +46,84 @@ const
   codeMetricsOff = "metrics-off"
   codeNotDeclared = "not-declared"
   codeBadRequest = "bad-request"
+  # N-5.2's spends (stepN-5-plan.md §4.4).
+  codeSpendRefused = "spend-refused"
+  codeChannelUnknown = "channel-unknown"
+  codeIdReused = "request-id-reused"
+  codeInFlight = "request-in-flight"
+  codeInterrupted = "request-interrupted"
+  codeCancelled = "cancelled"
+  codeNoRewards = "no-rewards"
+  codeRecordFailed = "spend-record-failed"
+  codeUnsupported = "unsupported"
+    ## G479 (b′): a call the module knows the library cannot carry out
   maxMetrics = 256 * 1024 ## [IMPL] G470: `open_metrics`'s bound
+  maxFundJson = 8 shl 20 ## [IMPL] `wallet_fund_tx`'s answer
+  recentBlocks = 64 ## [IMPL] processed blocks kept for `included` (§4.4)
 
-type Node = ref object
-  services: ModuleServices
-  stateDir, configPath: string
-  # The deployment the node started with, as its start read it: the checked
-  # copy, the file named, or "" for the built-in one.
-  deploymentPath: string
-  deployAnswer: Opt[BlockchainDeploymentInfoResponse] ## the kept `Ok`
-  deployDigest: string ## the fork digest (hex) it was computed under
-  deployLoad: Future[void] ## a load in flight, else nil
-  pending: Table[uint64, Future[JobResult]] ## module thread only
-  waiting: Table[uint64, Future[void]] ## v2's reads, module thread only
-  unmappedCount: int
-  watch: Future[void]
-  watchMs: int
-  stopped: bool ## the inner node stopped by itself
-  rcCall: LogosAsyncCall ## `report_failure`, once
-  rcPrepared: bool
-  version, commit, peerId: string
-  resubscribes, eventsDropped, eventsPublished: int
-  participations: int ## `participation_data`'s directories, numbered
-  priorDir: string ## the working directory `_init` found; empty once restored
-  proverLog: string ## `<state_dir>/prover/MyLogFile.log`
-  logBound: int
-  logEmptied: int
-  logRefused: bool ## the log's refusal is logged once
-  metricsBound: uint64 ## `open_metrics`' bound
-  when defined(lcnTestHooks):
-    swapDeployment: string
-    failMining: bool
-    metricsOff: bool
+type
+  SpendJob = object
+    ## A spend on the long worker (§4.3): its record's id, its method, and
+    ## the future its handler waits on. The outcome is recorded when the job
+    ## ends, whether or not the handler is still there.
+    rid: seq[byte]
+    name: string
+    kind: cint
+    waiter: Future[void]
+
+  SeenBlock = object
+    header: seq[byte]
+    slot: uint64
+    hashes: seq[seq[byte]]
+
+  WriteDone = proc(w: Result[void, string]) {.gcsafe, raises: [].}
+    ## A records write's waiter, called on the module thread with its outcome.
+
+  Node = ref object
+    services: ModuleServices
+    stateDir, configPath: string
+    # The deployment the node started with, as its start read it: the checked
+    # copy, the file named, or "" for the built-in one.
+    deploymentPath: string
+    deployAnswer: Opt[BlockchainDeploymentInfoResponse] ## the kept `Ok`
+    deployDigest: string ## the fork digest (hex) it was computed under
+    deployLoad: Future[void] ## a load in flight, else nil
+    pending: Table[uint64, Future[JobResult]] ## module thread only
+    waiting: Table[uint64, Future[void]] ## v2's reads, module thread only
+    unmappedCount: int
+    watch: Future[void]
+    watchMs: int
+    stopped: bool ## the inner node stopped by itself
+    rcCall: LogosAsyncCall ## `report_failure`, once
+    rcPrepared: bool
+    version, commit, peerId: string
+    resubscribes, eventsDropped, eventsPublished: int
+    participations: int ## `participation_data`'s directories, numbered
+    priorDir: string ## the working directory `_init` found; empty once restored
+    proverLog: string ## `<state_dir>/prover/MyLogFile.log`
+    logBound: int
+    logEmptied: int
+    logRefused: bool ## the log's refusal is logged once
+    metricsBound: uint64 ## `open_metrics`' bound
+    # N-5.2's spends (stepN-5-plan.md §4.3, §4.4), module thread only.
+    book: SpendBook
+    spendJobs: Table[uint64, SpendJob]
+    closing: bool ## destroy has begun: no new spend starts
+    idle: Future[void] ## destroy's wait for the running spend, else nil
+    starting: int ## spends waiting for their `running` record's write
+    # The records' writes (§4.4), one at a time on the glue's store worker.
+    writeJob: uint64 ## the write running, 0 when none
+    writeAgain: bool ## the records changed after that write's bytes were taken
+    writeThen, nextThen: seq[WriteDone] ## that write's waiters, and the next one's
+    seen: seq[SeenBlock] ## the last processed blocks, for `included`
+    callMs: Table[string, seq[float]] ## each spend's library call time
+    when defined(lcnTestHooks):
+      swapDeployment: string
+      failMining: bool
+      metricsOff: bool
+      spendKeepMs: int64
+      spendCapHook: int
+      depositStock: bool ## `channel_deposit_stock`: the guard off, for T19's tripwire
 
 var
   current {.threadvar.}: Node ## the instance, on its module thread
@@ -102,14 +149,26 @@ proc libraryText(r: JobResult): string =
 
 # Jobs ------------------------------------------------------------------------------
 
+proc spendDone(m: Node, id: uint64, job: SpendJob)
+proc writeDone(m: Node, id: uint64)
+
 proc onDone(payload: pointer) {.cdecl, gcsafe, raises: [].} =
-  ## Posted by a worker; runs on the module thread. A v2 read's waiter is
-  ## woken, and its handler takes the result itself (`taken`). Otherwise the
-  ## glue's closed mark is tested first, inside `lbgTake`.
+  ## Posted by a worker; runs on the module thread. A spend's outcome is
+  ## recorded here, whether or not its handler still waits (§4.3). A v2
+  ## read's waiter is woken, and its handler takes the result itself
+  ## (`taken`). Otherwise the glue's closed mark is tested first, inside
+  ## `lbgTake`.
   let id = cast[uint64](payload)
   {.cast(gcsafe).}:
     let w = current
     if not w.isNil:
+      if id != 0 and id == w.writeJob:
+        w.writeDone(id)
+        return
+      var job: SpendJob
+      if w.spendJobs.pop(id, job):
+        w.spendDone(id, job)
+        return
       var f: Future[void]
       if w.waiting.pop(id, f):
         if not f.finished():
@@ -218,6 +277,9 @@ proc refusal(m: Node, r: JobResult): (string, string) =
   if r.code == StatusNodeStopped or r.code == -2:
     m.nodeStopped(r.libraryText)
     (codeNodeStopped, "the node has stopped")
+  elif refusedForFunds(r.libraryText):
+    log("the wallet cannot fund the call: " & r.libraryText)
+    (codeSpendRefused, "the wallet does not hold enough spendable funds")
   else:
     log("the library refused a call (" & $r.code & "): " & r.libraryText)
     (codeLibraryError, "the library refused the call")
@@ -258,20 +320,32 @@ proc unmappedLog(m: Node, what: string) =
       what
   )
 
+proc noteCall(m: Node, name: string, ms: float) =
+  ## [IMPL] The long calls' own times, the last 64 per method (§4.7; T15).
+  var l = m.callMs.getOrDefault(name)
+  l.add ms
+  if l.len > 64:
+    l.delete(0)
+  m.callMs[name] = l
+
 proc taken[T](
     m: Node,
     id: uint64,
     convert: proc(r: LbgResult): Result[T, ReadError] {.nimcall, gcsafe, raises: [].},
     notFound: NotFoundAs,
+    callName = "",
 ): Taken[T] =
   ## The done job's result, taken, mapped and released, in this plain proc
-  ## (reads.nim: no `importc` struct in a case object).
+  ## (reads.nim: no `importc` struct in a case object). A long call's time is
+  ## kept under `callName`.
   var r: LbgResult
   if lbgTake(id, addr r) != 1:
     return
       Taken[T](state: tsRefused, code: codeNodeStopped, reason: "the node is stopping")
   defer:
     lbgRelease(addr r)
+  if callName.len > 0:
+    m.noteCall(callName, float(r.call_ms))
   if r.code == StatusNotFound and notFound == nfArm:
     return Taken[T](state: tsNotFound)
   if r.code == StatusNotFound and notFound == nfMetricsOff:
@@ -318,6 +392,7 @@ proc serveRead[T, V](
     args: LbgArgs,
     convert: proc(r: LbgResult): Result[V, ReadError] {.nimcall, gcsafe, raises: [].},
     notFound = nfRefused,
+    callName = "",
 ): Future[Result[T, InvocationFailure]] {.async: (raises: []).} =
   ## A v2 read's whole answer: `node-stopped` once the node stopped, `busy`
   ## with a full queue, the library's refusal, or the mapped value.
@@ -328,7 +403,7 @@ proc serveRead[T, V](
     if waited.error.code == ecNotReady:
       return ok(unavailableAs(T, codeBusy, "the module is busy"))
     return err(waited.error)
-  let t = taken[V](m, waited.get, convert, notFound)
+  let t = taken[V](m, waited.get, convert, notFound, callName)
   case t.state
   of tsOk:
     return ok(T(kind: typeof(T().kind).Ok, arm_Ok: t.value))
@@ -339,6 +414,87 @@ proc serveRead[T, V](
       return ok(unavailableAs(T, codeLibraryError, "the library refused the call"))
   of tsRefused:
     return ok(unavailableAs(T, t.code, t.reason))
+
+# The spend records' writes (§4.4) ---------------------------------------------------
+
+proc idleCheck(m: Node) =
+  ## Destroy's wait ends with no spend running or starting and no write.
+  if m.spendJobs.len == 0 and m.starting == 0 and m.writeJob == 0 and not m.idle.isNil and
+      not m.idle.finished():
+    m.idle.complete()
+
+proc startWrite(m: Node) =
+  ## [IMPL] The records as they are now, to the glue's store worker: the
+  ## writes passed §4.4's 5 ms on framework.lan (p95 6.16 ms, max 12.69), so
+  ## only the encoding stays on the module thread. When the glue takes no job
+  ## (closed, or its table full) the write runs here, as before.
+  let bytes = m.book.encoded()
+  let path = m.book.path
+  var a = LbgArgs(text: cstring(path), data_len: csize_t(bytes.len))
+  if bytes.len > 0:
+    a.data = unsafeAddr bytes[0]
+  let id = lbgSubmitWith(lbgWriteDurable, lbgStore, addr a)
+  if id != 0:
+    m.writeJob = id
+    return
+  let w = m.book.save()
+  if w.isErr:
+    log("the spend records were not written: " & w.error)
+  var waiters: seq[WriteDone]
+  swap(waiters, m.writeThen)
+  for f in waiters:
+    f(w)
+
+proc persist(m: Node, then: WriteDone = nil) =
+  ## A write of the records that starts after this call; `then`, when given,
+  ## gets its outcome. One write at a time: a change while one runs goes into
+  ## the next, which takes every waiter that came meanwhile. The writes keep
+  ## the order of the changes, and the last one has them all.
+  if m.writeJob != 0:
+    m.writeAgain = true
+    if not then.isNil:
+      m.nextThen.add then
+    return
+  if not then.isNil:
+    m.writeThen.add then
+  m.startWrite()
+
+proc persisted(m: Node): Future[Result[void, string]] =
+  ## `persist`, awaited.
+  let f = newFuture[Result[void, string]]("blockchain spend record")
+  m.persist(
+    proc(w: Result[void, string]) =
+      if not f.finished():
+        f.complete(w)
+  )
+  f
+
+proc writeDone(m: Node, id: uint64) =
+  ## The store worker's write ended: its waiters get the outcome, and the
+  ## next write starts if the records changed meanwhile.
+  var r: LbgResult
+  var w: Result[void, string]
+  if lbgTake(id, addr r) == 1:
+    m.book.noteWrite(float(r.call_ms))
+    if r.code == StatusOk:
+      w = Result[void, string].ok()
+    else:
+      w = Result[void, string].err(r.message.text)
+    lbgRelease(addr r)
+  else:
+    w = Result[void, string].err("the write's result is gone")
+  if w.isErr:
+    log("the spend records were not written: " & w.error)
+  m.writeJob = 0
+  var waiters: seq[WriteDone]
+  swap(waiters, m.writeThen)
+  if m.writeAgain:
+    m.writeAgain = false
+    swap(m.writeThen, m.nextThen)
+    m.startWrite()
+  for f in waiters:
+    f(w)
+  m.idleCheck()
 
 # Events --------------------------------------------------------------------------
 
@@ -358,6 +514,20 @@ proc publishCounted[E](m: Node, event: E) =
 proc dropped(m: Node, what, why: string) =
   inc m.eventsDropped
   log(what & " was dropped (" & $m.eventsDropped & "): " & why)
+
+proc noteBlock(m: Node, b: BlockchainNewBlockEvent) =
+  ## [IMPL] `included` (§4.4): each submitted spend this block carries, by
+  ## its transaction's hash. The last blocks are kept, so a block processed
+  ## before its spend's call returned still marks it (`markSeen`).
+  m.seen.add SeenBlock(header: b.header_id, slot: b.slot, hashes: b.transactions)
+  if m.seen.len > recentBlocks:
+    m.seen.delete(0)
+  var changed = false
+  for h in b.transactions:
+    if m.book.markIncluded(h, b.header_id, b.slot):
+      changed = true
+  if changed:
+    m.persist()
 
 proc onEvent(payload: pointer) {.cdecl, gcsafe, raises: [].} =
   ## Posted by a subscription's callback; runs on the module thread. One
@@ -404,6 +574,7 @@ proc onEvent(payload: pointer) {.cdecl, gcsafe, raises: [].} =
   if p.get.newBlock.isErr:
     m.dropped("a new block event", p.get.newBlock.error)
   else:
+    m.noteBlock(p.get.newBlock.get)
     m.publishCounted(p.get.newBlock.get)
 
 # The watchdog (§3.5) ----------------------------------------------------------------
@@ -472,7 +643,14 @@ when defined(lcnTestHooks):
     ## configured mining start fails, T4), `capture_dir=<path>` (the golden
     ## capture, T13), `metrics_bound=<n>` (`open_metrics`' bound in bytes,
     ## T13), `metrics_off=1` (the user configuration turns the library's
-    ## metrics off, T13), `block_stream_faults`, `lib_stream_faults` (T14).
+    ## metrics off, T13), `block_stream_faults`, `lib_stream_faults` (T14),
+    ## `long_slow_ms=<n>` (every long job first sleeps, T7, T16),
+    ## `spend_keep_ms=<n>` (the records' ten-minute minimum, T15),
+    ## `spend_cap=<n>` (the record table's size, T15),
+    ## `withdraw_stub=<64 hex>:<epoch>` (`blend_withdraw` answers that stock
+    ## success in place of the library's call, G479's condition 4) and
+    ## `channel_deposit_stock=1` (`channel_deposit`'s guard is off, so the
+    ## library's entry is called: T19's tripwire).
     let path = m.stateDir / "lcn-test-hooks"
     if not fileExists(path):
       return
@@ -501,6 +679,21 @@ when defined(lcnTestHooks):
           m.metricsBound = uint64(parseInt(kv[1]))
         of "metrics_off":
           m.metricsOff = kv[1] == "1"
+        of "long_slow_ms":
+          lbgTestLongSlow(uint32(parseInt(kv[1])))
+        of "spend_keep_ms":
+          m.spendKeepMs = int64(parseInt(kv[1]))
+        of "spend_cap":
+          m.spendCapHook = parseInt(kv[1])
+        of "channel_deposit_stock":
+          m.depositStock = kv[1] == "1"
+        of "withdraw_stub":
+          let f = kv[1].split(':')
+          if f.len == 2 and f[0].len == 64:
+            var h: array[32, uint8]
+            for i in 0 ..< 32:
+              h[i] = uint8(parseHexInt(f[0][2 * i .. 2 * i + 1]))
+            lbgTestWithdrawStub(addr h[0], uint32(parseInt(f[1])))
         of "capture_dir":
           # T13's golden capture: the library's JSON, as the glue received it.
           lbgTestCapture(cstring(kv[1]))
@@ -608,6 +801,25 @@ proc initModule(
     return R.err(moduleError(clip("cannot work in " & proverDir(sd) & ": " & e.msg)))
   m.priorDir = prior
   m.boundProverLog()
+  # [IMPL] The spend records (§4.4), before the node can spend: a record
+  # left `running` is `interrupted` from now on.
+  var keep = spendKeepMs.int64
+  when defined(lcnTestHooks):
+    if m.spendKeepMs > 0:
+      keep = m.spendKeepMs
+  let loaded = load(sd, keep)
+  if loaded.isErr:
+    m.teardown()
+    return R.err(moduleError(clip("the spend records: " & loaded.error)))
+  m.book = loaded.get[0]
+  when defined(lcnTestHooks):
+    if m.spendCapHook > 0:
+      m.book.cap = m.spendCapHook
+  if loaded.get[1] > 0:
+    log(
+      $loaded.get[1] & " spend(s) were running when the last process ended: " &
+        "interrupted, their outcome unknown"
+    )
   # 3. The keystore: the library's own, made at the first start, else loaded;
   # the same call names the library's config version.
   let kg = makeKeygenDir(sd)
@@ -722,7 +934,57 @@ proc initModule(
 
 # destroyModule (§3.6): no posted callback is awaited -----------------------------------
 
+proc writeSpendReport(m: Node) =
+  when defined(lcnTestHooks):
+    # The measurements (§4.4, §4.7; T15): each spend's library call times and
+    # the record's writes.
+    var calls, writes: seq[string]
+    for x in m.book.writeMs:
+      writes.add formatFloat(x, ffDecimal, 3)
+    for name, l in m.callMs:
+      var parts: seq[string]
+      for x in l:
+        parts.add formatFloat(x, ffDecimal, 1)
+      calls.add name & "=" & parts.join(",")
+    try:
+      writeFile(
+        m.stateDir / "lcn-test-hooks.spends",
+        "writes=" & $m.book.writes & " last_write_ms=" &
+          formatFloat(m.book.lastWriteMs, ffDecimal, 3) & " max_write_ms=" &
+          formatFloat(m.book.maxWriteMs, ffDecimal, 3) & " max_encode_ms=" &
+          formatFloat(m.book.maxEncodeMs, ffDecimal, 3) & " records=" &
+          $m.book.records.len & " write_ms=" & writes.join(",") & "\n" & calls.join(
+          "\n"
+        ) & "\n",
+      )
+    except IOError:
+      discard
+
+proc cancelQueuedSpend(m: Node, id: uint64): bool
+
 proc destroyModule(m: Node): Future[void] {.async: (raises: []).} =
+  # 0. [IMPL] §4.3 (Fable's S1): no new spend starts; a queued one is
+  # removed and recorded `cancelled`; the running one is waited for, and its
+  # outcome recorded, before the glue's destroy, and so is every records
+  # write on the store worker (§4.4). Posted callbacks still run
+  # while `destroyModule` does (G437). `interrupted` then means a kill.
+  m.closing = true
+  var ids: seq[uint64]
+  for id in m.spendJobs.keys:
+    ids.add id
+  for id in ids:
+    discard m.cancelQueuedSpend(id)
+  while m.spendJobs.len > 0 or m.starting > 0 or m.writeJob != 0:
+    let f = newFuture[void]("blockchain destroy: the running spend")
+    m.idle = f
+    try:
+      await f
+    except CancelledError:
+      break
+    except CatchableError:
+      break
+  m.idle = nil
+  m.writeSpendReport()
   # 1. The watchdog.
   if not m.watch.isNil:
     await m.watch.cancelAndWait()
@@ -1317,5 +1579,596 @@ proc participation_data(
       )
     )
   ok(T(kind: BlockchainParticipationDataResponseKind.Ok, arm_Ok: v.get))
+
+# N-5.2's spends (stepN-5-plan.md §4.3, §4.4; Q1 (a)) ------------------------------
+
+type
+  SpendAnswerKind = enum
+    saRefused
+    saCancelled
+    saDone
+
+  SpendAnswer = object
+    case kind: SpendAnswerKind
+    of saRefused:
+      code, reason: string
+    of saCancelled:
+      discard
+    of saDone:
+      outcome: SpendOutcome
+      hash: seq[byte]
+      unlocksAtEpoch: uint32
+
+func reasonOf(code: string): string =
+  case code
+  of codeSpendRefused:
+    "the wallet does not hold enough spendable funds"
+  of codeChannelUnknown:
+    "the node does not know the channel"
+  of codeIdReused:
+    "the request id was used for another request"
+  of codeInFlight:
+    "the spend with this request id is running"
+  of codeInterrupted:
+    "the spend with this request id was interrupted: its outcome is unknown"
+  of codeCancelled:
+    "the spend was cancelled before it started; nothing was spent"
+  of codeNoRewards:
+    "there is nothing to claim"
+  of codeRecordFailed:
+    "the spend's record cannot be written; nothing was spent"
+  of codeBusy:
+    "the module is busy"
+  of codeNodeStopped:
+    "the node has stopped"
+  of codeBadRequest:
+    "an argument is out of the module's bounds"
+  else:
+    "the library refused the call"
+
+func refusedAs(code: string, reason = ""): SpendAnswer =
+  SpendAnswer(
+    kind: saRefused,
+    code: code,
+    reason: (if reason.len > 0: reason else: reasonOf(code)),
+  )
+
+func recordedAnswer(r: SpendRecord): SpendAnswer =
+  ## What a reused id with the same request finds (§4.4, Fable's S4).
+  case r.state
+  of ssRunning:
+    refusedAs(codeInFlight)
+  of ssInterrupted:
+    refusedAs(codeInterrupted)
+  of ssFailed:
+    refusedAs(r.code)
+  of ssDone:
+    SpendAnswer(
+      kind: saDone, outcome: r.outcome, hash: r.hash, unlocksAtEpoch: r.unlocksAtEpoch
+    )
+
+proc markSeen(m: Node, i: int) =
+  ## A block processed before the spend's call returned; the caller writes.
+  let r = m.book.records[i]
+  for b in m.seen:
+    for h in b.hashes:
+      if h == r.hash:
+        discard m.book.markIncluded(h, b.header, b.slot)
+        return
+
+proc spendCode(m: Node, kind: cint, r: LbgResult): string =
+  ## A refused spend's code; the library's text goes to the log.
+  let text = r.message.text
+  if r.code == StatusNodeStopped or r.code == lbgNoNode:
+    m.nodeStopped(text)
+    codeNodeStopped
+  elif kind == lbgPowClaim and r.code == StatusNotFound:
+    codeNoRewards
+  elif refusedForFunds(text):
+    log("the wallet cannot fund a spend: " & text)
+    codeSpendRefused
+  else:
+    log("the library refused a spend (" & $r.code & "): " & text)
+    codeLibraryError
+
+proc answerAfterWrite(m: Node, waiter: Future[void], what: string) =
+  ## The record written, then the handler that waits on it.
+  m.persist(
+    proc(w: Result[void, string]) =
+      if w.isErr:
+        log(
+          what & " was not written (it reads `interrupted` after a restart): " & w.error
+        )
+      if not waiter.finished():
+        waiter.complete()
+  )
+
+proc spendDone(m: Node, id: uint64, job: SpendJob) =
+  ## The spend's outcome into its record, on the module thread; once that is
+  ## written, its handler, if it still waits, and destroy, if it waits.
+  var r: LbgResult
+  var recorded = false
+  if lbgTake(id, addr r) == 1:
+    m.noteCall(job.name, float(r.call_ms))
+    let i = m.book.find(job.rid)
+    if i < 0:
+      log("a spend ended with no record: " & job.name)
+    else:
+      if r.code == StatusOk:
+        let outcome =
+          if job.kind == lbgBlendJoin:
+            soDeclared
+          elif job.kind == lbgBlendWithdraw:
+            soWithdrawn
+          else:
+            soSubmitted
+        m.book.finishDone(
+          i, outcome, r.hash, uint32(min(r.value, uint64(high(uint32))))
+        )
+        if outcome != soDeclared:
+          m.markSeen(i)
+      else:
+        m.book.finishFailed(i, m.spendCode(job.kind, r))
+      m.answerAfterWrite(job.waiter, "a spend's record")
+      recorded = true
+    lbgRelease(addr r)
+  else:
+    log("a spend's result is gone: its record stays `running`")
+  if not recorded and not job.waiter.finished():
+    job.waiter.complete()
+  m.idleCheck()
+
+proc cancelQueuedSpend(m: Node, id: uint64): bool =
+  ## §4.3: a spend still queued never runs, and its record says `cancelled`.
+  if lbgCancelQueued(id) != 1:
+    return false
+  var job: SpendJob
+  if m.spendJobs.pop(id, job):
+    let i = m.book.find(job.rid)
+    if i >= 0:
+      m.book.finishFailed(i, codeCancelled)
+      m.answerAfterWrite(job.waiter, "a cancelled spend's record")
+    elif not job.waiter.finished():
+      job.waiter.complete()
+  m.idleCheck()
+  true
+
+proc spend(
+    m: Node,
+    name: string,
+    rid: seq[byte],
+    request: CborValue,
+    kind: cint,
+    args: LbgArgs,
+    channel: seq[byte] = @[],
+): Future[SpendAnswer] {.async: (raises: []).} =
+  ## One spend (§4.4): the id against the records, the guards, the record
+  ## written `running`, the job on the long worker, and the recorded outcome.
+  ## From the second look at the records to `begin` nothing awaits, so two
+  ## calls with one id never both start: from `begin` on, the id answers
+  ## `in-flight`.
+  if m.closing:
+    return refusedAs(codeNodeStopped, "the node is stopping")
+  if m.stopped:
+    return refusedAs(codeNodeStopped)
+  if rid.len != requestIdLen:
+    return refusedAs(codeBadRequest, "the request id is not 16 bytes")
+  let digest = digestOf(name, request)
+  block:
+    let (lk, i) = m.book.lookup(rid, digest)
+    if lk == lkReused:
+      return refusedAs(codeIdReused)
+    if lk != lkNone:
+      return recordedAnswer(m.book.records[i])
+  if channel.len > 0:
+    # [IMPL] A deposit into a channel the node does not know is refused
+    # before the library is called: the mempool would take it and the
+    # ledger refuse it (F5). A guard, not a guarantee.
+    type C = BlockchainChannelStateResponse
+    var a = LbgArgs(has_a: 1, max_big: maxChannelJson)
+    if not put32(a.a, channel):
+      return refusedAs(codeBadRequest)
+    let st = await serveRead[C, typeof(C().arm_Ok)](
+      m, lbgChannelState, a, mapChannelState, nfArm
+    )
+    if st.isErr:
+      if st.error.code == ecCancelled:
+        return SpendAnswer(kind: saCancelled)
+      return refusedAs(codeLibraryError)
+    case st.get.kind
+    of BlockchainChannelStateResponseKind.Not_found:
+      return refusedAs(codeChannelUnknown)
+    of BlockchainChannelStateResponseKind.Unavailable:
+      return refusedAs(st.get.arm_Unavailable.code, st.get.arm_Unavailable.reason)
+    of BlockchainChannelStateResponseKind.Ok:
+      discard
+    if m.closing or m.stopped:
+      return refusedAs(codeNodeStopped, "the node is stopping")
+  let (lk, i) = m.book.lookup(rid, digest)
+  if lk == lkReused:
+    return refusedAs(codeIdReused)
+  if lk != lkNone:
+    return recordedAnswer(m.book.records[i])
+  if not m.book.hasRoom(nowMs()) or lbgLongRoom() == 0:
+    return refusedAs(codeBusy)
+  let begun = m.book.begin(rid, digest)
+  if begun.isErr:
+    log("a spend's record cannot be made: " & begun.error)
+    return refusedAs(codeRecordFailed)
+  # The record `running` on the medium before the library is called, written
+  # on the store worker; destroy waits for a spend here (`starting`).
+  inc m.starting
+  var written: Result[void, string]
+  var cancelled = false
+  try:
+    written = await m.persisted()
+  except CancelledError:
+    cancelled = true
+  except CatchableError as e:
+    written = Result[void, string].err(e.msg)
+  dec m.starting
+  if cancelled or m.closing or m.stopped:
+    # Never started: recorded `cancelled`, as a queued spend's is (§4.3),
+    # or `node-stopped` when the node stopped meanwhile.
+    let code = (if cancelled or m.closing: codeCancelled else: codeNodeStopped)
+    let j = m.book.find(rid)
+    if j >= 0:
+      m.book.finishFailed(j, code)
+      m.persist()
+    m.idleCheck()
+    if cancelled:
+      return SpendAnswer(kind: saCancelled)
+    return refusedAs(code)
+  if written.isErr:
+    # Nothing was spent: the record goes, and the id is free again.
+    log("a spend's record cannot be written: " & written.error)
+    m.book.drop(rid)
+    m.persist()
+    m.idleCheck()
+    return refusedAs(codeRecordFailed)
+  var a = args
+  let id = lbgSubmitWith(kind, lbgLong, addr a)
+  if id == 0:
+    let j = m.book.find(rid)
+    if j >= 0:
+      m.book.finishFailed(j, codeBusy)
+      m.persist()
+    return refusedAs(codeBusy)
+  let waiter = newFuture[void]("blockchain spend")
+  m.spendJobs[id] = SpendJob(rid: rid, name: name, kind: kind, waiter: waiter)
+  try:
+    await waiter
+  except CancelledError:
+    # §4.3: never abandoned. Queued, it is removed and recorded `cancelled`;
+    # running, it finishes and its outcome is recorded then (`spendDone`).
+    # The caller's Runtime has answered CANCELLED already.
+    discard m.cancelQueuedSpend(id)
+    return SpendAnswer(kind: saCancelled)
+  except CatchableError:
+    return SpendAnswer(kind: saCancelled)
+  let j = m.book.find(rid)
+  if j < 0:
+    return refusedAs(codeLibraryError)
+  return recordedAnswer(m.book.records[j])
+
+template spendResponse(T: typedesc, a: SpendAnswer): untyped =
+  block:
+    var res: Result[T, InvocationFailure]
+    case a.kind
+    of saCancelled:
+      res = Result[T, InvocationFailure].err(failure(ecCancelled, "cancelled"))
+    of saRefused:
+      res = Result[T, InvocationFailure].ok(unavailableAs(T, a.code, a.reason))
+    of saDone:
+      when compiles(typeof(T().kind).Declared):
+        res = Result[T, InvocationFailure].ok(
+          T(
+            kind: typeof(T().kind).Declared,
+            arm_Declared: typeof(T().arm_Declared)(declaration_id: a.hash),
+          )
+        )
+      elif compiles(typeof(T().kind).Withdrawn):
+        res = Result[T, InvocationFailure].ok(
+          T(
+            kind: typeof(T().kind).Withdrawn,
+            arm_Withdrawn: typeof(T().arm_Withdrawn)(
+              tx_hash: a.hash, unlocks_at_epoch: a.unlocksAtEpoch
+            ),
+          )
+        )
+      else:
+        res = Result[T, InvocationFailure].ok(
+          T(
+            kind: typeof(T().kind).Submitted,
+            arm_Submitted: typeof(T().arm_Submitted)(tx_hash: a.hash),
+          )
+        )
+    res
+
+func flatKeys(l: seq[seq[byte]], hi: int): Opt[seq[byte]] =
+  ## 1 to `hi` entries of 32 bytes, back to back, as the glue copies them.
+  if l.len < 1 or l.len > hi:
+    return Opt.none(seq[byte])
+  var o = newSeqOfCap[byte](32 * l.len)
+  for k in l:
+    if k.len != 32:
+      return Opt.none(seq[byte])
+    o.add k
+  Opt.some(o)
+
+const maxFundingKeys = 32 ## [IMPL] a spend's funding keys, and its notes
+
+proc transfer_funds(
+    m: Node, request: BlockchainTransferFundsRequest, inv: Invocation
+): Future[Result[BlockchainTransferFundsResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  type T = BlockchainTransferFundsResponse
+  var args = LbgArgs(has_a: 1, has_c: 1, n1: request.amount)
+  if not put32(args.a, request.change_public_key) or
+      not put32(args.c, request.recipient_public_key) or not args.putTip(request.tip):
+    return ok(badRequest(T))
+  var keys = flatKeys(request.funding_public_keys, maxFundingKeys).valueOr:
+    return
+      ok(unavailableAs(T, codeBadRequest, "funding_public_keys holds 1 to 32 keys"))
+  args.list = addr keys[0]
+  args.nlist = csize_t(request.funding_public_keys.len)
+  let a = await m.spend(
+    "transfer_funds", request.request_id, request.toCbor, lbgTransfer, args
+  )
+  return spendResponse(T, a)
+
+proc channel_deposit(
+    m: Node, request: BlockchainChannelDepositRequest, inv: Invocation
+): Future[Result[BlockchainChannelDepositResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  type T = BlockchainChannelDepositResponse
+  # [G479] (b′) The guard: with logos-blockchain e0d79cc25 the library's
+  # entry builds a transaction no block can hold (ISSUES.md 218: the
+  # transfer's outputs equal its inputs, so its balance is 0, and the ledger
+  # refuses a balance below the gas cost, ledger/src/lib.rs:484). Its
+  # answer, `submitted`, would be false, so the module refuses every call
+  # here, before the channel guard and before the spend record: nothing is
+  # attempted and the id stays free. The premise is a gas cost above zero;
+  # it holds from genesis, since the storage price starts at 1
+  # (core/src/mantle/transactions/gas.rs:9) and a transaction has a size.
+  # T19's tripwire calls the stock entry (the `channel_deposit_stock` hook)
+  # and fails at the bump that fixes it: then this guard goes.
+  when defined(lcnTestHooks):
+    let guarded = not m.depositStock
+  else:
+    const guarded = true # no hook in a release build
+  if guarded:
+    return ok(
+      unavailableAs(
+        T,
+        codeUnsupported,
+        "the library's amount-based deposit cannot land a transaction (ISSUES.md 218); " &
+          "use channel_deposit_with_notes",
+      )
+    )
+  var args = LbgArgs(has_a: 1, has_c: 1, n1: request.amount)
+  if not put32(args.a, request.channel_id) or
+      not put32(args.c, request.funding_public_key) or not args.putTip(request.tip):
+    return ok(badRequest(T))
+  var meta = request.metadata
+  if meta.len > lbgMaxBlob:
+    return ok(unavailableAs(T, codeBadRequest, "metadata is over 1024 bytes"))
+  if meta.len > 0:
+    args.blob = addr meta[0]
+    args.blob_len = csize_t(meta.len)
+  let a = await m.spend(
+    "channel_deposit", request.request_id, request.toCbor, lbgDeposit, args,
+    request.channel_id,
+  )
+  return spendResponse(T, a)
+
+proc channel_deposit_with_notes(
+    m: Node, request: BlockchainChannelDepositWithNotesRequest, inv: Invocation
+): Future[Result[BlockchainChannelDepositWithNotesResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  type T = BlockchainChannelDepositWithNotesResponse
+  var args = LbgArgs(has_a: 1, has_c: 1, n1: request.max_tx_fee)
+  if not put32(args.a, request.channel_id) or
+      not put32(args.c, request.change_public_key) or not args.putTip(request.tip):
+    return ok(badRequest(T))
+  var keys = flatKeys(request.funding_public_keys, maxFundingKeys).valueOr:
+    return
+      ok(unavailableAs(T, codeBadRequest, "funding_public_keys holds 1 to 32 keys"))
+  var notes = flatKeys(request.input_note_ids, maxFundingKeys).valueOr:
+    return ok(unavailableAs(T, codeBadRequest, "input_note_ids holds 1 to 32 note ids"))
+  var meta = request.metadata
+  if meta.len > lbgMaxBlob:
+    return ok(unavailableAs(T, codeBadRequest, "metadata is over 1024 bytes"))
+  args.list = addr keys[0]
+  args.nlist = csize_t(request.funding_public_keys.len)
+  args.list2 = addr notes[0]
+  args.nlist2 = csize_t(request.input_note_ids.len)
+  if meta.len > 0:
+    args.blob = addr meta[0]
+    args.blob_len = csize_t(meta.len)
+  let a = await m.spend(
+    "channel_deposit_with_notes", request.request_id, request.toCbor, lbgDepositNotes,
+    args, request.channel_id,
+  )
+  return spendResponse(T, a)
+
+proc leader_claim(
+    m: Node, request: BlockchainLeaderClaimRequest, inv: Invocation
+): Future[Result[BlockchainLeaderClaimResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  type T = BlockchainLeaderClaimResponse
+  let a = await m.spend(
+    "leader_claim", request.request_id, request.toCbor, lbgLeaderClaim, LbgArgs()
+  )
+  return spendResponse(T, a)
+
+proc pow_claim(
+    m: Node, request: BlockchainPowClaimRequest, inv: Invocation
+): Future[Result[BlockchainPowClaimResponse, InvocationFailure]] {.async: (raises: []).} =
+  type T = BlockchainPowClaimResponse
+  var args = LbgArgs()
+  if request.claim_address.isSome:
+    args.has_a = 1
+    if not put32(args.a, request.claim_address.get):
+      return ok(badRequest(T))
+  let a =
+    await m.spend("pow_claim", request.request_id, request.toCbor, lbgPowClaim, args)
+  return spendResponse(T, a)
+
+proc blend_join_as_core_node(
+    m: Node, request: BlockchainBlendJoinAsCoreNodeRequest, inv: Invocation
+): Future[Result[BlockchainBlendJoinAsCoreNodeResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  type T = BlockchainBlendJoinAsCoreNodeResponse
+  let locator = request.locator
+  if locator.len == 0 or locator.len > maxLocator or '\0' in locator:
+    return
+      ok(unavailableAs(T, codeBadRequest, "the locator is not 1 to 512 bytes of text"))
+  var args = LbgArgs(text: cstring(locator))
+  if request.service_note_id.isSome:
+    args.has_a = 1
+    if not put32(args.a, request.service_note_id.get):
+      return ok(badRequest(T))
+  let a = await m.spend(
+    "blend_join_as_core_node", request.request_id, request.toCbor, lbgBlendJoin, args
+  )
+  return spendResponse(T, a)
+
+proc blend_withdraw(
+    m: Node, request: BlockchainBlendWithdrawRequest, inv: Invocation
+): Future[Result[BlockchainBlendWithdrawResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  ## At e0d79cc25 the library's entry always refuses (ISSUES.md 217): its
+  ## epoch lookup asks for the tip's own slot. Wrapped as it is (the owner's
+  ## rule of 2026-11-22): `library-error`, and the record says so.
+  type T = BlockchainBlendWithdrawResponse
+  let a = await m.spend(
+    "blend_withdraw", request.request_id, request.toCbor, lbgBlendWithdraw, LbgArgs()
+  )
+  return spendResponse(T, a)
+
+proc wallet_fund_tx(
+    m: Node, request: BlockchainWalletFundTxRequest, inv: Invocation
+): Future[Result[BlockchainWalletFundTxResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  ## The library's `wallet_fund_tx`, on the long worker beside the spends: it
+  ## reserves its funding notes (for 10 blocks of LIB progress when nothing
+  ## submits them) and proves the fee transfer. It submits nothing, so it
+  ## has no record.
+  type T = BlockchainWalletFundTxResponse
+  if request.ops.len > maxOpsPerTx - 1:
+    return ok(unavailableAs(T, codeBadRequest, "more than 254 operations"))
+  if request.change_public_key.len != 32 or
+      (request.tip.isSome and request.tip.get.len != 32) or
+      flatKeys(request.funding_public_keys, maxFundingKeys).isNone:
+    return ok(badRequest(T))
+  let text = renderFundRequest(request)
+  let args = LbgArgs(text: cstring(text), max_big: maxFundJson)
+  return await serveRead[T, typeof(T().arm_Ok)](
+    m, lbgWalletFund, args, mapFunded, callName = "wallet_fund_tx"
+  )
+
+proc submitted(
+    m: Node, id: uint64
+): Result[BlockchainSubmitSignedTransactionResponse, InvocationFailure] =
+  type T = BlockchainSubmitSignedTransactionResponse
+  var r: LbgResult
+  if lbgTake(id, addr r) != 1:
+    return ok(unavailableAs(T, codeNodeStopped, "the node is stopping"))
+  defer:
+    lbgRelease(addr r)
+  m.noteCall("submit_signed_transaction", float(r.call_ms))
+  if r.code != StatusOk:
+    let (code, reason) = m.refusal(r.toJobResult)
+    return ok(unavailableAs(T, code, reason))
+  ok(
+    T(
+      kind: BlockchainSubmitSignedTransactionResponseKind.Submitted,
+      arm_Submitted: typeof(T().arm_Submitted)(tx_hash: @(r.hash)),
+    )
+  )
+
+proc submit_signed_transaction(
+    m: Node, request: BlockchainSubmitSignedTransactionRequest, inv: Invocation
+): Future[Result[BlockchainSubmitSignedTransactionResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  ## Adds a signed transaction to the mempool. The same transaction again is
+  ## harmless, so it carries no `request_id` and has no record.
+  type T = BlockchainSubmitSignedTransactionResponse
+  if m.stopped:
+    return ok(unavailableAs(T, codeNodeStopped, "the node has stopped"))
+  if request.transaction.ops.len > maxOpsPerTx:
+    return ok(unavailableAs(T, codeBadRequest, "more than 255 operations"))
+  let text = renderTransaction(request.transaction)
+  let waited = await m.wait(lbgSubmitTx, LbgArgs(text: cstring(text)), lbgLong)
+  if waited.isErr:
+    if waited.error.code == ecNotReady:
+      return ok(unavailableAs(T, codeBusy, "the module is busy"))
+    return err(waited.error)
+  return m.submitted(waited.get)
+
+proc spend_status(
+    m: Node, request: BlockchainSpendStatusRequest, inv: Invocation
+): Future[Result[BlockchainSpendStatusResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  ## The record of one spend, by its id alone (§4.4). It reads the module's
+  ## table, never the library, so it answers after the node stopped too.
+  type
+    T = BlockchainSpendStatusResponse
+    K = BlockchainSpendStatusResponseKind
+
+  if request.request_id.len != requestIdLen:
+    return ok(unavailableAs(T, codeBadRequest, "the request id is not 16 bytes"))
+  let i = m.book.find(request.request_id)
+  if i < 0:
+    return ok(T(kind: K.Unknown))
+  let r = m.book.records[i]
+  case r.state
+  of ssRunning:
+    return ok(T(kind: K.Running))
+  of ssInterrupted:
+    return ok(T(kind: K.Interrupted))
+  of ssFailed:
+    return ok(T(kind: K.Failed, arm_Failed: typeof(T().arm_Failed)(code: r.code)))
+  of ssDone:
+    if r.included:
+      return ok(
+        T(
+          kind: K.Included,
+          arm_Included: typeof(T().arm_Included)(
+            tx_hash: r.hash, header_id: r.headerId, slot: r.slot
+          ),
+        )
+      )
+    case r.outcome
+    of soSubmitted, soNone:
+      return ok(
+        T(kind: K.Submitted, arm_Submitted: typeof(T().arm_Submitted)(tx_hash: r.hash))
+      )
+    of soWithdrawn:
+      return ok(
+        T(
+          kind: K.Withdrawn,
+          arm_Withdrawn: typeof(T().arm_Withdrawn)(
+            tx_hash: r.hash, unlocks_at_epoch: r.unlocksAtEpoch
+          ),
+        )
+      )
+    of soDeclared:
+      return ok(
+        T(
+          kind: K.Declared,
+          arm_Declared: typeof(T().arm_Declared)(declaration_id: r.hash),
+        )
+      )
 
 exportBlockchainModule(Node)

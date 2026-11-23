@@ -243,6 +243,16 @@ type
     a*, b*: array[32, uint8]
     n1*, n2*: uint64
     max_big*: uint64
+    has_c*: int32
+    c*: array[32, uint8]
+    list*: ptr uint8
+    nlist*: csize_t
+    list2*: ptr uint8
+    nlist2*: csize_t
+    blob*: ptr uint8
+    blob_len*: csize_t
+    data*: ptr uint8
+    data_len*: csize_t
 
   LbgResult* {.importc: "LbgResult", header: glueHeader, bycopy.} = object
     code*: int32
@@ -262,6 +272,8 @@ type
     nitems*: csize_t
     strs*: ptr UncheckedArray[char]
     strs_len*, nstrs*: csize_t
+    hash*: array[32, uint8]
+    call_ms*: cdouble
 
   LbgCounters* {.importc: "LbgCounters", header: glueHeader, bycopy.} = object
     jobs_made*, jobs_freed*, abandoned_freed*, queued_cancelled*: uint64
@@ -312,10 +324,24 @@ const
   lbgBlendStatus* = 29.cint
   lbgSubscribeLib* = 30.cint
   lbgPowStartMining* = 31.cint
+  # N-5.2's spends and the two calls beside them: the long worker's.
+  lbgTransfer* = 32.cint
+  lbgDeposit* = 33.cint
+  lbgDepositNotes* = 34.cint
+  lbgWalletFund* = 35.cint
+  lbgSubmitTx* = 36.cint
+  lbgLeaderClaim* = 37.cint
+  lbgPowClaim* = 38.cint
+  lbgBlendJoin* = 39.cint
+  lbgBlendWithdraw* = 40.cint
+  lbgWriteDurable* = 41.cint ## §4.4: the spend records, on the store worker
+  lbgMaxList* = 255 ## a spend's list bound
+  lbgMaxBlob* = 1024 ## a deposit's metadata bound
   # Worker classes (G471).
   lbgShort* = 0.cint
   lbgWatch* = 1.cint
   lbgLong* = 2.cint
+  lbgStore* = 3.cint
   # Event streams.
   lbgStreamBlocks* = 0.cint
   lbgStreamLib* = 1.cint
@@ -325,6 +351,7 @@ const
   lbgUnsupported* = -4'i32
   lbgTooLarge* = -5'i32
   lbgNoMemory* = -6'i32
+  lbgIoError* = -7'i32
   # [SPEC: the library's OperationStatusCode] NotFound.
   StatusNotFound* = 1'i32
   # The library's State.
@@ -357,6 +384,12 @@ proc lbgTake*(
 
 proc lbgCancel*(id: uint64) {.importc: "lbg_cancel", header: glueHeader, cdecl.}
 
+proc lbgCancelQueued*(
+  id: uint64
+): cint {.importc: "lbg_cancel_queued", header: glueHeader, cdecl.}
+
+proc lbgLongRoom*(): cint {.importc: "lbg_long_room", header: glueHeader, cdecl.}
+
 proc lbgSubmitWith*(
   kind, cls: cint, args: ptr LbgArgs
 ): uint64 {.importc: "lbg_submit_with", header: glueHeader, cdecl.}
@@ -383,6 +416,14 @@ when defined(lcnTestHooks):
   proc lbgTestConfigure*(
     networkSlowMs: uint32
   ) {.importc: "lbg_test_configure", header: glueHeader, cdecl.}
+
+  proc lbgTestLongSlow*(
+    longSlowMs: uint32
+  ) {.importc: "lbg_test_long_slow", header: glueHeader, cdecl.}
+
+  proc lbgTestWithdrawStub*(
+    txHash: ptr uint8, unlocksAtEpoch: uint32
+  ) {.importc: "lbg_test_withdraw_stub", header: glueHeader, cdecl.}
 
   proc lbgTestCapture*(
     dir: cstring

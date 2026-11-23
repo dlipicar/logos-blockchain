@@ -4,9 +4,10 @@
 ## (`network_slow_ms`, in the glue before the library's call); the counters
 ## are the glue's own, written at destroy by the test-hook build.
 
-import std/[os, strutils, times, typedthreads]
+import std/[os, strutils, sysrand, times, typedthreads]
 import unittest2
-import support/[fakeinvocation, lbtest]
+import ../generated/blockchain_module_types
+import support/[fakeinvocation, lbtest, spending]
 
 let module = loadModule(buildModule())
 armReportStub()
@@ -140,3 +141,25 @@ suite "T7 threads":
         fileExists(dir / "lcn-test-hooks.late"),
     )
     check readFile(dir / "lcn-test-hooks.late").strip == "take=-1 take_event=-1"
+
+  test "destroy with a long job running waits for it and abandons nothing (N-5.2)":
+    # §4.3: a spend is never abandoned. `long_slow_ms` holds the long worker
+    # in the glue before the library's call; destroy waits it out.
+    let dir = module.devnetStateDir("threads-long")
+    writeFile(dir / "lcn-test-hooks", "long_slow_ms=" & $slowMs & "\n")
+    var inst = module.start(dir, testConfig()).expect("a start")
+    let req = BlockchainBlendWithdrawRequest(request_id: urandom(16))
+    let fi = prepareFake(3, "blend_withdraw", encode(req).expect("a request"))
+    submit(inst.module.asyncApi, inst.ctx, fi)
+    sleep(300)
+    let ms = inst.stop()
+    echo "destroy with a long job running: ", ms.formatFloat(ffDecimal, 0), " ms"
+    check ms >= float(slowMs) - 500
+    check fi.settledIn(1_000)
+    check fi.exactlyOnce
+    clearFake(fi)
+    let report = readReport(dir)
+    echo "glue: ", report
+    check report.counter("abandoned") <= 1 # the watchdog's tick, if one was in flight
+    check report.counter("jobs_made") == report.counter("jobs_freed")
+    check spendReport(dir).callTimes("blend_withdraw").len == 1

@@ -70,7 +70,18 @@
       "class": "spend",
       "contract": "v2",
       "remote": "never",
-      "methods": [],
+      "methods": [
+        "blockchain.blend_join_as_core_node",
+        "blockchain.blend_withdraw",
+        "blockchain.channel_deposit",
+        "blockchain.channel_deposit_with_notes",
+        "blockchain.leader_claim",
+        "blockchain.pow_claim",
+        "blockchain.spend_status",
+        "blockchain.submit_signed_transaction",
+        "blockchain.transfer_funds",
+        "blockchain.wallet_fund_tx"
+      ],
       "events": []
     },
     {
