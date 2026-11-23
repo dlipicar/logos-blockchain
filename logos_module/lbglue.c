@@ -724,7 +724,7 @@ static int sync_dir_of(const char *path) {
   dir_of(dir, sizeof dir, path);
   int dfd = open(dir, O_RDONLY | O_CLOEXEC);
   if (dfd < 0) return errno;
-  int e = fsync(dfd) != 0 ? errno : 0;
+  int e = flush_fd(dfd) != 0 ? errno : 0;
   close(dfd);
   return e;
 }
@@ -942,7 +942,7 @@ static int remove_placed(LbgResult *r, const char *path, const struct stat *was)
     }
     off += (size_t)k;
   }
-  if (!e && fsync(fd) != 0) e = errno;
+  if (!e && flush_fd(fd) != 0) e = errno;
   close(fd);
   if (e) {
     snprintf(r->message, sizeof r->message, "the placed key's file is left: %s", strerror(e));
@@ -975,7 +975,7 @@ static void run_key(Job *j) {
   const char *ks = j->text, *title = j->text2;
   char tmp[4200];
   if (!ks || !title || (j->kind == LBG_ADD_PLACED_KEY && !j->text3) ||
-      snprintf(tmp, sizeof tmp, "%s.tmp-%ld", ks, (long)getpid()) >= (int)sizeof tmp) {
+      snprintf(tmp, sizeof tmp, "%s.tmp", ks) >= (int)sizeof tmp) {
     r->code = LBG_IO_ERROR;
     snprintf(r->message, sizeof r->message, "a key job's path is missing or too long");
     return;
@@ -1073,7 +1073,7 @@ static void run_key(Job *j) {
 #endif
   /* 5. Synced, read back, renamed over the keystore, the directory synced. */
   fd = open(tmp, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-  if (fd < 0 || fsync(fd) != 0) {
+  if (fd < 0 || flush_fd(fd) != 0) {
     e = errno;
     if (fd >= 0) close(fd);
     unlink(tmp);

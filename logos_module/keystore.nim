@@ -94,8 +94,9 @@ proc removeTree(path: string) =
   except OSError:
     discard
 
-const keystoreCopyPrefix* = keystoreName & ".tmp-"
-  ## a key method's copy of the keystore (lbglue.c's key jobs)
+const keystoreCopy* = keystoreName & ".tmp"
+  ## a key method's copy of the keystore (lbglue.c's key jobs): one name, as
+  ## `tmpOf`'s, since one key job runs at a time
 
 proc layOut*(stateDir: string): Result[void, string] =
   ## `node/`, `run/` and `prover/`, and no `.keygen-*` or keystore copy a
@@ -106,7 +107,7 @@ proc layOut*(stateDir: string): Result[void, string] =
       let name = path.extractFilename
       if kind == pcDir and name.startsWith(keygenPrefix):
         removeTree(path)
-      elif kind == pcFile and name.startsWith(keystoreCopyPrefix):
+      elif kind == pcFile and name == keystoreCopy:
         discard tryRemoveFile(path)
   except OSError as e:
     return err("cannot list the state directory: " & e.msg)

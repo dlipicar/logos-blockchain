@@ -126,7 +126,7 @@ proc stamp(path: string): (uint64, int64, int) =
 proc copiesIn(dir: string): seq[string] =
   ## The keystore copies a key method or a kill left.
   for kind, path in walkDir(dir):
-    if path.extractFilename.startsWith("keystore.yaml.tmp-"):
+    if path.extractFilename == "keystore.yaml.tmp":
       result.add path.extractFilename
 
 proc zkSecret(): string =
@@ -320,7 +320,7 @@ suite "T17 keys":
 
   test "[G473] the next start loads the added keys: the wallet holds both zk keys, a stale keystore copy is removed, and nothing answers key-not-loaded":
     discard inst.stop()
-    writeMode(dir / "keystore.yaml.tmp-99999", "stale", 0o600)
+    writeMode(dir / "keystore.yaml.tmp", "stale", 0o600)
     inst = started(dir)
     check copiesIn(dir).len == 0
     let known = inst.addresses()
@@ -347,7 +347,7 @@ suite "T17 keys":
         fileExists(dir / "lcn-test-hooks.key-paused") or not p.running,
     )
     check paused and p.running
-    let copy = dir / ("keystore.yaml.tmp-" & $p.processID)
+    let copy = dir / "keystore.yaml.tmp"
     check fileExists(copy)
     if fileExists(copy):
       check fileMode(copy) == 0o600

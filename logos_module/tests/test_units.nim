@@ -318,11 +318,11 @@ suite "keystore":
 
   test "layOut makes node/, run/ and prover/ 0700 and removes a crashed key generation and a key method's copy":
     createDir(dir / ".keygen-abcdef")
-    writeFile(dir / "keystore.yaml.tmp-4242", "a copy")
+    writeFile(dir / "keystore.yaml.tmp", "a copy")
     writeFile(dir / "keystore.yaml.other", "not a copy")
     check layOut(dir).isOk
     check not dirExists(dir / ".keygen-abcdef")
-    check not fileExists(dir / "keystore.yaml.tmp-4242")
+    check not fileExists(dir / "keystore.yaml.tmp")
     check fileExists(dir / "keystore.yaml.other")
     check proverLogPath(dir) == dir / "prover" / "MyLogFile.log"
     var st: Stat

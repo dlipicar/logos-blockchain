@@ -85,9 +85,10 @@ enum {
    * is done). `text`: the keystore; `text2`: the title; n1: the library's
    * KeyType (0 ed25519, 1 zk). The keystore's title is checked first
    * (LBG_KEY_TITLE_EXISTS). The keystore is then copied to a new
-   * `<text>.tmp-<pid>`, 0600 from its creation; the library changes the copy,
-   * which is synced, read back and renamed over the keystore, and the
-   * directory synced. `big`: the new keystore's `public_keys:` lines. No
+   * `<text>.tmp` (one name: one key job runs at a time), 0600 from its
+   * creation; the library changes the copy, which is synced, read back and
+   * renamed over the keystore, and the directory synced, each sync as
+   * LBG_WRITE_DURABLE's. `big`: the new keystore's `public_keys:` lines. No
    * secret leaves the job: a library refusal's `message` is the glue's own,
    * and every buffer that held the keystore or a key is erased. */
   LBG_GENERATE_KEY = 42, /* generate_key: `text`, the new key's id */

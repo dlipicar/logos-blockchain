@@ -93,8 +93,11 @@ stated below. This directory moves to the module's own repository unchanged
     (n5-2b: a full table encoded whole took p50 8.7 ms under refc on the
     Mac; the cache holds about the table's size once more, 175 KB at 1024
     records). One write runs at a time; a change made during it goes into
-    the next. A spend's answer waits
-    for its outcome's write. A record whose first write fails is dropped, so
+    the next. A spend waits for two writes to reach the medium, the
+    `running` record before the library is called and the outcome before the
+    answer, so it carries two writes' latency: each took p50 11–13 ms and
+    p95 15–22 ms on the Mac with F_FULLFSYNC (n5-2b's T15), p95 3–4 ms on
+    framework.lan. A record whose first write fails is dropped, so
     its id stays free in this process. If the outcome's write fails, the
     caller still gets the true outcome, and `spend_status` answers it while
     the process lives, but the file still says `running`: each processed
@@ -251,7 +254,7 @@ stated below. This directory moves to the module's own repository unchanged
     next start.
   - **The keystore is changed through a copy** [IMPL]. The library rewrites
     a keystore in place, with no sync and no mode of its own. The glue copies
-    the keystore to `keystore.yaml.tmp-<pid>` (0600 from its creation), has
+    the keystore to `keystore.yaml.tmp` (0600 from its creation), has
     the library change the copy, syncs it and renames it over the keystore,
     then syncs the directory: a kill leaves the old keystore or the new one,
     and `_init` removes a copy a kill left. One key method runs at a time; a
@@ -463,7 +466,7 @@ stated below. This directory moves to the module's own repository unchanged
 
 ```
 <state_dir>/keystore.yaml          0600; made at the first _init by the library; rewritten by the key methods only
-<state_dir>/keystore.yaml.tmp-<pid> 0600; a key method's copy, renamed over the keystore; one a kill left goes at _init
+<state_dir>/keystore.yaml.tmp      0600; a key method's copy, renamed over the keystore; one a kill left goes at _init
 <state_dir>/key-import             the operator's placed key, until add_placed_key takes it
 <state_dir>/node/                  the library's state (RocksDB and the rest)
 <state_dir>/run/user_config.yaml   0600; rewritten at every _init; no secret
