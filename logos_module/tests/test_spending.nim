@@ -333,14 +333,14 @@ suite "T15 spending":
 
   test "a record that cannot be written: refused before the library, the id free again":
     # The record's new file cannot be made: a directory holds its name
-    # (`spends.cbor.tmp-<pid>`; the node runs in this process). The store
+    # (`spends.cbor.tmp`, one name since n5-2b). The store
     # worker's write fails, the spend is refused `spend-record-failed` before
     # the library is called, and its id stays free: once the name is free,
     # the same id runs.
     let dir = module.devnetStateDir("unwritable")
     var inst = module.start(dir, testConfig()).expect("a start")
     check inst.waitOnline()
-    let blocker = spendsPath(dir) & ".tmp-" & $getCurrentProcessId()
+    let blocker = spendsPath(dir) & ".tmp"
     createDir(blocker)
     let id = rid()
     check inst.withdraw(id).unavailableCode == "spend-record-failed"
