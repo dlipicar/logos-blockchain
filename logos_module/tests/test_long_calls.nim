@@ -56,6 +56,18 @@ proc onDisk(dir: string, id: seq[byte]): string =
       return $r.state
   "no record"
 
+proc runningOnDisk(dir: string, id: seq[byte]): bool =
+  ## The record `running` on the medium, awaited rather than paused for: the
+  ## store worker's write takes a few ms, but longer while the medium is busy
+  ## (a sync behind the node's own writes; once past 300 ms in a flake
+  ## check). The hook holds the spend `slowMs` from that write on.
+  waitFor(
+    "the running record",
+    10.0,
+    proc(): bool =
+      onDisk(dir, id) == "ssRunning",
+  )
+
 suite "T16 long calls":
   test "the long worker: reads meanwhile, one spend at a time, busy, cancellation, destroy":
     let dir = module.devnetStateDir("long")
@@ -74,6 +86,7 @@ suite "T16 long calls":
     check inst.epochRoom(uint64(8 + slowMs div 1000)) # the hook holds it slowMs first
     let t1 =
       inst.invoke(0, "transfer_funds", transferReq(id1, w.stake, w.empty[0], 100))
+    check runningOnDisk(dir, id1)
     sleep(300)
     let r0 = epochTime()
     discard inst.cryptarchia()
@@ -153,6 +166,7 @@ suite "T16 long calls":
     check inst.epochRoom(uint64(8 + slowMs div 1000))
     let t2 =
       inst.invoke(3, "transfer_funds", transferReq(id2, w.stake, w.empty[0], 200))
+    check runningOnDisk(dir, id2)
     sleep(500)
     cancel(inst.module.asyncApi, inst.ctx, t2)
     check t2.endedCancelled
@@ -166,13 +180,16 @@ suite "T16 long calls":
     )
 
     # A queued spend, cancelled: removed, recorded `cancelled`, never spent.
+    let idLead = rid()
     let lead = inst.invoke(
-      4, "blend_withdraw", BlockchainBlendWithdrawRequest(request_id: rid())
+      4, "blend_withdraw", BlockchainBlendWithdrawRequest(request_id: idLead)
     )
+    check runningOnDisk(dir, idLead)
     sleep(300)
     let id3 = rid()
     let t3 =
       inst.invoke(5, "transfer_funds", transferReq(id3, w.stake, w.empty[1], 777))
+    check runningOnDisk(dir, id3)
     sleep(300)
     cancel(inst.module.asyncApi, inst.ctx, t3)
     check t3.endedCancelled
@@ -193,6 +210,7 @@ suite "T16 long calls":
     let id4 = rid()
     let t4 =
       inst.invoke(6, "transfer_funds", transferReq(id4, w.stake, w.empty[0], 300))
+    check runningOnDisk(dir, id4)
     sleep(300)
     let ms = inst.stop()
     echo "destroy with a spend running: ", ms.formatFloat(ffDecimal, 0), " ms"
