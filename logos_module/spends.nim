@@ -6,7 +6,10 @@
 ## with the outcome when the call returns, each time the whole table through
 ## a new file, an fsync, a rename and a directory fsync. The table here only
 ## changes in memory; the module writes it (`encodeBook`) on the glue's store
-## worker, since the writes passed §4.4's 5 ms on framework.lan, and `save`
+## worker, since the writes passed §4.4's 5 ms on framework.lan. The encoding
+## stays on the module thread, so it is incremental (n5-2b): each record keeps
+## its own encoded bytes, dropped at its every change, and only the records
+## changed since the last encoding are encoded again. `save`
 ## is the same write on the calling thread (`load`, and the module's fallback
 ## when the glue takes no job). A record found `running` when the records are
 ## loaded at `_init` was cut by the end of the process that ran it: it
@@ -58,10 +61,16 @@ type
     headerId*: seq[byte]
     slot*: uint64
     startedMs*, endedMs*: int64 ## wall clock, ms since 1970; 0 while running
+    enc: seq[byte]
+      ## [IMPL] (n5-2b) this record's encoding, cached; empty when it was not
+      ## encoded yet or changed since. Private, and every change is made in
+      ## this module, which drops it.
 
   SpendBook* = object
     path*: string
-    records*: seq[SpendRecord] ## oldest first
+    recs: seq[SpendRecord]
+      ## oldest first; read through `records`, changed only by the procs
+      ## below, each of which drops a changed record's cached bytes
     keepMs*: int64
     cap*: int
     writes*: int
@@ -144,13 +153,49 @@ func toCborValue(r: SpendRecord): CborValue =
       e.add (cbor("slot"), cbor(r.slot))
   cborMap(e)
 
-func encodeBook*(b: SpendBook): seq[byte] =
-  var items = newSeqOfCap[CborValue](b.records.len)
-  for r in b.records:
+func records*(b: SpendBook): lent seq[SpendRecord] =
+  ## The table, read only: a change goes through this module's procs.
+  b.recs
+
+func fullEncode*(b: SpendBook): seq[byte] =
+  ## The table encoded whole from its values, as before n5-2b: what
+  ## `encodeBook` equals byte for byte (test_units).
+  var items = newSeqOfCap[CborValue](b.recs.len)
+  for r in b.recs:
     items.add r.toCborValue
   encodeCbor(
     cborMap((cbor("format"), cbor(spendsFormat)), (cbor("records"), cborArray(items)))
   )
+
+func encodeBook*(b: var SpendBook): seq[byte] =
+  ## [IMPL] (n5-2b) The table from its records' cached encodings, a record
+  ## encoded again only when it changed since. The same bytes as `fullEncode`:
+  ## deterministic CBOR encodes a nested value as it encodes it alone, and the
+  ## map's two keys sort `format` before `records` (0x66 before 0x67), so the
+  ## map's head, `format` and the `records` key come first, then the array's
+  ## head and its items in order. Encoding cannot fail (a duplicate map key is
+  ## a Defect, and these maps have none): the cache only ever gains a record's
+  ## bytes, and the file is written from what is returned.
+  var size = 0
+  for r in b.recs.mitems:
+    if r.enc.len == 0:
+      r.enc = encodeCbor(r.toCborValue)
+    size += r.enc.len
+  var head: seq[byte]
+  writeHead(head, 5, 2)
+  encodeCbor(cbor("format"), head)
+  encodeCbor(cbor(spendsFormat), head)
+  encodeCbor(cbor("records"), head)
+  writeHead(head, 4, uint64(b.recs.len))
+  result = newSeqOfCap[byte](head.len + size)
+  result.add head
+  for r in b.recs:
+    result.add r.enc
+
+func cachedBytes*(b: SpendBook): int =
+  ## The cache's payload: the records' encodings it holds.
+  for r in b.recs:
+    result += r.enc.len
 
 type R[T] = Result[T, string]
 
@@ -270,6 +315,12 @@ proc load*(stateDir: string, keepMs = spendKeepMs.int64): R[(SpendBook, int)] =
   ## The records, and how many were `running`: those are `interrupted` now,
   ## and the file is written again when there were any.
   var b = SpendBook(path: spendsPath(stateDir), keepMs: keepMs, cap: spendCap)
+  # A write a kill cut leaves its new file; the records are the old file's.
+  let tmp = tmpOf(b.path)
+  try:
+    removeFile(tmp)
+  except OSError as e:
+    return err("cannot remove " & tmp & ": " & e.msg)
   if not fileExists(b.path):
     return ok((b, 0))
   let text =
@@ -280,11 +331,12 @@ proc load*(stateDir: string, keepMs = spendKeepMs.int64): R[(SpendBook, int)] =
   let rs = decodeBook(text.toOpenArrayByte(0, text.high))
   if rs.isErr:
     return err(b.path & " cannot be read: " & rs.error)
-  b.records = rs.get
+  b.recs = rs.get
   var cut = 0
-  for r in b.records.mitems:
+  for r in b.recs.mitems:
     if r.state == ssRunning:
       r.state = ssInterrupted
+      r.enc = @[]
       inc cut
   if cut > 0:
     ?b.save()
@@ -293,7 +345,7 @@ proc load*(stateDir: string, keepMs = spendKeepMs.int64): R[(SpendBook, int)] =
 # The table -----------------------------------------------------------------------
 
 func find*(b: SpendBook, id: openArray[byte]): int =
-  for i, r in b.records:
+  for i, r in b.recs:
     if r.id == @id:
       return i
   -1
@@ -305,7 +357,7 @@ func lookup*(b: SpendBook, id, digest: openArray[byte]): (Lookup, int) =
   let i = b.find(id)
   if i < 0:
     return (lkNone, -1)
-  let r = b.records[i]
+  let r = b.recs[i]
   if r.digest != @digest:
     return (lkReused, i)
   case r.state
@@ -319,37 +371,38 @@ func lookup*(b: SpendBook, id, digest: openArray[byte]): (Lookup, int) =
 func evictable(b: SpendBook, now: int64): int =
   ## The oldest finished record older than the minimum, or -1. A running
   ## record is never evicted, and an interrupted one never either.
-  for i, r in b.records:
+  for i, r in b.recs:
     if r.state in {ssFailed, ssDone} and now - r.endedMs >= b.keepMs:
       return i
   -1
 
 func hasRoom*(b: SpendBook, now: int64): bool =
-  b.records.len < b.cap or b.evictable(now) >= 0
+  b.recs.len < b.cap or b.evictable(now) >= 0
 
 proc begin*(b: var SpendBook, id, digest: openArray[byte]): Result[void, string] =
   ## The record, `running`, to be written before the library is called. The
   ## caller checked `hasRoom` and that the id is new.
   let now = nowMs()
-  if b.records.len >= b.cap:
+  if b.recs.len >= b.cap:
     let i = b.evictable(now)
     if i < 0:
       return err("the record table is full")
-    b.records.delete(i)
-  b.records.add SpendRecord(id: @id, digest: @digest, state: ssRunning, startedMs: now)
+    b.recs.delete(i)
+  b.recs.add SpendRecord(id: @id, digest: @digest, state: ssRunning, startedMs: now)
   ok()
 
 proc drop*(b: var SpendBook, id: openArray[byte]) =
-  ## A record whose spend never started and whose `running` write failed:
-  ## nothing was spent, so the id is free again.
+  ## A record whose spend never started (its `running` write failed, or the
+  ## glue queued no job): nothing was spent, so the id is free again.
   let i = b.find(id)
   if i >= 0:
-    b.records.delete(i)
+    b.recs.delete(i)
 
 proc finishFailed*(b: var SpendBook, i: int, code: string) =
-  b.records[i].state = ssFailed
-  b.records[i].code = code
-  b.records[i].endedMs = nowMs()
+  b.recs[i].state = ssFailed
+  b.recs[i].code = code
+  b.recs[i].endedMs = nowMs()
+  b.recs[i].enc = @[]
 
 proc finishDone*(
     b: var SpendBook,
@@ -358,11 +411,12 @@ proc finishDone*(
     hash: openArray[byte],
     unlocksAtEpoch = 0'u32,
 ) =
-  b.records[i].state = ssDone
-  b.records[i].outcome = outcome
-  b.records[i].hash = @hash
-  b.records[i].unlocksAtEpoch = unlocksAtEpoch
-  b.records[i].endedMs = nowMs()
+  b.recs[i].state = ssDone
+  b.recs[i].outcome = outcome
+  b.recs[i].hash = @hash
+  b.recs[i].unlocksAtEpoch = unlocksAtEpoch
+  b.recs[i].endedMs = nowMs()
+  b.recs[i].enc = @[]
 
 func awaitingBlock*(r: SpendRecord): bool =
   ## A transaction the next processed blocks may carry.
@@ -373,11 +427,24 @@ proc markIncluded*(
 ): bool =
   ## `included` for each record waiting on `hash`; whether any changed. The
   ## caller saves.
-  for r in b.records.mitems:
+  for r in b.recs.mitems:
     if r.awaitingBlock and r.hash == @hash:
       r.included = true
       r.headerId = @headerId
       r.slot = slot
+      r.enc = @[]
       result = true
+
+proc addRecord*(b: var SpendBook, r: SpendRecord) =
+  ## A record appended as it is (tests); any cached bytes it carries go.
+  var r = r
+  r.enc = @[]
+  b.recs.add r
+
+proc replaceRecord*(b: var SpendBook, i: int, r: SpendRecord) =
+  ## Record `i` replaced (tests); any cached bytes it carries go.
+  var r = r
+  r.enc = @[]
+  b.recs[i] = r
 
 {.pop.}

@@ -2,8 +2,11 @@
 ## every long job sleep first (`long_slow_ms`, in the glue before the
 ## library's call), so a spend is running, or queued behind one, for as long
 ## as a case needs. Reads answer meanwhile; spends run one at a time; a full
-## queue is `busy`; a cancelled spend is never abandoned; destroy waits for
-## the running one, and its outcome survives the restart.
+## queue is `busy`, counting the spends that wait for their first write, and
+## leaves no record; a cancelled spend is never abandoned; destroy waits for
+## the running one, and its outcome survives the restart. Last, an outcome
+## the store worker cannot write (n5-2b): the caller gets it, and the next
+## processed block writes the table again.
 
 import std/[os, strutils, times]
 import unittest2
@@ -108,19 +111,42 @@ suite "T16 long calls":
     clearFake(w1)
     clearFake(w2)
 
-    # One running and eight queued: the next is `busy`, with no record.
-    var held: seq[ptr FakeInvocation]
-    for k in 0 ..< 9:
-      held.add inst.invoke(
-        10 + k, "blend_withdraw", BlockchainBlendWithdrawRequest(request_id: rid())
+    # A burst of twelve at once, before any `running` record is written: the
+    # queue's room counts the spends awaiting that write, so eight or nine
+    # get in (one may be running by the last check) and the rest are `busy`
+    # with no record. None is refused at the glue's submit: each one let in
+    # runs (blend_withdraw: `library-error`, ISSUES.md 217).
+    var held: seq[(seq[byte], ptr FakeInvocation)]
+    for k in 0 ..< 12:
+      let id = rid()
+      held.add (
+        id,
+        inst.invoke(
+          10 + k, "blend_withdraw", BlockchainBlendWithdrawRequest(request_id: id)
+        ),
       )
-    sleep(300)
-    let idBusy = rid()
-    check inst.withdraw(idBusy).unavailableCode == "busy"
-    check inst.statusKind(idBusy) == K.Unknown
-    for fi in held:
+    var ran, busy: seq[seq[byte]]
+    for (id, fi) in held:
       check fi.answered(10 * slowMs + 10_000)
+      let a = BlockchainBlendWithdrawResponse.decode(fi.responseOf).expect("a response")
       clearFake(fi)
+      if a.unavailableCode == "busy":
+        busy.add id
+      else:
+        check a.unavailableCode == "library-error"
+        ran.add id
+    echo "a burst of twelve: ", ran.len, " ran, ", busy.len, " busy"
+    check ran.len in 8 .. 9 and ran.len + busy.len == 12
+    for id in busy:
+      check inst.statusKind(id) == K.Unknown
+    for id in ran:
+      let s = inst.status(id)
+      check s.kind == K.Failed
+      if s.kind == K.Failed:
+        check s.arm_Failed.code == "library-error"
+    # A `busy` id is free: it runs now.
+    if busy.len > 0:
+      check inst.withdraw(busy[0]).unavailableCode == "library-error"
 
     # A running spend, cancelled: CANCELLED now, and the spend still happens.
     let id2 = rid()
@@ -177,4 +203,69 @@ suite "T16 long calls":
     var inst2 = module.start(dir, cfg).expect("a second start")
     check inst2.statusKind(id4) in {K.Submitted, K.Included}
     check inst2.statusKind(id2) in {K.Submitted, K.Included}
+    discard inst2.stop()
+
+  test "an outcome that cannot be written: the caller gets it, a later block writes it":
+    # The `running` record is written; then a directory holds the new file's
+    # name (`spends.cbor.tmp`), so the outcome's write fails. The caller gets
+    # the outcome, the table answers it, and the file says `running` until a
+    # processed block's write succeeds. A second spend whose outcome is never
+    # written reads `interrupted` after a restart.
+    let dir = module.devnetStateDir("unwritten")
+    writeFile(dir / "lcn-test-hooks", "long_slow_ms=" & $slowMs & "\n")
+    let cfg = shortConfig()
+    var inst = module.start(dir, cfg).expect("a start")
+    check inst.waitOnline()
+    let blocker = spendsPath(dir) & ".tmp"
+
+    template outcomeUnwritten(slot: int, id: seq[byte]) =
+      let fi = inst.invoke(
+        slot, "blend_withdraw", BlockchainBlendWithdrawRequest(request_id: id)
+      )
+      check waitFor(
+        "the running record",
+        10.0,
+        proc(): bool =
+          onDisk(dir, id) == "ssRunning",
+      )
+      createDir(blocker)
+      check fi.answered(slowMs + 10_000)
+      let a = BlockchainBlendWithdrawResponse.decode(fi.responseOf).expect("a response")
+      check a.unavailableCode == "library-error"
+      clearFake(fi)
+      let s = inst.status(id)
+      check s.kind == K.Failed
+      if s.kind == K.Failed:
+        check s.arm_Failed.code == "library-error"
+      check onDisk(dir, id) == "ssRunning"
+
+    let id1 = rid()
+    outcomeUnwritten(0, id1)
+    # Behind while the name is held, whatever blocks come.
+    let tip = inst.tipSlot()
+    check waitFor(
+      "a block",
+      60.0,
+      proc(): bool =
+        inst.tipSlot() > tip,
+    )
+    sleep(500)
+    check onDisk(dir, id1) == "ssRunning"
+    removeDir(blocker)
+    check waitFor(
+      "the next block's write",
+      60.0,
+      proc(): bool =
+        onDisk(dir, id1) == "ssFailed",
+    )
+
+    let id2 = rid()
+    outcomeUnwritten(1, id2)
+    discard inst.stop()
+    check onDisk(dir, id2) == "ssRunning"
+    removeDir(blocker)
+    removeFile(dir / "lcn-test-hooks")
+    var inst2 = module.start(dir, cfg).expect("a second start")
+    check inst2.statusKind(id2) == K.Interrupted
+    check inst2.statusKind(id1) == K.Failed
     discard inst2.stop()

@@ -34,6 +34,17 @@ proc cRename(src, dst: cstring): cint {.importc: "rename", header: "<stdio.h>".}
   ## rename(2): atomic on one file system.
 
 var cNoFollow {.importc: "O_NOFOLLOW", header: "<fcntl.h>".}: cint ## std/posix lacks it
+when defined(macosx):
+  var cFullFsync {.importc: "F_FULLFSYNC", header: "<fcntl.h>".}: cint
+
+proc flushFd*(fd: cint): cint =
+  ## [IMPL] To the medium, not only to the drive (core's durable.nim
+  ## `flushFd`): on Darwin fsync stops at the drive's cache, and F_FULLFSYNC
+  ## goes on; a file system that refuses it gets fsync, the best there is.
+  when defined(macosx):
+    if posix.fcntl(fd, cFullFsync) == 0:
+      return 0
+  posix.fsync(fd)
 
 func keystorePath*(stateDir: string): string =
   stateDir / keystoreName
@@ -135,10 +146,16 @@ proc configVersion*(keygenDir: string): Result[string, string] =
       return ok(v)
   err("the library's user configuration names no version")
 
+func tmpOf*(path: string): string =
+  ## [IMPL] The new file a write goes through: one name, as core's, since
+  ## each file has one writer at a time. A leftover is replaced by the next
+  ## write; `spends.cbor`'s goes at `_init` (spends.nim `load`).
+  path & ".tmp"
+
 proc writePrivate*(path, contents: string): Result[void, string] =
   ## `contents` at `path`, 0600 from its creation, through a new file renamed
   ## over the old one.
-  let tmp = path & ".tmp-" & $getCurrentProcessId()
+  let tmp = tmpOf(path)
   discard posix.unlink(cstring(tmp))
   let fd = posix.open(cstring(tmp), O_WRONLY or O_CREAT or O_EXCL or O_CLOEXEC, 0o600)
   if fd < 0:
@@ -152,7 +169,7 @@ proc writePrivate*(path, contents: string): Result[void, string] =
       discard posix.unlink(cstring(tmp))
       return err(e)
     off += n
-  if posix.fsync(fd) != 0 or posix.close(fd) != 0:
+  if flushFd(fd) != 0 or posix.close(fd) != 0:
     discard posix.unlink(cstring(tmp))
     return err(osError("cannot finish " & tmp))
   if cRename(cstring(tmp), cstring(path)) != 0:
@@ -168,7 +185,7 @@ proc writeDurable*(path, contents: string): Result[void, string] =
   let fd = posix.open(cstring(if dir.len > 0: dir else: "."), O_RDONLY or O_CLOEXEC)
   if fd < 0:
     return err(osError("cannot open " & dir))
-  let synced = posix.fsync(fd) == 0
+  let synced = flushFd(fd) == 0
   let e = (if synced: "" else: osError("cannot sync " & dir))
   discard posix.close(fd)
   if not synced:
