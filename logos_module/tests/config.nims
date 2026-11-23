@@ -8,6 +8,13 @@
 # `-d:lbmLib=<dir>` names the static library's output (lib/, include/).
 import std/strutils
 
+proc packageOf(l: string): string =
+  ## A nimble.paths line's package: `--path:".../pkgs2/<name>-<version>-<checksum>"`
+  ## gives `<name>`, any other line "".
+  let dir = l["--path:".len .. ^1].strip(chars = {'"'}).strip(leading = false, chars = {'/'})
+  let parts = dir.rsplit('/', 1)[^1].rsplit('-', 2)
+  if parts.len == 3: parts[0] else: ""
+
 --noNimblePath
 let core = getEnv("LCN_CORE")
 if core.len > 0 and not fileExists(thisDir() & "/../nimble.paths"):
@@ -30,3 +37,23 @@ switch("path", thisDir())
 if core.len > 0:
   switch("path", core & "/src")
   switch("path", core & "/tests")
+  # [IMPL] N-5.4: with the SDK installed, core's own dependencies that the
+  # module does not have, from the checkout's nimble.paths. Since core 10cc598
+  # (5-3b-2) core's `daemon/config` reaches the Package Manager's resolver and
+  # `package/lgx`, which import zlib. A package the module's nimble.paths names
+  # keeps the module's copy; without the SDK installed, the lines above add
+  # them all.
+  let own = thisDir() & "/../nimble.paths"
+  let paths = getEnv("LCN_NIMBLE_PATHS", core & "/nimble.paths")
+  if fileExists(own) and fileExists(paths):
+    var have: seq[string]
+    for line in readFile(own).splitLines:
+      let l = line.strip
+      if l.startsWith("--path:"):
+        have.add packageOf(l)
+    for line in readFile(paths).splitLines:
+      let l = line.strip
+      if l.startsWith("--path:"):
+        let name = packageOf(l)
+        if name.len > 0 and name notin have:
+          switch("path", l["--path:".len .. ^1].strip(chars = {'"'}))
