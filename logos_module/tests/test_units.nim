@@ -10,7 +10,10 @@
 ## title rule and the keystore's `public_keys:` lines.
 
 import
-  std/[algorithm, monotimes, os, osproc, posix, random, sequtils, sets, strutils, times]
+  std/[
+    algorithm, exitprocs, monotimes, os, osproc, posix, random, sequtils, sets,
+    strutils, times,
+  ]
 import unittest2
 import logos_sdk/testing/lockcheck
 import logos_sdk/cbor
@@ -23,6 +26,18 @@ import ../generated/blockchain_module_types
 import ../fixtures/flatten
 import ../generated/blockchain_module_configuration_types
 import ./support/[loopback, synthetic]
+
+# [IMPL] The run's own directory under TMPDIR: every case's files go in it, and
+# it goes when the run ends, with whatever a case left (two never removed
+# theirs, and a case that raises skips its own removal).
+let unitsTmp = getTempDir() / ("lbm-units-" & $getCurrentProcessId())
+addExitProc(
+  proc() =
+    try:
+      removeDir(unitsTmp)
+    except OSError:
+      discard
+)
 
 func cfg(): BlockchainConfigRoot =
   ## Static NAT on loopback, as every suite's configuration (loopback.nim).
@@ -310,7 +325,7 @@ suite "events":
 
 suite "keystore":
   setup:
-    let dir = getTempDir() / ("lbm-units-" & $getCurrentProcessId())
+    let dir = unitsTmp / "keystore"
     removeDir(dir)
     createDir(dir)
   teardown:
@@ -453,7 +468,7 @@ suite "the deployment with sha256 set (G441)":
     refusedFor("a: 1\x00\n", "a NUL byte")
 
   test "the size bound, on the descriptor read":
-    let dir = getTempDir() / ("lbm-units-" & $getCurrentProcessId())
+    let dir = unitsTmp / "deployment"
     createDir(dir)
     let f = dir / "deployment.yaml"
     writeFile(f, "a".repeat(16))
@@ -868,7 +883,7 @@ suite "spend records (N-5.2)":
     SpendBook(path: spendsPath(dir), cap: cap, keepMs: keep)
 
   proc tmpDir(name: string): string =
-    result = getTempDir() / ("lbm-units-" & name & "-" & $getCurrentProcessId())
+    result = unitsTmp / name
     removeDir(result)
     createDir(result)
 
