@@ -9,7 +9,8 @@
 ## `submit_signed_transaction`, read back by `jreads`; N-5.3's (§4.5): the
 ## title rule and the keystore's `public_keys:` lines.
 
-import std/[algorithm, os, osproc, posix, sequtils, sets, strutils]
+import
+  std/[algorithm, monotimes, os, osproc, posix, random, sequtils, sets, strutils, times]
 import unittest2
 import logos_sdk/testing/lockcheck
 import logos_sdk/cbor
@@ -346,6 +347,11 @@ suite "keystore":
     var st: Stat
     check posix.stat(cstring(p), st) == 0
     check (int(st.st_mode) and 0o777) == 0o600
+    # One new-file name (n5-2b): a leftover is replaced, and none stays.
+    check tmpOf(p) == p & ".tmp"
+    writeFile(tmpOf(p), "left by a kill")
+    check writeDurable(p, "three").isOk
+    check readFile(p) == "three" and not fileExists(tmpOf(p))
 
   test "installKeystore refuses to replace a keystore":
     let kg = makeKeygenDir(dir).get
@@ -935,6 +941,11 @@ suite "spend records (N-5.2)":
     check r.headerId == newSeqWith(32, 9'u8) and r.slot == 42
     # The interrupted one was written back: a second load finds nothing running.
     check load(d).get[1] == 0
+    # A new file a kill left is removed at load, and the records are the
+    # old file's.
+    writeFile(spendsPath(d) & ".tmp", "a cut write")
+    check load(d).get[0].records.len == 2
+    check not fileExists(spendsPath(d) & ".tmp")
     removeDir(d)
 
   test "a file that cannot be read fails closed":
@@ -966,15 +977,158 @@ suite "spend records (N-5.2)":
     check b.begin(rid(4), dg).isErr
     check b.records.len == 3
     # Older than the minimum: the oldest finished one goes.
-    b.records[0].endedMs = nowMs() - 61_000
+    var old = b.records[0]
+    old.endedMs = nowMs() - 61_000
+    b.replaceRecord(0, old)
     check b.hasRoom(nowMs())
     check b.begin(rid(4), dg).isOk
     check b.find(rid(1)) < 0 and b.find(rid(4)) >= 0
     # Running and interrupted records are never evicted.
-    b.records[0].state = ssInterrupted
-    b.records[0].endedMs = 0
+    var cut = b.records[0]
+    cut.state = ssInterrupted
+    cut.endedMs = 0
+    b.replaceRecord(0, cut)
     check not b.hasRoom(nowMs() + 10 * spendKeepMs)
     removeDir(d)
+
+  proc fullRecord(i: int): SpendRecord =
+    ## A record with every member set: the largest a record encodes.
+    result = SpendRecord(
+      id: newSeqWith(requestIdLen, byte(i and 0xff)),
+      digest: newSeqWith(32, byte(i mod 251)),
+      state: ssDone,
+      outcome: soWithdrawn,
+      hash: newSeqWith(32, byte(i mod 241)),
+      unlocksAtEpoch: uint32(1_000_000 + i),
+      included: true,
+      headerId: newSeqWith(32, byte(i mod 239)),
+      slot: uint64(10_000_000 + i),
+      startedMs: nowMs(),
+      endedMs: nowMs(),
+    )
+    result.id[0] = byte((i shr 8) and 0xff)
+    result.id[1] = byte((i shr 16) and 0xff)
+    if i mod 2 == 1:
+      result.state = ssFailed
+      result.outcome = soNone
+      result.code = "insufficient-funds-x" # as long as any code the module records
+
+  proc msSince(t0: MonoTime): float =
+    float((getMonoTime() - t0).inNanoseconds) / 1e6
+
+  func figures(l: seq[float]): string =
+    var s = l
+    s.sort()
+    "p50 " & s[s.len div 2].formatFloat(ffDecimal, 3) & " p95 " &
+      s[s.len * 95 div 100].formatFloat(ffDecimal, 3) & " max " &
+      s[^1].formatFloat(ffDecimal, 3)
+
+  test "the incremental encoding is the full encoding, byte for byte, through random changes (n5-2b)":
+    # Inserts (with the oldest finished record evicted at a full table),
+    # outcomes, inclusions, removals and replacements, at random from a fixed
+    # seed; after each, the table from the cached parts against a fresh full
+    # encoding. First while the table grows from empty, then at 1,024.
+    var rng = initRand(20261122)
+    var b = book(tmpDir("incremental"), keep = 0)
+    var next = 0
+    proc newId(): seq[byte] =
+      inc next
+      result = newSeqWith(requestIdLen, 0'u8)
+      for k in 0 ..< 4:
+        result[k] = byte((next shr (8 * k)) and 0xff)
+
+    proc change(b: var SpendBook) =
+      let n = b.records.len
+      let op = (if n == 0: 0 else: rng.rand(5))
+      case op
+      of 0:
+        discard b.begin(newId(), newSeqWith(32, byte(rng.rand(255))))
+      of 1:
+        b.finishFailed(rng.rand(n - 1), "code-" & $rng.rand(1_000_000))
+      of 2:
+        let outcome = [soSubmitted, soWithdrawn, soDeclared][rng.rand(2)]
+        b.finishDone(
+          rng.rand(n - 1),
+          outcome,
+          newSeqWith(32, byte(rng.rand(255))),
+          uint32(rng.rand(100_000)),
+        )
+      of 3:
+        let r = b.records[rng.rand(n - 1)]
+        if r.awaitingBlock:
+          discard b.markIncluded(
+            r.hash, newSeqWith(32, byte(rng.rand(255))), uint64(rng.rand(1 shl 40))
+          )
+      of 4:
+        b.drop(b.records[rng.rand(n - 1)].id)
+      else:
+        b.replaceRecord(rng.rand(n - 1), fullRecord(rng.rand(1 shl 20)))
+
+    var checked = 0
+    for k in 0 ..< 300:
+      b.change()
+      check b.encodeBook() == b.fullEncode()
+      inc checked
+    while b.records.len < spendCap:
+      check b.begin(newId(), newSeqWith(32, 7'u8)).isOk
+    check b.encodeBook() == b.fullEncode()
+    for k in 0 ..< 300:
+      b.change()
+      if b.records.len < spendCap:
+        discard b.begin(newId(), newSeqWith(32, 9'u8))
+      let parts = b.encodeBook()
+      check parts == b.fullEncode()
+      check decodeBook(parts).get.len == b.records.len
+      inc checked
+    echo "incremental against full encodings: ",
+      checked, " compared, ", b.records.len, " records at the end"
+
+  test "a full table's encoding, timed (n5-2b: what stays on the module thread)":
+    # [IMPL] §4.4's 5 ms rule for the module thread, where the table is
+    # encoded twice a spend (the `running` record, then the outcome): 1,024
+    # records with every member set, the largest the table holds. Figures,
+    # not bounds: those sent to planning come from framework.lan under refc.
+    # `fullEncode` is the encoding before n5-2b, `encodeBook` the one now.
+    var b = book(tmpDir("encode"), keep = 0)
+    for i in 0 ..< spendCap:
+      b.addRecord(fullRecord(i))
+    var full: seq[float]
+    var size = 0
+    for k in 0 ..< 100:
+      let t0 = getMonoTime()
+      size = b.fullEncode().len
+      full.add msSince(t0)
+    discard b.encodeBook() # every record's bytes cached
+    let cache = b.cachedBytes
+    # One spend at a full table: its record begins (the oldest finished one
+    # goes) and is encoded, then ends and is encoded again.
+    var one, spend, spendAll: seq[float]
+    for k in 0 ..< 200:
+      var id = newSeqWith(requestIdLen, 0xee'u8)
+      id[0] = byte(k and 0xff)
+      id[1] = byte(k shr 8)
+      let t0 = getMonoTime()
+      check b.begin(id, newSeqWith(32, 3'u8)).isOk
+      let t1 = getMonoTime()
+      check b.encodeBook().len > 0
+      let e1 = msSince(t1)
+      b.finishDone(b.find(id), soWithdrawn, newSeqWith(32, 4'u8), 9)
+      let t2 = getMonoTime()
+      check b.encodeBook().len > 0
+      let e2 = msSince(t2)
+      spendAll.add msSince(t0)
+      one.add e1
+      one.add e2
+      spend.add e1 + e2
+    echo "a full table (", spendCap, " records, ", size, " bytes), ms:"
+    echo "  full encoding, per encode: ", full.figures
+    echo "  incremental, per encode: ", one.figures
+    echo "  incremental, per spend (both encodes): ", spend.figures
+    echo "  per spend with the table's own changes: ", spendAll.figures
+    echo "  the cache: ",
+      cache, " bytes of record encodings in ", spendCap, " records (the table's ", size,
+      ")"
+    check b.encodeBook() == b.fullEncode()
 
   test "the wallet's refusal texts are the library's":
     const moduleDir = currentSourcePath().parentDir.parentDir

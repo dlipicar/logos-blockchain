@@ -78,8 +78,9 @@ stated below. This directory moves to the module's own repository unchanged
   - **The request id.** Every S method but `submit_signed_transaction` takes
     `request_id`, 16 bytes the caller draws at random (a counter that restarts
     would reuse one); the module never makes one. Before the library is
-    called the module writes the spend's record to `<state_dir>/spends.cbor`,
-    the file and its directory synced, under the id and the request's digest:
+    called the module writes the spend's record to `<state_dir>/spends.cbor`
+    through `spends.cbor.tmp`, the file and its directory synced (on macOS
+    with F_FULLFSYNC, to the medium), under the id and the request's digest:
     BLAKE3 over the method's name, a zero byte and the request's
     deterministic CBOR without `request_id`. A reused id with another request
     or another method answers `request-id-reused`; with the same one, a
@@ -87,10 +88,18 @@ stated below. This directory moves to the module's own repository unchanged
     `request-interrupted`, and a finished one its recorded answer again, with
     no second spend. The writes run on the glue's store worker (§4.4's rule:
     on framework.lan they took p95 6.16 ms and up to 12.69, over its 5 ms),
-    and only the encoding stays on the module thread. One write runs at a
-    time; a change made during it goes into the next. A spend's answer waits
+    and only the encoding stays on the module thread, incremental: each
+    record keeps its encoded bytes and only a changed one is encoded again
+    (n5-2b: a full table encoded whole took p50 8.7 ms under refc on the
+    Mac; the cache holds about the table's size once more, 175 KB at 1024
+    records). One write runs at a time; a change made during it goes into
+    the next. A spend's answer waits
     for its outcome's write. A record whose first write fails is dropped, so
-    its id stays free.
+    its id stays free in this process. If the outcome's write fails, the
+    caller still gets the true outcome, and `spend_status` answers it while
+    the process lives, but the file still says `running`: each processed
+    block writes the whole table again until a write succeeds. A restart
+    before that reads the spend `interrupted`: look at the chain.
   - **`spend_status`** answers `unknown` (no record), `running`,
     `interrupted` (the process that ran it ended first: the outcome is
     unknown, so look at the chain), `failed` with its code (nothing was
@@ -111,23 +120,28 @@ stated below. This directory moves to the module's own repository unchanged
     new spend answers `busy`. An interrupted record is never dropped. An
     unreadable `spends.cbor` fails `_init`: the module will not spend without
     knowing what it spent.
-  - **One at a time, never abandoned.** Spends run one after another on the
-    long worker (8 queued at most; more answer `busy`), and reads never wait
-    for them. A cancelled spend answers CANCELLED at once: queued, it is
-    removed and recorded `cancelled`; running, it completes and
-    `spend_status` has its outcome. `_destroy` starts no new spend, records
-    the queued ones `cancelled` and waits for the running one. A kill during
-    a spend leaves its record `running`, which the next `_init` turns into
-    `interrupted`. `_destroy` also waits for the records' writes.
+  - **One at a time, never abandoned.** Spends run one after another on the long
+    worker (8 queued at most, counting the spends still writing their first
+    record; more answer `busy`, with no record, so the id stays free), and reads
+    never wait for them. A cancelled spend answers CANCELLED at once: queued, it
+    is removed and recorded `cancelled`; running, it completes and
+    `spend_status` has its outcome. `_destroy` starts no new spend, records the
+    queued ones `cancelled` and waits for the running one. A kill during a spend
+    leaves its record `running`, which the next `_init` turns into
+    `interrupted`. `_destroy` also waits for the records' writes. It has no
+    timeout of its own (a write inside a sync cannot be cut short): the
+    Runtime's bound applies.
   - **Codes:** `spend-refused` (the wallet cannot fund it, its "not enough
     funds" texts, which include notes held by a spend not yet in a block),
-    `channel-unknown` (a deposit into a channel the node does not hold,
-    refused before the library is called: a guard, not a guarantee),
-    `no-rewards` (`pow_claim` with nothing to claim), `cancelled`, `busy`,
-    `spend-record-failed` (the record could not be written; nothing was
-    spent), `unsupported` (refused because with this library the call cannot
-    succeed: nothing attempted, no record, the id stays free; the reason
-    names what to use), `node-stopped` and `library-error`.
+    `channel-unknown` (a deposit into a channel the node does not hold, refused
+    before the library is called: a guard, not a guarantee), `no-rewards`
+    (`pow_claim` with nothing to claim), `cancelled`, `busy`,
+    `spend-record-failed` (the record could not be written; nothing was spent,
+    and the id is free again in this process; a kill before the next write
+    succeeds can leave it `running` on disk, which then reads `interrupted`, for
+    a spend never sent), `unsupported` (refused because with this library the
+    call cannot succeed: nothing attempted, no record, the id stays free; the
+    reason names what to use), `node-stopped` and `library-error`.
   - **`wallet_fund_tx`** returns the caller's operations funded from the
     wallet, with the fee transfer appended and only that signed. The wallet
     holds the funding notes from that call until a block spends them or, for
@@ -195,9 +209,31 @@ stated below. This directory moves to the module's own repository unchanged
       notes stay held as for any transaction that never lands
       (`wallet_fund_tx`, below). A `priority_fee_percent` on
       `wallet_fund_tx` is a reserve, which covers a rise no larger than it.
+      The library's own comment there names 12% as its default and no
+      guarantee at low prices: below a storage price of 8 every rise is one
+      whole step, `100/p` percent of the storage cost (derived from the
+      code, ISSUES.md 220). v2 has no reserve member for the other spends
+      (G481: the accepted risk); if the library's fix adds an argument, v2
+      cannot carry it and the module passes the library's default. A plain
+      transfer cannot take a reserve through `wallet_fund_tx` either: a
+      `transfer` operation needs an input the caller proves (the ledger
+      refuses one with none), and the request has no member for the
+      builder's own outputs, where `transfer_funds` puts its recipient.
       The suites send each spend that must land with eight slots left in
       the epoch and the funding node's tip in it (`epochRoom`): every
       eviction of a funded spend seen in N-5.2's runs (seven) fits this.
+    - **After a removal, a second send is a second transaction.** The
+      module cannot tell a removed spend from one still pending (above), and
+      a removed one can still land: the funding node keeps its body and
+      admits it again if it comes back (until `tx_ttl` from its first
+      admission), and the other nodes it reached hold it until their own
+      leaders drop it, so a block on a chain where it balances (another
+      fork, or after the price falls, which it can only from 8 up) carries
+      it. A send under a new id is funded apart: while the wallet holds the
+      first one's notes (10 immutable blocks by default; a restart drops the
+      hold) it uses others, so both may pay. Only one of the two can land
+      when they spend the same note, and the wallet does not promise which
+      notes it picks.
 - **Keys** (N-5.3; plan §4.5, Q2 (c), G473). `generate_key { title,
   key_type }` has the library make a key in the node's keystore, and
   `add_placed_key { title, key_type }` adds the key the operator placed at
@@ -221,13 +257,12 @@ stated below. This directory moves to the module's own repository unchanged
     and `_init` removes a copy a kill left. One key method runs at a time; a
     cancelled one still queued never runs, and a running one finishes.
   - **Refusals.** A title the keystore holds, the node's own keys' included,
-    answers `title-exists`: the library would replace that key silently. A
-    title is 1 to 64 of A-Z, a-z, 0-9, `_` and `-`, else `bad-request`
-    [IMPL]. `keystore-write-failed` [IMPL]: the keystore could not be read
-    (a link in its place is not followed), copied, synced or renamed into
-    place, and is unchanged. The library's own
-    refusal answers `library-error` and is logged with its code only: its
-    text could quote the keystore.
+    answers `title-exists`: the library would replace that key silently. A title
+    is 1 to 64 of A-Z, a-z, 0-9, `_` and `-`, else `bad-request` [IMPL].
+    `keystore-write-failed` [IMPL]: the keystore could not be read (a link in
+    its place is not followed), copied, synced or renamed into place, and is
+    unchanged. The library's own refusal answers `library-error` and is logged
+    with its code only: its text could quote the keystore.
   - **`add_placed_key`'s order.** The title first, so a refused request never
     opens the file. Then the file, opened without following a link and
     without blocking (a FIFO), and checked on the open descriptor, never the
@@ -436,6 +471,7 @@ stated below. This directory moves to the module's own repository unchanged
 <state_dir>/prover/                0700; the process's working directory while the node runs
 <state_dir>/prover/MyLogFile.log   on Linux, rapidsnark's log, emptied in place past 1 MiB
 <state_dir>/spends.cbor            0600; the spend records, rewritten (synced) at each change
+<state_dir>/spends.cbor.tmp        0600; a write's new file, renamed over spends.cbor; one a kill left goes at _init
 ```
 
 The keys are the library's own (`generate_user_config`), never made in Nim. A

@@ -135,6 +135,9 @@ type
     writeJob: uint64 ## the write running, 0 when none
     writeAgain: bool ## the records changed after that write's bytes were taken
     writeThen, nextThen: seq[WriteDone] ## that write's waiters, and the next one's
+    writesFailed: int
+      ## [IMPL] the writes that failed since the last that succeeded: the file
+      ## is behind the table, and each processed block writes it again
     seen: seq[SeenBlock] ## the last processed blocks, for `included`
     callMs: Table[string, seq[float]] ## each spend's library call time
     # N-5.3's key methods (§4.5), module thread only: one job at a time.
@@ -452,6 +455,21 @@ proc idleCheck(m: Node) =
       not m.idle.finished():
     m.idle.complete()
 
+proc noteWritten(m: Node, w: Result[void, string]) =
+  ## The dirty mark: a failed write leaves the file behind the table until a
+  ## later one succeeds (`noteBlock` writes again at each processed block).
+  ## The first failure and the recovery are logged, not each retry.
+  if w.isErr:
+    if m.writesFailed == 0:
+      log(
+        "the spend records were not written (each processed block tries again): " &
+          w.error
+      )
+    inc m.writesFailed
+  elif m.writesFailed > 0:
+    log("the spend records are written again, after " & $m.writesFailed & " failed")
+    m.writesFailed = 0
+
 proc startWrite(m: Node) =
   ## [IMPL] The records as they are now, to the glue's store worker: the
   ## writes passed §4.4's 5 ms on framework.lan (p95 6.16 ms, max 12.69), so
@@ -467,8 +485,7 @@ proc startWrite(m: Node) =
     m.writeJob = id
     return
   let w = m.book.save()
-  if w.isErr:
-    log("the spend records were not written: " & w.error)
+  m.noteWritten(w)
   var waiters: seq[WriteDone]
   swap(waiters, m.writeThen)
   for f in waiters:
@@ -512,8 +529,7 @@ proc writeDone(m: Node, id: uint64) =
     lbgRelease(addr r)
   else:
     w = Result[void, string].err("the write's result is gone")
-  if w.isErr:
-    log("the spend records were not written: " & w.error)
+  m.noteWritten(w)
   m.writeJob = 0
   var waiters: seq[WriteDone]
   swap(waiters, m.writeThen)
@@ -555,7 +571,7 @@ proc noteBlock(m: Node, b: BlockchainNewBlockEvent) =
   for h in b.transactions:
     if m.book.markIncluded(h, b.header_id, b.slot):
       changed = true
-  if changed:
+  if changed or m.writesFailed > 0:
     m.persist()
 
 proc onEvent(payload: pointer) {.cdecl, gcsafe, raises: [].} =
@@ -1830,7 +1846,9 @@ proc spend(
     return refusedAs(codeIdReused)
   if lk != lkNone:
     return recordedAnswer(m.book.records[i])
-  if not m.book.hasRoom(nowMs()) or lbgLongRoom() == 0:
+  # [IMPL] `busy`: the long queue's room counts the spends awaiting their
+  # `running` write too, since each of them takes a place in it next.
+  if not m.book.hasRoom(nowMs()) or int(lbgLongRoom()) <= m.starting:
     return refusedAs(codeBusy)
   let begun = m.book.begin(rid, digest)
   if begun.isErr:
@@ -1870,10 +1888,12 @@ proc spend(
   var a = args
   let id = lbgSubmitWith(kind, lbgLong, addr a)
   if id == 0:
-    let j = m.book.find(rid)
-    if j >= 0:
-      m.book.finishFailed(j, codeBusy)
-      m.persist()
+    # Not queued, so nothing is spent: the record goes and the id is free
+    # again, so `busy` leaves no record behind (the glue closed, or its table
+    # is full).
+    m.book.drop(rid)
+    m.persist()
+    m.idleCheck()
     return refusedAs(codeBusy)
   let waiter = newFuture[void]("blockchain spend")
   m.spendJobs[id] = SpendJob(rid: rid, name: name, kind: kind, waiter: waiter)

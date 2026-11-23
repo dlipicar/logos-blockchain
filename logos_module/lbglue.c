@@ -612,10 +612,23 @@ static void io_failed(LbgResult *r, int e, const char *what, const char *path) {
   snprintf(r->message, sizeof r->message, "%s %s: %s", what, path, strerror(e));
 }
 
+/* [IMPL] To the medium, not only to the drive (core's durable.nim
+ * `flushFd`): on Darwin fsync stops at the drive's cache, and F_FULLFSYNC
+ * goes on; a file system that refuses it gets fsync, the best there is.
+ * Plain fsync elsewhere. */
+static int flush_fd(int fd) {
+#ifdef __APPLE__
+  if (fcntl(fd, F_FULLFSYNC) == 0) return 0;
+#endif
+  return fsync(fd);
+}
+
 static void write_durable(LbgResult *r, const char *path, const uint8_t *data, size_t len) {
   double t0 = now_ms();
   char tmp[4200], dir[4200];
-  if (!path || snprintf(tmp, sizeof tmp, "%s.tmp-%ld", path, (long)getpid()) >= (int)sizeof tmp) {
+  /* One name, `<path>.tmp`, as core's: the store worker runs one write at a
+   * time, and the module removes a leftover at _init. */
+  if (!path || snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) {
     r->code = LBG_IO_ERROR;
     snprintf(r->message, sizeof r->message, "the records' path is too long");
     return;
@@ -640,7 +653,7 @@ static void write_durable(LbgResult *r, const char *path, const uint8_t *data, s
     off += (size_t)k;
   }
   int e = 0;
-  if (fsync(fd) != 0) e = errno;
+  if (flush_fd(fd) != 0) e = errno;
   if (close(fd) != 0 && !e) e = errno;
   if (e) {
     unlink(tmp);
@@ -666,7 +679,7 @@ static void write_durable(LbgResult *r, const char *path, const uint8_t *data, s
     io_failed(r, errno, "cannot open", dir);
     return;
   }
-  if (fsync(dfd) != 0) e = errno;
+  if (flush_fd(dfd) != 0) e = errno;
   close(dfd);
   if (e) {
     io_failed(r, e, "cannot sync", dir);
@@ -1490,12 +1503,13 @@ static int long_queued(void) {
 int lbg_long_room(void) {
   int room = 0;
   pthread_mutex_lock(&mu);
-  if (!closed && jobs && long_queued() < LBG_LONG_QUEUE) {
+  if (!closed && jobs) {
+    int free_jobs = 0;
     for (int i = 0; i < LBG_MAX_JOBS; i++)
-      if (jobs[i].state == J_FREE) {
-        room = 1;
-        break;
-      }
+      if (jobs[i].state == J_FREE) free_jobs++;
+    room = LBG_LONG_QUEUE - long_queued();
+    if (room > free_jobs) room = free_jobs;
+    if (room < 0) room = 0;
   }
   pthread_mutex_unlock(&mu);
   return room;

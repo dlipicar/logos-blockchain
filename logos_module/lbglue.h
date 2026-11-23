@@ -75,9 +75,10 @@ enum {
   LBG_BLEND_WITHDRAW = 40, /* blend_withdraw: hash (tx), value (unlocks_at_epoch) */
   /* [IMPL] §4.4: the spend records off the module thread. `data` at the path
    * `text`, as keystore.nim's `writeDurable` writes a file: a new
-   * `<text>.tmp-<pid>`, 0600 from its creation, written, synced and renamed
-   * over the path, then the directory synced. Always on the store worker; no
-   * node needed. `call_ms`: the write's own time. */
+   * `<text>.tmp`, 0600 from its creation, written, synced and renamed over
+   * the path, then the directory synced; on Darwin each sync is
+   * F_FULLFSYNC (fsync when the file system refuses it). Always on the store
+   * worker; no node needed. `call_ms`: the write's own time. */
   LBG_WRITE_DURABLE = 41,
   /* N-5.3's key methods (stepN-5-plan.md §4.5, G473): no node needed; on a
    * short worker, one at a time (the module submits the next once the last
@@ -105,7 +106,10 @@ enum {
  * liveness check never waits behind another call, one long worker, which
  * serializes the module's spends (N-5.2), and one store worker, for the spend
  * records' writes (§4.4: over 5 ms on the slowest machine). Each class has
- * its own queue. */
+ * its own queue. [IMPL] The store worker runs one job at a time, and the
+ * module submits one at a time (the records' whole table, at most
+ * LBG_MAX_DATA, 4 MiB): LBG_WRITE_DURABLE's fixed `<text>.tmp` relies on
+ * it. */
 enum { LBG_SHORT = 0, LBG_WATCH = 1, LBG_LONG = 2, LBG_STORE = 3 };
 
 /* Events: which subscription a copy came from. */
@@ -243,9 +247,9 @@ uint64_t lbg_submit(int kind, const char *text, const char *text2);
  * bound. */
 uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args);
 
-/* Whether a long job submitted now would be queued: the long queue and the
- * job table have room and the glue is open. Only the module thread submits,
- * so the answer holds until its next submit. */
+/* How many long jobs submitted now would be queued: the long queue's room
+ * (8 queued), bounded by the job table's; 0 when the glue is closed. Only
+ * the module thread submits, so the answer holds until its next submit. */
 int lbg_long_room(void);
 
 /* Frees what a taken result's pointers hold, and clears them. */
