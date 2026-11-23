@@ -16425,7 +16425,7 @@ template exportBlockchainModule*(T: typedesc) =
     ## (DECISIONS G437).
     GC_unref(cast[T](p))
 
-  proc blockchainModuleKitName(): cstring {.exportc: "logos_blockchain_module_MODULE_name", dynlib, cdecl, gcsafe, raises: [].} =
+  proc blockchainModuleKitName(): cstring {.exportc: "logos_blockchain_module_MODULE_name", dynlib, cdecl, gcsafe, raises: [], lcnNoNimHeap: "a static string".} =
     system.cstring(moduleName)
 
   proc blockchainModuleKitInit(input: ptr LogosModuleInitInput, outContext: ptr ptr LogosModuleContext): LogosResult {.exportc: "logos_blockchain_module_MODULE_init", dynlib, cdecl, gcsafe, raises: [].} =
@@ -16440,7 +16440,7 @@ template exportBlockchainModule*(T: typedesc) =
     let instance {.cursor.} = cast[T](p)
     routeConfinedBlockchainModule(instance, bare, params, len, inv)
 
-  proc blockchainModuleKitCallSurface(outLen: ptr csize_t): ptr uint8 {.exportc: "logos_blockchain_module_MODULE_call_surface", dynlib, cdecl, gcsafe, raises: [].} =
+  proc blockchainModuleKitCallSurface(outLen: ptr csize_t): ptr uint8 {.exportc: "logos_blockchain_module_MODULE_call_surface", dynlib, cdecl, gcsafe, raises: [], lcnNoNimHeap: "static bytes".} =
     if outLen != nil:
       outLen[] = csize_t(callSurfaceData.len)
     addr callSurfaceData[0]
@@ -16463,7 +16463,7 @@ template exportBlockchainModule*(T: typedesc) =
 
   let blockchainModuleKitAsyncApiData = LogosAsyncProviderApi(abiVersion: AsyncProviderAbiVersion, structSize: csize_t(sizeof(LogosAsyncProviderApi)), submit: blockchainModuleKitSubmit, requestCancel: blockchainModuleKitRequestCancel)
 
-  proc blockchainModuleKitAsyncApi(): ptr LogosAsyncProviderApi {.exportc: "logos_blockchain_module_MODULE_async_api", dynlib, cdecl, gcsafe, raises: [].} =
+  proc blockchainModuleKitAsyncApi(): ptr LogosAsyncProviderApi {.exportc: "logos_blockchain_module_MODULE_async_api", dynlib, cdecl, gcsafe, raises: [], lcnNoNimHeap: "a static descriptor".} =
     unsafeAddr blockchainModuleKitAsyncApiData
 
   proc blockchainModuleKitCall0(p0: ptr LogosModuleContext, p1: ptr LogosResponseOwner, p2: ptr logos_blockchain_Key_type_t, p3: logos_blockchain_Key_title_t, p4: ptr logos_blockchain_Add_placed_key_response_t): LogosResult {.exportc: "logos_blockchain_module_CALL_blockchain_Add_placed_key", dynlib, cdecl, gcsafe, raises: [].} =

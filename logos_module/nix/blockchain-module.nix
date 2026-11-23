@@ -22,7 +22,10 @@
 #   also checks that generated/ is what lcn-gen writes;
 # - checks.blockchain-module-<suite>-<orc|refc|orcrelease>: the module's
 #   suites (logos_module/README.md, Tests), each in its own derivation. T1
-#   checks the package itself.
+#   checks the package itself;
+# - checks.blockchain-module-lint-callbacks: lcn-gen's callback lint over the
+#   module's sources and generated/ (logos-core-nim DECISIONS G467; N-5.4):
+#   every C-callable procedure is marked, a kit entry or exempt with a reason.
 {
   pkgs,
   crane,
@@ -352,18 +355,30 @@ let
             runHook postBuild
           '';
         };
+      # [G464-G467] The suites are not linted: their stubs stand in for the
+      # Runtime's side of the bindings.
+      lintCallbacks = pkgs.runCommand "blockchain-module-lint-callbacks" { } ''
+        cd ${src}/logos_module
+        ${lib.getExe lcnGen} lint-callbacks --self-test
+        ${lib.getExe lcnGen} lint-callbacks ./*.nim generated
+        touch $out
+      '';
     in
     {
       packages.blockchain-module = moduleLib;
-      checks = lib.listToAttrs (
-        lib.concatMap (
-          suite:
-          map (variant: {
-            name = "blockchain-module-${suite}-${variant}";
-            value = suiteCheck suite variant;
-          }) (lib.attrNames variants)
-        ) suites
-      );
+      checks =
+        lib.listToAttrs (
+          lib.concatMap (
+            suite:
+            map (variant: {
+              name = "blockchain-module-${suite}-${variant}";
+              value = suiteCheck suite variant;
+            }) (lib.attrNames variants)
+          ) suites
+        )
+        // {
+          blockchain-module-lint-callbacks = lintCallbacks;
+        };
     }
   );
 
