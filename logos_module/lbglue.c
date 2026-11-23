@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -43,7 +44,7 @@ typedef struct {
   int state;
   int kind;
   int cls;
-  char *text, *text2;
+  char *text, *text2, *text3;
   int32_t has_a, has_b;
   uint8_t a[32], b[32];
   uint64_t n1, n2, max_big;
@@ -83,6 +84,8 @@ static struct LogosBlockchainNode *node;
 #ifdef LCN_TEST_HOOKS
 static uint32_t test_network_slow_ms;
 static uint32_t test_long_slow_ms;
+static uint32_t test_key_pause_ms;
+static int test_key_dir_fail; /* lbg_test_key_dir_fail's mode */
 /* `withdraw_stub`: the success the library's `blend_withdraw` would answer,
  * in place of the call (G479's condition 4). */
 static int test_withdraw_set;
@@ -687,13 +690,473 @@ static void write_durable(LbgResult *r, const char *path, const uint8_t *data, s
   r->call_ms = now_ms() - t0;
 }
 
+/* N-5.3's key methods (stepN-5-plan.md §4.5; lbglue.h's LBG_GENERATE_KEY and
+ * LBG_ADD_PLACED_KEY). [IMPL] Bounds: a keystore of at most 1 MiB (the
+ * library's own holds eight keys in about 2 KB), a placed key's file of at
+ * most 256 bytes. */
+enum { KEYSTORE_MAX = 1 << 20, KEY_FILE_MAX = 256, KEY_HEX = 64 };
+
+/* Erased through a volatile pointer, which the compiler keeps. */
+static void wipe(void *p, size_t n) {
+  volatile unsigned char *v = p;
+  while (n--) *v++ = 0;
+}
+
+static void wipe_free(char *p, size_t n) {
+  if (!p) return;
+  wipe(p, n);
+  free(p);
+}
+
+static void dir_of(char *dir, size_t cap, const char *path) {
+  const char *slash = strrchr(path, '/');
+  if (!slash) {
+    snprintf(dir, cap, ".");
+  } else if (slash == path) {
+    snprintf(dir, cap, "/");
+  } else {
+    snprintf(dir, cap, "%.*s", (int)(slash - path), path);
+  }
+}
+
+/* 0, or the errno of the directory's open or sync. */
+static int sync_dir_of(const char *path) {
+  char dir[4200];
+  dir_of(dir, sizeof dir, path);
+  int dfd = open(dir, O_RDONLY | O_CLOEXEC);
+  if (dfd < 0) return errno;
+  int e = flush_fd(dfd) != 0 ? errno : 0;
+  close(dfd);
+  return e;
+}
+
+/* The whole regular file at `path` (never through a link), at most `max`
+ * bytes, NUL-terminated, in a new buffer the caller erases and frees; NULL
+ * with *err set. `cap` is the buffer's size. */
+static char *read_whole(const char *path, size_t max, size_t *len, size_t *cap, int *err) {
+  int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  if (fd < 0) {
+    *err = errno;
+    return NULL;
+  }
+  struct stat st;
+  int bad = fstat(fd, &st) != 0          ? errno
+            : !S_ISREG(st.st_mode)       ? EINVAL
+            : st.st_size < 0 || (uint64_t)st.st_size > max ? EFBIG
+                                         : 0;
+  if (bad) {
+    *err = bad;
+    close(fd);
+    return NULL;
+  }
+  size_t size = (size_t)st.st_size + 2;
+  char *buf = malloc(size);
+  if (!buf) {
+    *err = ENOMEM;
+    close(fd);
+    return NULL;
+  }
+  size_t off = 0;
+  for (;;) {
+    ssize_t k = read(fd, buf + off, size - 1 - off);
+    if (k < 0 && errno == EINTR) continue;
+    if (k < 0) {
+      *err = errno;
+      close(fd);
+      wipe_free(buf, size);
+      return NULL;
+    }
+    if (k == 0) break;
+    off += (size_t)k;
+    if (off == size - 1) {
+      /* It grew since the fstat. */
+      *err = EFBIG;
+      close(fd);
+      wipe_free(buf, size);
+      return NULL;
+    }
+  }
+  close(fd);
+  buf[off] = 0;
+  *len = off;
+  *cap = size;
+  return buf;
+}
+
+/* The `public_keys:` section's lines (each indented), copied into a new
+ * buffer; NULL when the text has no such section. */
+static char *public_section(const char *text) {
+  const char *p = text;
+  while (*p) {
+    const char *eol = strchr(p, '\n');
+    size_t n = eol ? (size_t)(eol - p) : strlen(p);
+    if (n == 12 && memcmp(p, "public_keys:", 12) == 0) {
+      const char *start = eol ? eol + 1 : p + n;
+      const char *q = start;
+      while (*q == ' ') {
+        const char *e = strchr(q, '\n');
+        q = e ? e + 1 : q + strlen(q);
+      }
+      size_t len = (size_t)(q - start);
+      char *sec = malloc(len + 1);
+      if (!sec) return NULL;
+      memcpy(sec, start, len);
+      sec[len] = 0;
+      return sec;
+    }
+    p = eol ? eol + 1 : p + n;
+  }
+  return NULL;
+}
+
+/* Whether a section line names `title`: plain, or in quotes, before ": ". */
+static int section_has(const char *sec, const char *title) {
+  size_t tl = strlen(title);
+  const char *p = sec;
+  while (*p) {
+    const char *eol = strchr(p, '\n');
+    size_t n = eol ? (size_t)(eol - p) : strlen(p);
+    const char *k = p;
+    while (k < p + n && *k == ' ') k++;
+    const char *colon = NULL;
+    for (const char *c = k; c + 1 < p + n; c++)
+      if (c[0] == ':' && c[1] == ' ') {
+        colon = c;
+        break;
+      }
+    if (colon) {
+      const char *a = k, *b = colon;
+      if (b - a >= 2 && (*a == '\'' || *a == '"') && b[-1] == *a) {
+        a++;
+        b--;
+      }
+      if ((size_t)(b - a) == tl && memcmp(a, title, tl) == 0) return 1;
+    }
+    p = eol ? eol + 1 : p + n;
+  }
+  return 0;
+}
+
+static int hex_digit(char c) {
+  return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+/* The placed key, checked in the plan's order (lbglue.h), into `hex`; 0, or
+ * the job's refusal set in `r`. `st` is the file as it was read. */
+static int read_placed(LbgResult *r, const char *path, char hex[KEY_HEX + 1], struct stat *st) {
+  int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  if (fd < 0) {
+    int e = errno;
+    r->code = e == ENOENT ? LBG_KEY_MISSING : LBG_KEY_UNSAFE;
+    snprintf(r->message, sizeof r->message, "the placed key cannot be opened: %s", strerror(e));
+    return -1;
+  }
+  if (fstat(fd, st) != 0) {
+    int e = errno;
+    close(fd);
+    io_failed(r, e, "cannot read the status of", path);
+    return -1;
+  }
+  const char *unsafe = !S_ISREG(st->st_mode)            ? "not a regular file"
+                       : st->st_nlink != 1              ? "more than one link"
+                       : (st->st_mode & 07777) != 0600  ? "a mode other than 0600"
+                       : st->st_uid != geteuid()        ? "another user's"
+                       : st->st_size > KEY_FILE_MAX     ? "over 256 bytes"
+                                                        : NULL;
+  if (unsafe) {
+    close(fd);
+    r->code = LBG_KEY_UNSAFE;
+    snprintf(r->message, sizeof r->message, "the placed key's file is %s", unsafe);
+    return -1;
+  }
+  int fl = fcntl(fd, F_GETFL);
+  if (fl < 0 || fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) != 0) {
+    int e = errno;
+    close(fd);
+    io_failed(r, e, "cannot read", path);
+    return -1;
+  }
+  char buf[KEY_FILE_MAX + 2];
+  size_t off = 0;
+  int e = 0;
+  for (;;) {
+    ssize_t k = read(fd, buf + off, sizeof buf - off);
+    if (k < 0 && errno == EINTR) continue;
+    if (k < 0) {
+      e = errno;
+      break;
+    }
+    if (k == 0 || (off += (size_t)k) == sizeof buf) break;
+  }
+  close(fd);
+  int ok = !e && off <= KEY_FILE_MAX && (off == KEY_HEX || (off == KEY_HEX + 1 && buf[KEY_HEX] == '\n'));
+  for (size_t i = 0; ok && i < KEY_HEX; i++) ok = hex_digit(buf[i]);
+  if (ok) {
+    memcpy(hex, buf, KEY_HEX);
+    hex[KEY_HEX] = 0;
+  }
+  wipe(buf, sizeof buf);
+  r->value = 1; /* read: the file stays until it is removed */
+  if (e) {
+    io_failed(r, e, "cannot read", path);
+    return -1;
+  }
+  if (off > KEY_FILE_MAX) {
+    r->code = LBG_KEY_UNSAFE;
+    snprintf(r->message, sizeof r->message, "the placed key's file grew past 256 bytes");
+    return -1;
+  }
+  if (!ok) {
+    r->code = LBG_KEY_MALFORMED;
+    snprintf(r->message, sizeof r->message,
+             "the placed key is not 64 hex digits and at most one newline");
+    return -1;
+  }
+  return 0;
+}
+
+/* The placed key's file, the one that was read, overwritten with zeros,
+ * synced and removed, then the directory synced; best effort (the README:
+ * what is left on the medium). 0, or `r->message` says why it is left. */
+static int remove_placed(LbgResult *r, const char *path, const struct stat *was) {
+  int fd = open(path, O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  struct stat st;
+  if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_dev != was->st_dev ||
+      st.st_ino != was->st_ino) {
+    int e = fd < 0 ? errno : 0;
+    if (fd >= 0) close(fd);
+    snprintf(r->message, sizeof r->message, "the placed key's file is left: %s",
+             e ? strerror(e) : "it changed after it was read");
+    return -1;
+  }
+  char zeros[KEY_FILE_MAX];
+  memset(zeros, 0, sizeof zeros);
+  size_t n = st.st_size > 0 ? (size_t)st.st_size : 0, off = 0;
+  int e = 0;
+  while (off < n) {
+    size_t chunk = n - off < sizeof zeros ? n - off : sizeof zeros;
+    ssize_t k = pwrite(fd, zeros, chunk, (off_t)off);
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0) {
+      e = k < 0 ? errno : EIO;
+      break;
+    }
+    off += (size_t)k;
+  }
+  if (!e && flush_fd(fd) != 0) e = errno;
+  close(fd);
+  if (e) {
+    snprintf(r->message, sizeof r->message, "the placed key's file is left: %s", strerror(e));
+    return -1;
+  }
+  if (unlink(path) != 0) {
+    e = errno;
+    snprintf(r->message, sizeof r->message, "the placed key's file is left, zeroed: %s",
+             strerror(e));
+    return -1;
+  }
+  if ((e = sync_dir_of(path)) != 0) {
+    snprintf(r->message, sizeof r->message,
+             "the placed key's file is removed, its directory not synced: %s", strerror(e));
+    return -1;
+  }
+  return 0;
+}
+
+static void key_refused(LbgResult *r, int32_t code) {
+  /* The library's message is not kept: its text could quote the keystore. */
+  r->code = code;
+  snprintf(r->message, sizeof r->message, "the library refused the key method (code %d)",
+           (int)code);
+}
+
+static void run_key(Job *j) {
+  LbgResult *r = &j->res;
+  double t0 = now_ms();
+  const char *ks = j->text, *title = j->text2;
+  char tmp[4200];
+  if (!ks || !title || (j->kind == LBG_ADD_PLACED_KEY && !j->text3) ||
+      snprintf(tmp, sizeof tmp, "%s.tmp", ks) >= (int)sizeof tmp) {
+    r->code = LBG_IO_ERROR;
+    snprintf(r->message, sizeof r->message, "a key job's path is missing or too long");
+    return;
+  }
+  /* 1. The title, against the keystore as it is. */
+  size_t len = 0, cap = 0;
+  int e = 0;
+  char *old = read_whole(ks, KEYSTORE_MAX, &len, &cap, &e);
+  if (!old) {
+    io_failed(r, e, "cannot read", ks);
+    return;
+  }
+  char *sec = public_section(old);
+  if (!sec) {
+    wipe_free(old, cap);
+    r->code = LBG_TRUNCATED;
+    snprintf(r->message, sizeof r->message, "the keystore has no public_keys section");
+    return;
+  }
+  int exists = section_has(sec, title);
+  free(sec);
+  if (exists) {
+    wipe_free(old, cap);
+    r->code = LBG_KEY_TITLE_EXISTS;
+    snprintf(r->message, sizeof r->message, "the keystore holds that title");
+    return;
+  }
+  /* 2. The placed key. */
+  char hex[KEY_HEX + 1];
+  struct stat placed;
+  memset(hex, 0, sizeof hex);
+  if (j->kind == LBG_ADD_PLACED_KEY && read_placed(r, j->text3, hex, &placed) != 0) {
+    wipe_free(old, cap);
+    return;
+  }
+  /* 3. The copy, 0600 from its creation. */
+  unlink(tmp);
+  int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+  if (fd < 0) {
+    e = errno;
+    wipe_free(old, cap);
+    wipe(hex, sizeof hex);
+    io_failed(r, e, "cannot create", tmp);
+    return;
+  }
+  size_t off = 0;
+  while (off < len && !e) {
+    ssize_t k = write(fd, old + off, len - off);
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0) e = k < 0 ? errno : EIO;
+    else off += (size_t)k;
+  }
+  if (close(fd) != 0 && !e) e = errno;
+  wipe_free(old, cap);
+  if (e) {
+    unlink(tmp);
+    wipe(hex, sizeof hex);
+    io_failed(r, e, "cannot write", tmp);
+    return;
+  }
+  /* 4. The library, on the copy. */
+  if (j->kind == LBG_GENERATE_KEY) {
+    FfiGenerateKeyResult s = generate_key(tmp, (uint32_t)j->n1, title);
+    if (s.error.code != Ok) {
+      key_refused(r, (int32_t)s.error.code);
+      free_operation_status(s.error);
+    } else {
+      take_text(r, r->text, sizeof r->text, s.value);
+    }
+  } else {
+    struct OperationStatus st = add_key(tmp, (uint32_t)j->n1, hex, title);
+    wipe(hex, sizeof hex);
+    if (st.code != Ok) {
+      key_refused(r, (int32_t)st.code);
+      free_operation_status(st);
+    }
+  }
+  if (r->code != Ok) {
+    unlink(tmp);
+    return;
+  }
+#ifdef LCN_TEST_HOOKS
+  pthread_mutex_lock(&mu);
+  uint32_t pause = test_key_pause_ms;
+  char *mark_dir = pause && test_state_dir ? strdup(test_state_dir) : NULL;
+  pthread_mutex_unlock(&mu);
+  if (mark_dir) {
+    char mark[4200];
+    snprintf(mark, sizeof mark, "%s/lcn-test-hooks.key-paused", mark_dir);
+    FILE *f = fopen(mark, "w");
+    if (f) fclose(f);
+    free(mark_dir);
+    usleep((useconds_t)pause * 1000);
+  }
+#endif
+  /* 5. Synced, read back, renamed over the keystore, the directory synced. */
+  fd = open(tmp, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+  if (fd < 0 || flush_fd(fd) != 0) {
+    e = errno;
+    if (fd >= 0) close(fd);
+    unlink(tmp);
+    io_failed(r, e, "cannot sync", tmp);
+    return;
+  }
+  close(fd);
+  char *made = read_whole(tmp, KEYSTORE_MAX, &len, &cap, &e);
+  if (!made) {
+    unlink(tmp);
+    io_failed(r, e, "cannot read back", tmp);
+    return;
+  }
+  r->big = public_section(made);
+  wipe_free(made, cap);
+  if (!r->big) {
+    unlink(tmp);
+    r->code = LBG_TRUNCATED;
+    snprintf(r->message, sizeof r->message, "the new keystore has no public_keys section");
+    return;
+  }
+  r->big_len = strlen(r->big);
+  if (rename(tmp, ks) != 0) {
+    e = errno;
+    unlink(tmp);
+    lbg_release(r);
+    io_failed(r, e, "cannot move into place", tmp);
+    return;
+  }
+  /* The directory [IMPL]: its open is tried twice, since nothing was asked
+   * of the medium then; its flush once, since after a refused flush a later
+   * success would not show that the rename reached the medium. */
+  int dir_fail = 0;
+#ifdef LCN_TEST_HOOKS
+  pthread_mutex_lock(&mu);
+  dir_fail = test_key_dir_fail;
+  pthread_mutex_unlock(&mu);
+#endif
+  char dir[4200];
+  dir_of(dir, sizeof dir, ks);
+  int dfd = -1, first = 0;
+  for (int attempt = 0; attempt < 2 && dfd < 0; attempt++) {
+    dfd = open(dir, O_RDONLY | O_CLOEXEC);
+    e = dfd < 0 ? errno : 0;
+    if (attempt == 0 && dir_fail == 2) {
+      if (dfd >= 0) close(dfd);
+      dfd = -1;
+      e = EMFILE;
+    }
+    if (attempt == 0) first = e;
+  }
+  if (dfd >= 0) {
+    e = flush_fd(dfd) != 0 ? errno : 0;
+    if (dir_fail == 1) e = EIO;
+    close(dfd);
+  }
+  if (e) {
+    /* In place, not known to be on the medium: a power cut may bring the old
+     * keystore back, so an add keeps the placed file (`value` stays 1). */
+    r->code = LBG_KEY_NOT_SYNCED;
+    snprintf(r->message, sizeof r->message,
+             "the new keystore is in place, its directory not synced: %s", strerror(e));
+    r->call_ms = now_ms() - t0;
+    return;
+  }
+  if (first)
+    snprintf(r->message, sizeof r->message,
+             "the keystore's directory was opened at the second try (the first: %s)",
+             strerror(first));
+  /* 6. The placed key's file. */
+  if (j->kind == LBG_ADD_PLACED_KEY && remove_placed(r, j->text3, &placed) == 0) r->value = 0;
+  r->call_ms = now_ms() - t0;
+}
+
 static void run_job(Job *j, struct LogosBlockchainNode *n) {
   LbgResult *r = &j->res;
   memset(r, 0, sizeof *r);
   r->kind = j->kind;
   int needs_node = j->kind != LBG_START && j->kind != LBG_PEER_ID && j->kind != LBG_GENCONFIG &&
                    j->kind != LBG_PARTICIPATE && j->kind != LBG_DEPLOYMENT_INFO &&
-                   j->kind != LBG_WRITE_DURABLE;
+                   j->kind != LBG_WRITE_DURABLE && j->kind != LBG_GENERATE_KEY &&
+                   j->kind != LBG_ADD_PLACED_KEY;
   if (needs_node && !n) {
     r->code = LBG_NO_NODE;
     snprintf(r->message, sizeof r->message, "the node is not running");
@@ -710,6 +1173,10 @@ static void run_job(Job *j, struct LogosBlockchainNode *n) {
   switch (j->kind) {
   case LBG_WRITE_DURABLE:
     write_durable(r, j->text, j->data, j->data_len);
+    break;
+  case LBG_GENERATE_KEY:
+  case LBG_ADD_PLACED_KEY:
+    run_key(j);
     break;
   case LBG_START: {
     /* The stock start, as it is (the owner's (b) of 2026-11-22): it starts
@@ -841,6 +1308,7 @@ static void release_job(Job *j) {
   lbg_release(&j->res);
   free(j->text);
   free(j->text2);
+  free(j->text3);
   free(j->list);
   free(j->list2);
   free(j->blob);
@@ -1012,6 +1480,8 @@ int lbg_setup(void *p, lbg_post_fn on_done, lbg_post_fn on_event, const char *st
 #ifdef LCN_TEST_HOOKS
   test_network_slow_ms = 0;
   test_long_slow_ms = 0;
+  test_key_pause_ms = 0;
+  test_key_dir_fail = 0;
   test_withdraw_set = 0;
   free(test_state_dir);
   test_state_dir = state_dir ? strdup(state_dir) : NULL;
@@ -1089,6 +1559,7 @@ uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args) {
   if (is_spend(kind)) cls = LBG_LONG;
   if (kind == LBG_WRITE_DURABLE) cls = LBG_STORE;
   else if (cls == LBG_STORE) return 0;
+  if (kind == LBG_GENERATE_KEY || kind == LBG_ADD_PLACED_KEY) cls = LBG_SHORT;
   if (args->nlist > LBG_MAX_LIST || args->nlist2 > LBG_MAX_LIST || args->blob_len > LBG_MAX_BLOB ||
       args->data_len > LBG_MAX_DATA)
     return 0;
@@ -1107,7 +1578,8 @@ uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args) {
       memset(j, 0, sizeof *j);
       j->text = text ? strdup(text) : NULL;
       j->text2 = text2 ? strdup(text2) : NULL;
-      int failed = (text && !j->text) || (text2 && !j->text2);
+      j->text3 = args->text3 ? strdup(args->text3) : NULL;
+      int failed = (text && !j->text) || (text2 && !j->text2) || (args->text3 && !j->text3);
       j->list = copy_bytes(args->list, 32 * args->nlist, &failed);
       j->list2 = copy_bytes(args->list2, 32 * args->nlist2, &failed);
       j->blob = copy_bytes(args->blob, args->blob_len, &failed);
@@ -1115,6 +1587,7 @@ uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args) {
       if (failed) {
         free(j->text);
         free(j->text2);
+        free(j->text3);
         free(j->list);
         free(j->list2);
         free(j->blob);
@@ -1237,6 +1710,18 @@ void lbg_free_event(char *json) { free(json); }
 void lbg_test_configure(uint32_t network_slow_ms) {
   pthread_mutex_lock(&mu);
   test_network_slow_ms = network_slow_ms;
+  pthread_mutex_unlock(&mu);
+}
+
+void lbg_test_key_pause(uint32_t pause_ms) {
+  pthread_mutex_lock(&mu);
+  test_key_pause_ms = pause_ms;
+  pthread_mutex_unlock(&mu);
+}
+
+void lbg_test_key_dir_fail(int mode) {
+  pthread_mutex_lock(&mu);
+  test_key_dir_fail = mode;
   pthread_mutex_unlock(&mu);
 }
 

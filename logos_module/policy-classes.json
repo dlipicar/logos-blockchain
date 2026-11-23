@@ -43,7 +43,10 @@
       "class": "keys",
       "contract": "v2",
       "remote": "never",
-      "methods": [],
+      "methods": [
+        "blockchain.add_placed_key",
+        "blockchain.generate_key"
+      ],
       "events": []
     },
     {

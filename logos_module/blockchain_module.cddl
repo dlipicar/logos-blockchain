@@ -201,6 +201,8 @@ blockchain.open_metrics_response = {
 ; block the node does not hold does: the node answered, and asking again does
 ; not help until the key is added. A block the node does not hold given as
 ; `tip` answers `unavailable` (the library refuses it), never 0.
+; A "zk" key a key method added since this start answers `unavailable` with
+; "key-not-loaded": the wallet holds it from the next start (Keys, below).
 
 blockchain.known_addresses_request = {}
 
@@ -1153,6 +1155,80 @@ blockchain.spend_status_response = {
   tx_hash: blockchain.hash,
   header_id: blockchain.header_id,
   slot: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; Keys (stepN-5-plan.md §4.5; G473). Each method changes the keystore the
+; node reads at its start (`<state_dir>/keystore.yaml`, 0600), one key method
+; at a time: the library changes a copy, which the node syncs and renames into
+; place, so a crash leaves the old keystore or the new one. `ok` says the
+; rename is on the medium: the keystore's directory was synced. The running node
+; never sees the change: every answer says `applies: "next-start"`. Until
+; then `balance` and `wallet_notes` of a "zk" key added here answer
+; `unavailable` with "key-not-loaded"; at the next start the wallet holds it.
+; The wallet indexes a key's notes from the ledger at its first start only
+; (above), so a key added later never has the notes it received before the
+; next start counted: a key that already holds funds goes in before a new
+; instance's first start, and a new key's address is not used until the next
+; start.
+;
+; `title`: 1 to 64 of A-Z, a-z, 0-9, "_" and "-" [IMPL], else "bad-request".
+; A title the keystore holds, the node's own keys' included, is refused
+; ("title-exists"): the library would replace that key. "zk" is a wallet key;
+; "ed25519" a signing key. Codes these methods add: "title-exists",
+; "key-file-missing", "key-file-unsafe", "key-file-malformed",
+; "keystore-write-failed" (the keystore is unchanged) and
+; "keystore-not-synced" (the new keystore is in place, but its directory was
+; not synced, so a power cut may bring the old one back: the title is taken,
+; no public key is given, a generated key is not to be used and a placed
+; file is kept).
+
+blockchain.key_title = tstr .size (1..64)
+blockchain.key_type = "ed25519" / "zk"
+
+; A new key, made by the library.
+blockchain.generate_key_request = {
+  title: blockchain.key_title,
+  key_type: blockchain.key_type,
+}
+
+blockchain.generate_key_response = {
+  status: "ok",
+  title: blockchain.key_title,
+  ; for "zk", the wallet address
+  public_key: blockchain.key,
+  applies: "next-start",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; Adds the key the operator placed at `<state_dir>/key-import`: 64 hex
+; digits and at most one trailing newline, a regular file with one link, mode
+; 0600, owned by the node's user, at most 256 bytes. No request carries a
+; secret. The title and the type are checked before the file is opened. The
+; file missing answers "key-file-missing"; any other kind of file, or another
+; mode, owner or size, "key-file-unsafe"; content that is not a key,
+; "key-file-malformed". When the add fails after the file was read, the file
+; is left where it is, and the reason says so. On success the node
+; overwrites the file with zeros, which is best effort (a snapshot, a journal
+; or an SSD can keep the old blocks), and removes it. With
+; "keystore-not-synced" the file is kept: it may be the key's only copy.
+blockchain.add_placed_key_request = {
+  title: blockchain.key_title,
+  key_type: blockchain.key_type,
+}
+
+blockchain.add_placed_key_response = {
+  status: "ok",
+  title: blockchain.key_title,
+  ; for "zk", the wallet address
+  public_key: blockchain.key,
+  applies: "next-start",
 } / {
   status: "unavailable",
   code: blockchain.code,

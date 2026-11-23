@@ -26,8 +26,8 @@ import logos_sdk/kit/rcclient
 import ./generated/blockchain_module_kit
 import
   ./[
-    deployment, digest, jreads, jwrite, keystore, lbffi, libenv, participation, reads,
-    spends, userconfig,
+    deployment, digest, jreads, jwrite, keys, keystore, lbffi, libenv, participation,
+    reads, spends, userconfig,
   ]
 
 when defined(lcnTestHooks):
@@ -57,6 +57,18 @@ const
   codeRecordFailed = "spend-record-failed"
   codeUnsupported = "unsupported"
     ## G479 (b′): a call the module knows the library cannot carry out
+  # N-5.3's key methods (stepN-5-plan.md §4.5).
+  codeTitleExists = "title-exists"
+  codeKeyFileMissing = "key-file-missing"
+  codeKeyFileUnsafe = "key-file-unsafe"
+  codeKeyFileMalformed = "key-file-malformed"
+  codeKeyNotLoaded = "key-not-loaded"
+  codeKeystoreFailed = "keystore-write-failed"
+    ## [IMPL] the keystore could not be read, copied, synced or renamed; it is
+    ## unchanged
+  codeKeystoreNotSynced = "keystore-not-synced"
+    ## [IMPL] the new keystore is in place, but its directory was not synced:
+    ## a power cut may bring the old one back
   maxMetrics = 256 * 1024 ## [IMPL] G470: `open_metrics`'s bound
   maxFundJson = 8 shl 20 ## [IMPL] `wallet_fund_tx`'s answer
   recentBlocks = 64 ## [IMPL] processed blocks kept for `included` (§4.4)
@@ -78,6 +90,20 @@ type
 
   WriteDone = proc(w: Result[void, string]) {.gcsafe, raises: [].}
     ## A records write's waiter, called on the module thread with its outcome.
+
+  AddedKey = tuple[id: string, key: seq[byte]]
+    ## A key method's new key: the keystore's id and the contract's bytes.
+
+  KeyJob = ref object
+    ## A key method's job (§4.5): its answer, set on the module thread when
+    ## the job ends, whether or not the handler still waits.
+    title: string
+    zk: bool
+    placed: bool
+    ok: bool
+    publicKey: seq[byte]
+    code, reason: string
+    done: Future[void]
 
   Node = ref object
     services: ModuleServices
@@ -120,6 +146,11 @@ type
       ## is behind the table, and each processed block writes it again
     seen: seq[SeenBlock] ## the last processed blocks, for `included`
     callMs: Table[string, seq[float]] ## each spend's library call time
+    # N-5.3's key methods (§4.5), module thread only: one job at a time.
+    keyJob: uint64 ## the key job submitted, 0 when none
+    keyRun: KeyJob
+    keyTurns: seq[Future[void]] ## key calls waiting for their turn
+    addedKeys: seq[seq[byte]] ## the zk keys added since this start
     when defined(lcnTestHooks):
       swapDeployment: string
       failMining: bool
@@ -154,6 +185,7 @@ proc libraryText(r: JobResult): string =
 
 proc spendDone(m: Node, id: uint64, job: SpendJob)
 proc writeDone(m: Node, id: uint64)
+proc keyDone(m: Node, id: uint64)
 
 proc onDone(payload: pointer) {.cdecl, gcsafe, raises: [].} =
   ## Posted by a worker; runs on the module thread. A spend's outcome is
@@ -167,6 +199,9 @@ proc onDone(payload: pointer) {.cdecl, gcsafe, raises: [].} =
     if not w.isNil:
       if id != 0 and id == w.writeJob:
         w.writeDone(id)
+        return
+      if id != 0 and id == w.keyJob:
+        w.keyDone(id)
         return
       var job: SpendJob
       if w.spendJobs.pop(id, job):
@@ -664,9 +699,12 @@ when defined(lcnTestHooks):
     ## `spend_keep_ms=<n>` (the records' ten-minute minimum, T15),
     ## `spend_cap=<n>` (the record table's size, T15),
     ## `withdraw_stub=<64 hex>:<epoch>` (`blend_withdraw` answers that stock
-    ## success in place of the library's call, G479's condition 4) and
+    ## success in place of the library's call, G479's condition 4),
     ## `channel_deposit_stock=1` (`channel_deposit`'s guard is off, so the
-    ## library's entry is called: T19's tripwire).
+    ## library's entry is called: T19's tripwire), `key_pause_ms=<n>` (a
+    ## key job pauses before its rename, T17) and `key_dir_sync_fail=flush` or
+    ## `=open` (after a key job's rename the directory's flush fails, or its
+    ## first open does, T17).
     let path = m.stateDir / "lcn-test-hooks"
     if not fileExists(path):
       return
@@ -697,6 +735,15 @@ when defined(lcnTestHooks):
           m.metricsOff = kv[1] == "1"
         of "long_slow_ms":
           lbgTestLongSlow(uint32(parseInt(kv[1])))
+        of "key_pause_ms":
+          lbgTestKeyPause(uint32(parseInt(kv[1])))
+        of "key_dir_sync_fail":
+          lbgTestKeyDirFail(
+            case kv[1]
+            of "flush": 1
+            of "open": 2
+            else: 0
+          )
         of "spend_keep_ms":
           m.spendKeepMs = int64(parseInt(kv[1]))
         of "spend_cap":
@@ -1270,6 +1317,15 @@ proc walletRead[T, V](
       return ok(badRequest(T))
   if m.stopped:
     return ok(unavailableAs(T, codeNodeStopped, "the node has stopped"))
+  if address in m.addedKeys:
+    # §4.5: a key method added it since this start; the wallet holds it from
+    # the next one.
+    return ok(
+      unavailableAs(
+        T, codeKeyNotLoaded,
+        "the key was added since this start: the next start loads it",
+      )
+    )
   if requestTip.isNone:
     let c = await m.run(lbgCryptarchia)
     if c.isErr:
@@ -2190,5 +2246,216 @@ proc spend_status(
           arm_Declared: typeof(T().arm_Declared)(declaration_id: r.hash),
         )
       )
+
+# N-5.3's key methods (stepN-5-plan.md §4.5; Q2 (c); G473) ---------------------------
+
+proc wakeKeyTurns(m: Node) =
+  let turns = move m.keyTurns
+  for f in turns:
+    if not f.finished():
+      f.complete()
+
+func leftNote(r: LbgResult): string =
+  ## A placed key that was read stays where it is after a refusal. The reason
+  ## never says to remove it: it may be the key's only copy.
+  if r.value != 0: "; the key file is left in place" else: ""
+
+proc countAdded(m: Node, job: KeyJob, r: LbgResult): Opt[AddedKey] =
+  ## The new keystore's id and key for the job's title, from the glue's
+  ## read-back; a zk key new to the keystore is counted as added, so its
+  ## wallet reads answer `key-not-loaded` until the next start.
+  let section = parsePublicSection(
+    if r.big.isNil:
+      ""
+    else:
+      $r.big
+  )
+  let id = section.idOf(job.title)
+  let key = (if id.isSome: hexKey(id.get) else: Opt.none(seq[byte]))
+  if key.isNone:
+    return Opt.none(AddedKey)
+  # A zk key the keystore held already, under another title, is the
+  # wallet's already.
+  if job.zk and section.titlesHolding(id.get) == 1:
+    m.addedKeys.add key.get
+  Opt.some((id: id.get, key: key.get))
+
+proc keyAnswer(m: Node, job: KeyJob, r: LbgResult) =
+  ## The job's result as the method's answer, on the module thread. The glue
+  ## hands back no secret: its messages are its own (lbglue.h).
+  let message = r.message.text
+  if r.code == StatusOk:
+    if message.len > 0:
+      log("a key method: " & message)
+    let added = m.countAdded(job, r)
+    if added.isNone:
+      m.unmappedLog("the new keystore names no 32-byte key for the title")
+      job.code = codeUnmapped
+      job.reason = "the key is in the keystore, but its public key cannot be read"
+      return
+    let made = r.text.text
+    if made.len > 0 and cmpIgnoreCase(made, added.get.id) != 0:
+      log("generate_key: the library's key id differs from its keystore's")
+    job.ok = true
+    job.publicKey = added.get.key
+    return
+  if r.code == lbgKeyNotSynced:
+    # The running keystore holds the key; the medium may not. No public key
+    # goes out, and the placed file stays (Fable's freeze check, planning's
+    # ruling of 2026-11-23).
+    log("a key method: " & message)
+    if m.countAdded(job, r).isNone:
+      m.unmappedLog("the new keystore names no 32-byte key for the title")
+    job.code = codeKeystoreNotSynced
+    job.reason =
+      if job.placed:
+        "the key is in the keystore, but its directory was not synced, so a " &
+          "power cut may lose it: keep " & keyImportName &
+          "; after the next start add it again: title-exists then means the " &
+          "key is in, and the file can go"
+      else:
+        "the key is in the keystore, but its directory was not synced, so a " &
+          "power cut may lose it: do not use it; make another under a new title"
+    return
+  let left = leftNote(r)
+  case r.code
+  of lbgKeyTitleExists:
+    job.code = codeTitleExists
+    job.reason = "the keystore holds that title"
+  of lbgKeyMissing:
+    job.code = codeKeyFileMissing
+    job.reason = "no key is placed at " & keyImportName & " in the state directory"
+  of lbgKeyUnsafe:
+    job.code = codeKeyFileUnsafe
+    job.reason = clip(message & left)
+  of lbgKeyMalformed:
+    job.code = codeKeyFileMalformed
+    job.reason = "the placed key is not 64 hex digits and at most one newline" & left
+  of lbgIoError, lbgTruncated, lbgNoMemory:
+    log("a key method: " & message)
+    job.code = codeKeystoreFailed
+    job.reason = "the keystore is unchanged" & left
+  of StatusNodeStopped, lbgNoNode:
+    job.code = codeNodeStopped
+    job.reason = "the node is stopping" & left
+  else:
+    # The library's own refusal: its text is not kept (it could quote the
+    # keystore), only its code.
+    log("a key method: " & message)
+    job.code = codeLibraryError
+    job.reason = "the library refused the call" & left
+
+proc keyDone(m: Node, id: uint64) =
+  ## The key job's end, on the module thread, whether or not its handler
+  ## still waits; then the next key call's turn.
+  let job = m.keyRun
+  m.keyJob = 0
+  m.keyRun = nil
+  var r: LbgResult
+  if lbgTake(id, addr r) == 1:
+    if not job.isNil:
+      m.keyAnswer(job, r)
+    lbgRelease(addr r)
+  elif not job.isNil:
+    job.code = codeNodeStopped
+    job.reason = "the node is stopping"
+  if not job.isNil and not job.done.finished():
+    job.done.complete()
+  m.wakeKeyTurns()
+
+proc keyMethod(
+    m: Node, kind: cint, title: string, keyType: BlockchainKeyType
+): Future[Result[KeyJob, InvocationFailure]] {.async: (raises: []).} =
+  ## One key method (§4.5): the title checked, then the job on a short
+  ## worker once no other key job is running. Never abandoned: cancelled
+  ## while queued, it is removed; while running, it ends and its key is
+  ## counted (`keyDone`).
+  type R = Result[KeyJob, InvocationFailure]
+  let zk = keyType.kind == BlockchainKeyTypeKind.Zk
+  let job = KeyJob(title: title, zk: zk, placed: kind == lbgAddPlacedKey)
+  if m.closing or m.stopped:
+    job.code = codeNodeStopped
+    job.reason = "the node has stopped"
+    return R.ok(job)
+  if not validTitle(title):
+    job.code = codeBadRequest
+    job.reason = "a title is 1 to 64 of A-Z, a-z, 0-9, _ and -"
+    return R.ok(job)
+  while m.keyJob != 0:
+    let f = newFuture[void]("blockchain key turn")
+    m.keyTurns.add f
+    try:
+      await f
+    except CancelledError:
+      return R.err(failure(ecCancelled, "cancelled"))
+    except CatchableError as e:
+      return R.err(moduleError(e.msg))
+    if m.closing or m.stopped:
+      job.code = codeNodeStopped
+      job.reason = "the node has stopped"
+      return R.ok(job)
+  let keystore = keystorePath(m.stateDir)
+  let placed = m.stateDir / keyImportName
+  var a = LbgArgs(n1: (if zk: 1'u64 else: 0'u64))
+  a.text = cstring(keystore)
+  a.text2 = cstring(title)
+  if job.placed:
+    a.text3 = cstring(placed)
+  let id = lbgSubmitWith(kind, lbgShort, addr a)
+  if id == 0:
+    job.code = codeBusy
+    job.reason = "the module is busy"
+    return R.ok(job)
+  job.done = newFuture[void]("blockchain key method")
+  m.keyJob = id
+  m.keyRun = job
+  try:
+    await job.done
+  except CancelledError:
+    if lbgCancelQueued(id) == 1:
+      m.keyJob = 0
+      m.keyRun = nil
+      m.wakeKeyTurns()
+    return R.err(failure(ecCancelled, "cancelled"))
+  except CatchableError as e:
+    return R.err(moduleError(e.msg))
+  R.ok(job)
+
+template keyResponse(T: typedesc, j: KeyJob): untyped =
+  if j.ok:
+    T(
+      kind: typeof(T().kind).Next_start_ok,
+      arm_Next_start_ok:
+        typeof(T().arm_Next_start_ok)(title: j.title, public_key: j.publicKey),
+    )
+  else:
+    unavailableAs(T, j.code, j.reason)
+
+proc generate_key(
+    m: Node, request: BlockchainGenerateKeyRequest, inv: Invocation
+): Future[Result[BlockchainGenerateKeyResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  ## A new key, made by the library in the module's keystore (§4.5); the
+  ## node holds it from the next start.
+  type T = BlockchainGenerateKeyResponse
+  let j = await m.keyMethod(lbgGenerateKey, request.title, request.key_type)
+  if j.isErr:
+    return err(j.error)
+  ok(keyResponse(T, j.get))
+
+proc add_placed_key(
+    m: Node, request: BlockchainAddPlacedKeyRequest, inv: Invocation
+): Future[Result[BlockchainAddPlacedKeyResponse, InvocationFailure]] {.
+    async: (raises: [])
+.} =
+  ## The key the operator placed at `<state_dir>/key-import`, added by title
+  ## (Q2 (c), §4.5); the file is overwritten and removed once the keystore
+  ## holds it, and the node holds it from the next start.
+  type T = BlockchainAddPlacedKeyResponse
+  let j = await m.keyMethod(lbgAddPlacedKey, request.title, request.key_type)
+  if j.isErr:
+    return err(j.error)
+  ok(keyResponse(T, j.get))
 
 exportBlockchainModule(Node)

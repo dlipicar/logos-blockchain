@@ -242,6 +242,22 @@ let
           ../../nodes/node/era
         ];
       };
+      # test_units also checks the module's copies against the library's
+      # sources: the environment names its node and C binding declare, and the
+      # wallet's refusal texts. Its check alone gets them, so the package's
+      # source stays the module's.
+      unitsSrc = lib.fileset.toSource {
+        root = ../..;
+        fileset = lib.fileset.unions [
+          (lib.fileset.difference ../. ./.)
+          ../../nodes/node/standalone-node-config.yaml
+          ../../nodes/node/standalone-deployment-config.yaml
+          ../../nodes/node/era
+          ../../nodes/node/binary/src
+          ../../c-bindings/src
+          ../../wallet/src/error.rs
+        ];
+      };
       env = ''
         export LCN_CORE=${logosCore} LCN_NIMBLE_PATHS=$PWD/nimble.paths
         export LCN_GEN=${lib.getExe lcnGen}
@@ -292,6 +308,11 @@ let
         "contract_v2"
         "events_v2"
         "reads"
+        "spending"
+        "long_calls"
+        "channels"
+        "two_nodes"
+        "keys"
       ];
       variants = {
         orc = "--mm:orc";
@@ -318,7 +339,7 @@ let
         nimDerivation {
           pname = "blockchain-module-${suite}-${variant}";
           version = "0.1.0";
-          inherit src;
+          src = if suite == "units" then unitsSrc else src;
           nativeBuildInputs = lib.optionals pkgs.stdenv.isLinux [ pkgs.binutils ];
           buildPhase = ''
             runHook preBuild
