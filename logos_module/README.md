@@ -70,6 +70,134 @@ stated below. This directory moves to the module's own repository unchanged
   output; when that cannot be written (a closed pipe), its `println!` panics,
   the bindings turn the panic into an error, and the call answers
   `unavailable`.
+- **Spends** (N-5.2; plan §4.3, §4.4, Q1). The S methods are
+  `transfer_funds`, `channel_deposit`, `channel_deposit_with_notes`,
+  `leader_claim`, `pow_claim`, `blend_join_as_core_node`, `blend_withdraw`
+  and `submit_signed_transaction`, each through the library's stock entry;
+  `wallet_fund_tx` and `spend_status` go with them in the `spend` class.
+  - **The request id.** Every S method but `submit_signed_transaction` takes
+    `request_id`, 16 bytes the caller draws at random (a counter that restarts
+    would reuse one); the module never makes one. Before the library is
+    called the module writes the spend's record to `<state_dir>/spends.cbor`,
+    the file and its directory synced, under the id and the request's digest:
+    BLAKE3 over the method's name, a zero byte and the request's
+    deterministic CBOR without `request_id`. A reused id with another request
+    or another method answers `request-id-reused`; with the same one, a
+    running spend answers `request-in-flight`, an interrupted one
+    `request-interrupted`, and a finished one its recorded answer again, with
+    no second spend. The writes run on the glue's store worker (§4.4's rule:
+    on framework.lan they took p95 6.16 ms and up to 12.69, over its 5 ms),
+    and only the encoding stays on the module thread. One write runs at a
+    time; a change made during it goes into the next. A spend's answer waits
+    for its outcome's write. A record whose first write fails is dropped, so
+    its id stays free.
+  - **`spend_status`** answers `unknown` (no record), `running`,
+    `interrupted` (the process that ran it ended first: the outcome is
+    unknown, so look at the chain), `failed` with its code (nothing was
+    spent), the method's own answer (`submitted`, `declared`, `withdrawn`), or
+    `included` with the block once a processed block carried the transaction
+    (seen while the node runs; the record keeps it across restarts).
+    `submitted` is not inclusion: the mempool took the transaction. One the
+    ledger refuses is evicted by the next leader, and the module cannot see
+    that, so its record stays `submitted`. The `transaction` read does not
+    tell either (T19's probe): the mempool keeps a transaction's body in the
+    node's store that the read looks in, and an evicted one stays there for
+    the pool's `tx_ttl` from its admission (1 h by default) plus a grace, so
+    the read finds pending, evicted and included transactions alike. The
+    bindings have no read of a transaction's fate in the mempool
+    (ISSUES.md 218).
+  - **Records are kept at least ten minutes** after the spend ends, 1024 at
+    most [IMPL]: with the table full of younger, running or interrupted ones a
+    new spend answers `busy`. An interrupted record is never dropped. An
+    unreadable `spends.cbor` fails `_init`: the module will not spend without
+    knowing what it spent.
+  - **One at a time, never abandoned.** Spends run one after another on the
+    long worker (8 queued at most; more answer `busy`), and reads never wait
+    for them. A cancelled spend answers CANCELLED at once: queued, it is
+    removed and recorded `cancelled`; running, it completes and
+    `spend_status` has its outcome. `_destroy` starts no new spend, records
+    the queued ones `cancelled` and waits for the running one. A kill during
+    a spend leaves its record `running`, which the next `_init` turns into
+    `interrupted`. `_destroy` also waits for the records' writes.
+  - **Codes:** `spend-refused` (the wallet cannot fund it, its "not enough
+    funds" texts, which include notes held by a spend not yet in a block),
+    `channel-unknown` (a deposit into a channel the node does not hold,
+    refused before the library is called: a guard, not a guarantee),
+    `no-rewards` (`pow_claim` with nothing to claim), `cancelled`, `busy`,
+    `spend-record-failed` (the record could not be written; nothing was
+    spent), `unsupported` (refused because with this library the call cannot
+    succeed: nothing attempted, no record, the id stays free; the reason
+    names what to use), `node-stopped` and `library-error`.
+  - **`wallet_fund_tx`** returns the caller's operations funded from the
+    wallet, with the fee transfer appended and only that signed. The wallet
+    holds the funding notes from that call until a block spends them or, for
+    a transaction that never lands, enough immutable blocks pass; a restart
+    drops the hold. So a caller who funds and never submits blocks those
+    notes for that long. `submit_signed_transaction` takes the transaction
+    with every proof in operation order; it has no request id (the
+    transaction's hash names it).
+  - **A new channel needs no signature.** Its configuration names the zero
+    parent and no proof signatures: `wallet_fund_tx` with the
+    `channel_config` operation, then `submit_signed_transaction` with an
+    empty multi-signature for it and the wallet's proof for the fee (T19).
+    Later configurations are signed by the channel's keys; this module has no
+    channel signer.
+  - **`pow_claim`** with `pow.auto_claim` false must name `claim_address`:
+    the library then has no claim target of its own.
+  - **The library's limits at e0d79cc25.** Wrapped as they are (the owner's
+    rule for module libraries) and kept in the contract (G479: what is
+    specified but not yet delivered stays; what cannot be specified yet, like
+    `remove_key`, is left out). Each sentence here, and its comment at the
+    method in `blockchain_module.cddl`, goes at the bump that fixes it. T15,
+    T18 and T19 assert them as tripwires that name what to change.
+    - **`blend_join_as_core_node`** locks the note it stakes, and with this
+      library the module cannot withdraw the declaration it made (next
+      item). Withdraw it with the node's own `POST /sdp/withdrawal` on the
+      library's HTTP API (below). On the standalone deployment Blend starts
+      only once two declarations made after the start are active (the era's
+      `minimum_network_size` is 2): its genesis time is fixed months back, so
+      the genesis declaration has lapsed by the first block and its node
+      cannot declare again (ISSUES.md 219; T18 runs three nodes for this).
+    - **`blend_withdraw` fails with this library** (ISSUES.md 217): the
+      entry asks the chain for the epoch state at the tip's own slot, which
+      the ledger refuses. The call answers `library-error`, recorded failed.
+      It is still a real attempt: if the tip moves to a block with a lower
+      slot between the entry's two messages to the chain, the withdrawal is
+      posted and the call answers `withdrawn`. That arm is tested without
+      the library: T15 feeds the glue a stock successful result. The one
+      field no live call has checked is `unlocks_at_epoch`, the value the
+      broken helper computes; its first live check is the tripwire at the
+      fixing bump. Each failed call holds one of the 1024 record places for
+      ten minutes, as a refused transfer does.
+    - **`channel_deposit` is refused** (G479 (b′), ISSUES.md 218). The
+      library's entry builds a transfer whose outputs equal its inputs, so
+      the transaction's balance is 0, under any gas cost. The mempool takes
+      it and the entry answers `submitted`, then the leader evicts it at the
+      next block. That answer would be false, so the module refuses every
+      call with `unsupported` before calling the library, before the
+      `channel-unknown` check and with no record. Use
+      `channel_deposit_with_notes`, which lands. T19's tripwire calls the
+      stock entry (the `channel_deposit_stock` hook): it asserts the
+      `submitted` answer and no block holding the transaction, with a
+      deposit with notes landing in the same blocks as the control. The
+      guard goes at the bump that fixes the entry. The request has no fee
+      limit: if the fix adds one, the module passes none, as for
+      `transfer_funds` (G479).
+    - **The spends the library funds itself carry no fee reserve**
+      (ISSUES.md 220): `transfer_funds`, `channel_deposit_with_notes`,
+      `blend_join_as_core_node` (its SDP declaration), and `wallet_fund_tx`
+      without `priority_fee_percent`, pay the tip's storage price exactly.
+      The ledger moves that price at each epoch's first block, by at most an
+      eighth on this deployment, rounded up, so from the genesis price of 1
+      a rise doubles it. A spend priced on one epoch's tip (near its end, or
+      early in the next epoch before that epoch's first block) and selected
+      after a rise is evicted; its record stays `submitted` (above), and its
+      notes stay held as for any transaction that never lands
+      (`wallet_fund_tx`, below). A `priority_fee_percent` on
+      `wallet_fund_tx` is a reserve, which covers a rise no larger than it.
+      The suites send each spend that must land with eight slots left in
+      the epoch and the funding node's tip in it (`epochRoom`): every
+      eviction of a funded spend seen in N-5.2's runs (seven) fits this.
 - **Policy classes** (`policy-classes.json`, format 1,
   `logos-core-nim.policy-classes.v1`: provisional, [IMPL] under G476 as
   revised). This module owns the format; N-6a's node-profile generator (G140)
@@ -78,15 +206,21 @@ stated below. This directory moves to the module's own repository unchanged
   them, with the namespace (`blockchain.node_info`; an event keeps its
   `_event`). The generator builds the scopes from them, for every subject that
   holds any class: a `discover` scope with no access per contract; per
-  contract, one scope with the union of the classes the subject holds
-  (establish-route, renew-route and call, and subscribe-event when the union
-  has events), with a provider selector naming `blockchain_module`; and the
-  instance's own `publish-event` from the module's record, not from this file.
+  contract, a call scope (establish-route, renew-route, call) naming the
+  methods of the union of the classes the subject holds, and, when the union
+  has events, a subscription scope (establish-route, renew-route,
+  subscribe-event) naming its events, each with a provider selector naming
+  `blockchain_module`; and the instance's own `publish-event` from the
+  module's record, not from this file. Two scopes, not one: a route that
+  leaves an access list out asks for all of it, so a scope that names both
+  lists covers neither of `lcn_call`'s routes (its call names only `methods`,
+  its subscription only `subscribe_events`; CA's containment, the core's
+  `listCovers`; T9).
   The classes: `chain-read` (the chain, blocks, transactions, time,
   deployment, channels, and the events), `node-status` (network, metrics, PoW
   and Blend status, Blend's view of the network), `wallet-read` (addresses,
   balances, notes, vouchers, rewards, `participation_data`), `spend` and
-  `keys` (empty until N-5.2 and N-5.3). Every class is local by default; the
+  `keys` (empty until N-5.3). Every class is local by default; the
   file can only forbid, with `"remote": "never"` (spend and keys), and the
   generator refuses to grant a never-remote class to a subject that names a
   Runtime. Paths in `contracts` are relative to the file; the generator reads
@@ -128,6 +262,18 @@ stated below. This directory moves to the module's own repository unchanged
   There is no `start`, `stop` or key method. An inner node that stops by
   itself makes every method answer `node-stopped`, and the module reports one
   failure to the Runtime (`report_failure`).
+- **Stopping with spends** (v2's D6 row: plan §4.7, Q4 (i), provisional
+  until the mobile exploration). `_destroy` starts no new spend, records the
+  queued ones `cancelled`, waits for the running one (its job holds the node
+  pointer that `shutdown_node` frees), then stops the node. The slowest L
+  call measured (N-5.2, short-epoch devnet) is 425 ms, a transfer on the
+  Mac (M-series): there `leader_claim` took 193–390 ms, `pow_claim` 73–166
+  ms and `blend_join_as_core_node` 183 ms; on framework.lan (x86_64) every L
+  call took 47–115 ms. So the stop figure is the slowest L call plus 5 s, at
+  least 10 s: 10 s, v1's. The shutdown budget adds the
+  slowest L call to the drain, and `shutdown_grace_ms` 20000 holds. A spend
+  cut by a kill answers `interrupted` in `spend_status`: its outcome is
+  unknown, so look at the chain.
 - **Placement** (G421): `hosted_dynamic` with placement `process` only, one
   node per process. The library's threads outlive `_destroy`, so a host must
   never unload the library and must end with `_exit` after the release,
@@ -226,6 +372,7 @@ stated below. This directory moves to the module's own repository unchanged
 <state_dir>/run/deployment.yaml    0600; with deployment.sha256, the bytes checked, which the library reads
 <state_dir>/prover/                0700; the process's working directory while the node runs
 <state_dir>/prover/MyLogFile.log   on Linux, rapidsnark's log, emptied in place past 1 MiB
+<state_dir>/spends.cbor            0600; the spend records, rewritten (synced) at each change
 ```
 
 The keys are the library's own (`generate_user_config`), never made in Nim. A
@@ -269,8 +416,9 @@ T9 builds this one):
   provider's endpoint, `<session>/run/ep/<8 hex>/logos_blockchain_module.sock`
   (at most 75 bytes on macOS, 79 on Linux, G58);
 - `runtime.shutdown_grace_ms`: 20000 is the node profile's figure (G423). The
-  module's destroy takes milliseconds, so the default `stop_deadline_ms`
-  (10 s) holds.
+  module's destroy waits for a running spend, at most the slowest L call
+  (above, "Stopping with spends"), so the default `stop_deadline_ms` (10 s)
+  holds.
 
 ## Building
 
@@ -352,7 +500,24 @@ logos-core-nim input.
   T11 `test_ports`, T12 `test_contract_v2` (v2 against v1, the freeze, the
   policy classes), T13 `test_reads` (the goldens, the full `u64` range, the
   `unmapped` entries, `blocks`' paging, and every read on the devnet), T14
-  `test_events_v2`, T20 `test_prover_log`, and `test_units`.
+  `test_events_v2`, T15 `test_spending`, T16 `test_long_calls`, T18
+  `test_two_nodes`, T19 `test_channels`, T20 `test_prover_log`, and
+  `test_units`.
+- T15, T16, T18 and T19 run on the short-epoch deployment
+  (`tests/support/spending.nim`, `shortEpochDeployment`): the flat
+  standalone one with 12-slot epochs and a block every two slots or so,
+  generated at test time, never edited by hand. The suites pick wallet keys
+  by the keystore's titles: `Stake` holds most of the funds and is spent only
+  on short epochs, where its change ages within an epoch; `LeaderFunding`
+  pays leader claims' fees and `SdpFunding` SDP declarations, so a suite that
+  claims or declares leaves them alone; `PoWClaim` is where PoW claims pay.
+  T15 turns PoW auto-claim off, or the library claims the tickets itself and
+  stops mining once its target holds enough.
+- T18 runs the second node in a child process, the suite's own binary again
+  with `LBM_NODE2` set (one node per process), driven over its standard input
+  and output; its log is `node2.log` beside its state directory.
+- T19's channel key is RFC 8032's first test vector
+  (`fixtures/channel-key.hex`), never used to sign.
 - `tests/golden/` (G470) holds the library's own text of each JSON read and of
   the first processed and LIB blocks, captured on the devnet by
   `tests/capture_golden.nim` (run as a suite is, never edited by hand; a
@@ -412,9 +577,22 @@ none (T1), and the library has no hook of ours. The module reads
   user configuration turns the library's metrics off (T13);
 - `block_stream_faults=<end>,<malformed>`, `lib_stream_faults=<end>,<malformed>`:
   the glue ends a stream at that payload, or makes one malformed (T14).
+- `long_slow_ms=<n>`: every long job sleeps that long on the long worker
+  before the library's call (T7, T16);
+- `spend_keep_ms=<n>`, `spend_cap=<n>`: the records' ten-minute minimum and
+  the table's size (T15);
+- `withdraw_stub=<64 hex>:<epoch>`: `blend_withdraw` gives the glue a stock
+  successful `BlendWithdrawal` with that hash and `unlocks_at_epoch` in place
+  of the library's call (T15, G479);
+- `channel_deposit_stock=1`: `channel_deposit`'s guard is off, so the
+  library's entry is called (T19's tripwire, G479).
 
 At destroy the glue writes its counters to `<state_dir>/lcn-test-hooks.report`
 and, 200 ms later, what a late post saw to `<state_dir>/lcn-test-hooks.late`
 (through a temporary name and a rename, so the file appears complete).
 The first processed block's JSON, as the library serialized it, goes to
 `<state_dir>/lcn-test-hooks.first-block.json` (T6).
+The spends' figures go to `<state_dir>/lcn-test-hooks.spends` at destroy: the
+record writes (count, each one's time on the store worker, the encoding's
+maximum on the module thread) and each spend method's library call times
+(T15, Q4).

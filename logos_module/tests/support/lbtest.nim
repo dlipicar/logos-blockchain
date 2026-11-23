@@ -577,6 +577,12 @@ proc cryptarchia*(inst: Instance): BlockchainCryptarchiaInfoResponse =
   doAssert c.status.isOk, "cryptarchia_info: " & $c.code
   BlockchainCryptarchiaInfoResponse.decode(c.response).expect("a response")
 
+proc height*(inst: Instance): uint64 =
+  ## The tip's height, 0 while the node answers no chain.
+  let c = inst.cryptarchia()
+  if c.kind == BlockchainCryptarchiaInfoResponseKind.Ok:
+    return uint64(c.arm_Ok.height)
+
 proc network*(inst: Instance): BlockchainNetworkInfoResponse =
   let c = inst.callRaw("network_info")
   doAssert c.status.isOk, "network_info: " & $c.code

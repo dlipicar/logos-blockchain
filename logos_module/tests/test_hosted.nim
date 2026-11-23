@@ -38,6 +38,8 @@ import logos_sdk/kit/rc_types
 import logos_sdk/testing/kitbuild
 import logos_core/daemon/[config, daemon_config_types, session, sessioninit]
 from logos_core/authority/scopes import encode, sortSet
+from logos_sdk/commitment/construct import buildSchema, pinnedContext
+from logos_sdk/commitment/schema import SchemaModel, declarationRoot, find
 from logos_core/permissions import HostAmbient, HostAmbientConstraints
 import support/[clibuild, daemonbuild, daemonproc, modulehostbuild, shortdir, slowdown]
 import support/lbtest
@@ -275,7 +277,79 @@ else:
     )
       .expect("the configuration declaration encodes")
 
-  proc daemonConfig(c: Case, ambient: bool, hostEnv: bool): LcnDaemonConfig =
+  proc classRoots(class, version: string): (seq[LcnApDecl], seq[LcnApDecl]) =
+    ## [README "Policy classes"] The roots of one class's methods and events
+    ## under one contract, as the generator resolves them: the declaration
+    ## the contract's schema finds by each name, from `policy-classes.json`.
+    let file = moduleDir / "policy-classes.json"
+    let doc = parseJson(readFile(file))
+    let text = readFile(moduleDir / doc["contracts"][version].getStr)
+    let schema: SchemaModel = buildSchema(text, pinnedContext()).expect(version)
+    var methods, events: seq[LcnApDecl]
+    for e in doc["classes"].items:
+      if e["class"].getStr != class or e["contract"].getStr != version:
+        continue
+      for (member, into) in [("methods", addr methods), ("events", addr events)]:
+        for n in e[member].items:
+          let d = schema.find(n.getStr).expect(n.getStr)
+          into[].add LcnApDecl(
+            kind: LcnApDeclKind.Bstr, arm_Bstr: @(declarationRoot(schema, d))
+          )
+    sortSet(methods)
+    sortSet(events)
+    (methods, events)
+
+  proc classAccess(instance: string, classes: seq[string]): seq[LcnApRule] =
+    ## The scopes the README's generator builds for a subject holding
+    ## `classes`: per contract, `discover` with no access; a call scope
+    ## (establish-route, renew-route, call) whose access names the union's
+    ## methods only; and, when the union has events, a subscription scope
+    ## (establish-route, renew-route, subscribe-event) naming its events only.
+    ## One list per scope: a route that leaves a list out asks for all of it,
+    ## which a scope limiting that list does not contain (CA §2.7,
+    ## `listCovers`), and `lcn_call`'s call route names its method only.
+    proc limited(
+        instance: string, root: seq[byte], actions: seq[LcnApActionKind], a: LcnApAccess
+    ): LcnApRule =
+      var acts: seq[LcnApAction]
+      for k in actions:
+        acts.add LcnApAction(kind: k)
+      sortSet(acts)
+      result = providerAccess(instance, acts, @[root])
+      result.arm_lcn_Ap_allow.scopes[0].arm_lcn_Ap_provider_access.access = Opt.some(a)
+
+    for (version, root) in [("v2", contractRoot), ("v1", v1Root)]:
+      var methods, events: seq[LcnApDecl]
+      for cls in classes:
+        let (m, e) = classRoots(cls, version)
+        methods.add m
+        events.add e
+      sortSet(methods)
+      sortSet(events)
+      if methods.len == 0 and events.len == 0:
+        continue
+      result.add providerAccess(
+        instance, @[LcnApAction(kind: LcnApActionKind.Discover)], @[root]
+      )
+      type A = LcnApActionKind
+      if methods.len > 0:
+        result.add limited(
+          instance,
+          root,
+          @[A.Establish_route, A.Renew_route, A.Call],
+          LcnApAccess(methods: Opt.some(methods)),
+        )
+      if events.len > 0:
+        result.add limited(
+          instance,
+          root,
+          @[A.Establish_route, A.Renew_route, A.Subscribe_event],
+          LcnApAccess(subscribe_events: Opt.some(events)),
+        )
+
+  proc daemonConfig(
+      c: Case, ambient: bool, hostEnv: bool, classes: seq[string] = @[]
+  ): LcnDaemonConfig =
     ## [DAEMON.md §3, §7a] The default configuration with the module as an
     ## operator instance (`process_hosted_dynamic`, not started), its
     ## configuration provisioned, its state assignment, its permission
@@ -340,14 +414,21 @@ else:
       LcnApAction(kind: LcnApActionKind.Subscribe_event),
     ]
     sortSet(actions)
-    result.policy.arm_Capability_authority.rules = @[
-      providerAccess(CliInstance, actions),
-      # [SPEC CA l.244-247] A delivery needs the provider's own
-      # `publish-event` as well as the subscriber's `subscribe-event`.
-      providerAccess(
-        Hosted, @[LcnApAction(kind: LcnApActionKind.Publish_event)], @[contractRoot]
-      ),
-    ]
+    # With `classes`, `lcn_call` holds those classes only (T9's class case).
+    let cliRules =
+      if classes.len == 0:
+        @[providerAccess(CliInstance, actions)]
+      else:
+        classAccess(CliInstance, classes)
+    result.policy.arm_Capability_authority.rules =
+      cliRules &
+      @[
+        # [SPEC CA l.244-247] A delivery needs the provider's own
+        # `publish-event` as well as the subscriber's `subscribe-event`.
+        providerAccess(
+          Hosted, @[LcnApAction(kind: LcnApActionKind.Publish_event)], @[contractRoot]
+        )
+      ]
     sortSet(result.policy.arm_Capability_authority.rules)
     result.orchestration = Opt.some(
       LcnDcOrchestration(
@@ -366,14 +447,18 @@ else:
     )
     result.cli = Opt.some(LcnDcCli(artifact: Opt.some(cliArt)))
 
-  proc initCase(c: Case, ambient = true, hostEnv = true): Ran =
+  proc initCase(
+      c: Case, ambient = true, hostEnv = true, classes: seq[string] = @[]
+  ): Ran =
     ## `logosctl init` with the case's configuration; then the state directory
     ## (0700) with the devnet keystore (0600) and the module's test hooks (a
     ## 300 ms watchdog), before the first start.
     let path = c.dir / "config.cbor"
     writeFile(
       path,
-      cast[string](c.daemonConfig(ambient, hostEnv).encode.expect("the daemon-config")),
+      cast[string](c.daemonConfig(ambient, hostEnv, classes).encode.expect(
+        "the daemon-config"
+      )),
     )
     result = c.ctl("init", "--config", "@" & path)
     if result.code != 0:
@@ -556,6 +641,48 @@ else:
       let deployment = c.ctl("call", moduleName, "deployment_info")
       checkpoint("deployment_info: " & deployment.stdout & deployment.stderr)
       check deployment.code == 0 and deployment.parsed{"result", "status"}.getStr == "ok"
+      check c.stopHosted(d)
+      check d.stopped == 0
+      check hostsGone()
+      check Unexpected notin d.errText
+
+    test "[N-5.2] lcn_call holding chain-read only: a chain read and its event answer; a wallet read and two spends are refused NOT_AUTHORISED":
+      let c = newCase()
+      check c.initCase(classes = @["chain-read"]).code == 0
+      let d = c.launch()
+      check c.startHosted()
+      let info = c.ctl("call", moduleName, "cryptarchia_info")
+      checkpoint("cryptarchia_info: " & $info.code & " " & info.stdout & info.stderr)
+      check info.code == 0 and info.parsed{"result", "status"}.getStr == "ok"
+      # chain-read's event, through its subscription scope.
+      let sub = runOnce(
+        ctlExe,
+        [
+          "--session-dir",
+          c.s.dir,
+          "--json",
+          "--timeout",
+          $ReplyMs,
+          "subscribe",
+          moduleName,
+          "chain_progress",
+          "--count",
+          "1",
+        ],
+        c.dir,
+        timeoutMs = EventsMs,
+      )
+      checkpoint("subscribe: " & $sub.code & "\n" & sub.stdout & sub.stderr)
+      check sub.code == 0
+      let id = "request_id=" & "00112233445566778899aabbccddeeff"
+      for args in [
+        @["call", moduleName, "known_addresses"],
+        @["call", moduleName, "spend_status", id],
+        @["call", moduleName, "leader_claim", id],
+      ]:
+        let r = c.ctl(args)
+        check r.code == 4
+        check "NOT_AUTHORISED" in r.stdout & r.stderr
       check c.stopHosted(d)
       check d.stopped == 0
       check hostsGone()

@@ -3,15 +3,19 @@
 ## file helpers; v2's (stepN-5-plan.md §4.2, §4.9): the strict JSON reader,
 ## the JSON mappings on synthetic values of the library's shapes, and the
 ## participation file's reader; I133's list of the library's environment names
-## against the pinned source.
+## against the pinned source; N-5.2's (stepN-5-plan.md §4.4): the spend
+## records, their digest and file, the wallet's refusal texts against the
+## source, and the JSON the module writes for `wallet_fund_tx` and
+## `submit_signed_transaction`, read back by `jreads`.
 
 import std/[algorithm, os, osproc, posix, sequtils, sets, strutils]
 import unittest2
 import logos_sdk/testing/lockcheck
+import logos_sdk/cbor
 import
   ../[
-    deployment, digest, events, jmaps, jreads, keystore, libenv, ljson, participation,
-    userconfig,
+    deployment, digest, events, jmaps, jreads, jwrite, keystore, libenv, ljson,
+    participation, spends, userconfig,
   ]
 import ../generated/blockchain_module_types
 import ../fixtures/flatten
@@ -844,3 +848,198 @@ suite "deployment_info's guard":
     n = names(hexD, other)
     n.chain_sync = "/logos-blockchain/" & repeat("AB", 32) & "/chainsync/1.0.0"
     check not namesCarry(n, hexD) # the library's hex is lowercase
+
+suite "spend records (N-5.2)":
+  func rid(b: byte): seq[byte] =
+    newSeqWith(requestIdLen, b)
+
+  proc book(dir: string, cap = spendCap, keep = spendKeepMs.int64): SpendBook =
+    SpendBook(path: spendsPath(dir), cap: cap, keepMs: keep)
+
+  proc tmpDir(name: string): string =
+    result = getTempDir() / ("lbm-units-" & name & "-" & $getCurrentProcessId())
+    removeDir(result)
+    createDir(result)
+
+  test "the digest leaves the id out and takes the method in":
+    let a = BlockchainTransferFundsRequest(
+      request_id: rid(1),
+      change_public_key: newSeqWith(32, 2'u8),
+      funding_public_keys: @[newSeqWith(32, 3'u8)],
+      recipient_public_key: newSeqWith(32, 4'u8),
+      amount: 5,
+    )
+    var b = a
+    b.request_id = rid(9)
+    check digestOf("transfer_funds", a.toCbor) == digestOf("transfer_funds", b.toCbor)
+    var c = a
+    c.amount = 6
+    check digestOf("transfer_funds", a.toCbor) != digestOf("transfer_funds", c.toCbor)
+    # Fable's S2: two methods with no other argument digest apart.
+    let l = BlockchainLeaderClaimRequest(request_id: rid(1)).toCbor
+    let w = BlockchainBlendWithdrawRequest(request_id: rid(1)).toCbor
+    check encodeCbor(l) == encodeCbor(w)
+    check digestOf("leader_claim", l) != digestOf("blend_withdraw", w)
+    check digestOf("leader_claim", l).len == 32
+
+  test "every state's answer to a reused id":
+    let d = tmpDir("lookup")
+    var b = book(d)
+    let dg = newSeqWith(32, 1'u8)
+    let other = newSeqWith(32, 2'u8)
+    check b.lookup(rid(1), dg)[0] == lkNone
+    check b.begin(rid(1), dg).isOk
+    check b.lookup(rid(1), dg)[0] == lkRunning
+    check b.lookup(rid(1), other)[0] == lkReused
+    b.finishFailed(0, "spend-refused")
+    check b.lookup(rid(1), dg)[0] == lkFinished
+    check b.lookup(rid(1), other)[0] == lkReused
+    check b.begin(rid(2), dg).isOk
+    b.finishDone(1, soWithdrawn, newSeqWith(32, 7'u8), 12)
+    check b.records[1].unlocksAtEpoch == 12
+    # A record whose `running` write failed goes: its id is free again.
+    b.drop(rid(2))
+    check b.lookup(rid(2), dg)[0] == lkNone
+    check b.records.len == 1
+    # The book only changes in memory; the module writes it.
+    check b.writes == 0 and not fileExists(spendsPath(d))
+    removeDir(d)
+
+  test "the file: written durably, 0600, read back whole; running becomes interrupted":
+    let d = tmpDir("file")
+    var b = book(d)
+    let dg = newSeqWith(32, 1'u8)
+    check b.begin(rid(1), dg).isOk
+    check b.begin(rid(2), dg).isOk
+    b.finishDone(1, soSubmitted, newSeqWith(32, 8'u8))
+    check b.markIncluded(newSeqWith(32, 8'u8), newSeqWith(32, 9'u8), 42)
+    check not b.markIncluded(newSeqWith(32, 8'u8), newSeqWith(32, 9'u8), 42)
+    check b.save().isOk
+    check b.writes == 1 and b.maxWriteMs >= b.lastWriteMs
+    var st: Stat
+    check stat(cstring(spendsPath(d)), st) == 0
+    check (st.st_mode and 0o777) == 0o600
+    let loaded = load(d)
+    check loaded.isOk
+    let (again, cut) = loaded.get
+    check cut == 1
+    check again.records.len == 2
+    check again.records[0].state == ssInterrupted
+    let r = again.records[1]
+    check r.state == ssDone and r.outcome == soSubmitted and r.included
+    check r.headerId == newSeqWith(32, 9'u8) and r.slot == 42
+    # The interrupted one was written back: a second load finds nothing running.
+    check load(d).get[1] == 0
+    removeDir(d)
+
+  test "a file that cannot be read fails closed":
+    let d = tmpDir("bad")
+    writeFile(spendsPath(d), "not cbor")
+    check load(d).isErr
+    var b = book(d)
+    check b.begin(rid(1), newSeqWith(32, 1'u8)).isOk
+    # An unknown member, or another format, is refused.
+    var bytes = b.encodeBook()
+    let v = decodeCbor(bytes).get
+    v.entries[0].value = cbor("logos-core-nim.blockchain.spends.v2")
+    check decodeBook(encodeCbor(v)).isErr
+    let v2 = decodeCbor(bytes).get
+    v2.entries[1].value.items[0].entries.add (cbor("extra"), cbor(1))
+    check decodeBook(encodeCbor(v2)).isErr
+    removeDir(d)
+
+  test "the ten-minute minimum: young records stay, a full table is busy, interrupted ones never go":
+    let d = tmpDir("evict")
+    var b = book(d, cap = 3, keep = 60_000)
+    let dg = newSeqWith(32, 1'u8)
+    for i in 1 .. 3:
+      check b.begin(rid(byte(i)), dg).isOk
+    check not b.hasRoom(nowMs())
+    b.finishFailed(0, "cancelled")
+    # Finished, but younger than the minimum: still no room.
+    check not b.hasRoom(nowMs())
+    check b.begin(rid(4), dg).isErr
+    check b.records.len == 3
+    # Older than the minimum: the oldest finished one goes.
+    b.records[0].endedMs = nowMs() - 61_000
+    check b.hasRoom(nowMs())
+    check b.begin(rid(4), dg).isOk
+    check b.find(rid(1)) < 0 and b.find(rid(4)) >= 0
+    # Running and interrupted records are never evicted.
+    b.records[0].state = ssInterrupted
+    b.records[0].endedMs = 0
+    check not b.hasRoom(nowMs() + 10 * spendKeepMs)
+    removeDir(d)
+
+  test "the wallet's refusal texts are the library's":
+    const moduleDir = currentSourcePath().parentDir.parentDir
+    let wallet = readFile(moduleDir.parentDir / "wallet/src/error.rs")
+    let bindings = readFile(moduleDir.parentDir / "c-bindings/src/api/wallet.rs")
+    check insufficientFunds[0] in wallet
+    check insufficientFunds[1] in bindings
+    check refusedForFunds(
+      "Failed to transfer funds: Wallet does not have enough funds, available=3"
+    )
+    check refusedForFunds("Insufficient funds to cover deposit amount.")
+    check not refusedForFunds("Failed to add transaction to mempool: closed")
+
+suite "jwrite (N-5.2)":
+  test "every operation and proof, written and read back":
+    let t = parsed(tx()).readTransaction("transaction")
+    check t.isOk
+    let text = renderTransaction(t.get)
+    let back = parsed(text).readTransaction("transaction")
+    check back.isOk
+    check encode(BlockchainSubmitSignedTransactionRequest(transaction: back.get)).get ==
+      encode(BlockchainSubmitSignedTransactionRequest(transaction: t.get)).get
+    for s in t.get.ops:
+      check parsed(renderOp(s.op)).readOp("op").get.kind == s.op.kind
+      check parsed(renderProof(s.proof)).readProof("proof").get.kind == s.proof.kind
+
+  test "text is escaped; the fund request has the builder's members":
+    var op = parsed(tx()).readTransaction("transaction").get.ops[6].op
+    op.arm_blockchain_Sdp_declare_op.locators = @["/ip4/1.2.3.4/udp/1\"\\\n"]
+    let back = parsed(renderOp(op)).readOp("op")
+    check back.isOk
+    check back.get.arm_blockchain_Sdp_declare_op.locators ==
+      op.arm_blockchain_Sdp_declare_op.locators
+    let req = BlockchainWalletFundTxRequest(
+      ops: @[op],
+      change_public_key: newSeqWith(32, 1'u8),
+      funding_public_keys: @[newSeqWith(32, 2'u8)],
+      max_tx_fee: high(uint64),
+    )
+    let j = parsed(renderFundRequest(req))
+    check j.only(
+      [
+        "tip", "tx_builder", "change_public_key", "funding_public_keys", "max_tx_fee",
+        "priority_fee_percent",
+      ],
+      "request",
+    ).isOk
+    check j.field("tip", "request").get.isNull
+    check j.field("max_tx_fee", "request").get.u64("fee").get == high(uint64)
+    check j.field("priority_fee_percent", "request").get.u64("p").get == 0
+    let builder = j.field("tx_builder", "request").get
+    check builder.only(
+      ["mantle_tx", "ledger_inputs", "pending_transfer", "channel_multi_sig_proofs"],
+      "builder",
+    ).isOk
+    let ops = builder.field("mantle_tx", "b").get.field("ops", "m").get.list("ops").get
+    check ops.len == 1
+    check ops[0].readOp("op").get.kind == BlockchainOpKind.blockchain_Sdp_declare_op
+
+  test "a funded transaction, with and without the fee transfer's proof":
+    let proof = "{\"ZkSig\":" & zkSig() & "}"
+    let body =
+      "{\"tip\":\"" & hx("0a") & "\",\"funded_tx\":{\"fork_digest\":\"" & hx("fd") &
+      "\",\"ops\":[" &
+      op(0, "{\"inputs\":[\"" & hx("01") & "\"],\"outputs\":[" & note() & "]}") &
+      "]},\"transfer_proof\":" & proof & "}"
+    let f = fundedOf(body)
+    check f.isOk
+    check f.get.tip == newSeqWith(32, 0x0a'u8)
+    check f.get.ops.len == 1 and f.get.transfer_proof.isSome
+    let none = body.replace("\"transfer_proof\":" & proof, "\"transfer_proof\":null")
+    check fundedOf(none).get.transfer_proof.isNone
+    check fundedOf(body.replace("\"tip\"", "\"tips\"")).isErr

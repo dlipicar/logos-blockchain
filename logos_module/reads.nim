@@ -398,6 +398,11 @@ proc mapTransaction*(
 ): Result[BlockchainTransactionResponseAROkMap, ReadError] =
   transactionOf(r.bigText)
 
+proc mapFunded*(
+    r: LbgResult
+): Result[BlockchainWalletFundTxResponseAROkMap, ReadError] =
+  fundedOf(r.bigText)
+
 proc mapBlockEvents*(
     r: LbgResult
 ): Result[BlockchainBlockEventsResponseAROkMap, ReadError] =

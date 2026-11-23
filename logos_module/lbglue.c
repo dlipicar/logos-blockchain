@@ -16,6 +16,7 @@
 #include "lbglue.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,9 +29,10 @@
 void lcn_kit_post(void *poster, void (*fn)(void *), void *payload);
 
 enum { J_FREE = 0, J_QUEUED, J_RUNNING, J_DONE, J_ABANDONED };
-/* [IMPL] G471: four short workers (N-3's §3.5), one watchdog, one long. */
+/* [IMPL] G471: four short workers (N-3's §3.5), one watchdog, one long, and
+ * N-5.2's store worker (§4.4). */
 #define LBG_SHORT_WORKERS 4
-#define LBG_WORKERS (LBG_SHORT_WORKERS + 2)
+#define LBG_WORKERS (LBG_SHORT_WORKERS + 3)
 #define LBG_LONG_QUEUE 8   /* [IMPL] queued long jobs; more answer 0 at submit */
 #define LBG_MAX_BIG ((size_t)256 << 20) /* [IMPL] no `big` copy above 256 MiB */
 #define LBG_MAX_JOBS 256   /* [IMPL] a full table answers 0 at submit */
@@ -45,6 +47,10 @@ typedef struct {
   int32_t has_a, has_b;
   uint8_t a[32], b[32];
   uint64_t n1, n2, max_big;
+  int32_t has_c;
+  uint8_t c[32];
+  uint8_t *list, *list2, *blob, *data; /* the glue's copies */
+  size_t nlist, nlist2, blob_len, data_len;
   LbgResult res;
 } Job;
 
@@ -76,6 +82,12 @@ static struct LogosBlockchainNode *node;
 
 #ifdef LCN_TEST_HOOKS
 static uint32_t test_network_slow_ms;
+static uint32_t test_long_slow_ms;
+/* `withdraw_stub`: the success the library's `blend_withdraw` would answer,
+ * in place of the call (G479's condition 4). */
+static int test_withdraw_set;
+static uint8_t test_withdraw_hash[32];
+static uint32_t test_withdraw_epoch;
 static char *test_state_dir;
 static uint64_t test_last_job_id, test_last_copy_id;
 static int test_block_captured;
@@ -163,6 +175,7 @@ static const char *kind_name(int kind) {
   case LBG_OPEN_METRICS: return "open_metrics";
   case LBG_CHANNEL_STATE: return "channel_state";
   case LBG_BLEND_INFO: return "blend_info";
+  case LBG_WALLET_FUND: return "wallet_fund";
   default: return "other";
   }
 }
@@ -453,6 +466,131 @@ static void run_read(Job *j, struct LogosBlockchainNode *n) {
   }
 }
 
+static int is_spend(int kind) { return kind >= LBG_TRANSFER && kind <= LBG_BLEND_WITHDRAW; }
+
+/* N-5.2's spends and the two calls beside them, on the long worker
+ * (stepN-5-plan.md §4.3). The stock entries, as they are: each runs
+ * `block_on` on the node's runtime and returns once the mempool took the
+ * transaction (`pow_claim`: once Blend published it). */
+static void run_spend(Job *j, struct LogosBlockchainNode *n) {
+  LbgResult *r = &j->res;
+  const HeaderId *tip = j->has_b ? (const HeaderId *)j->b : NULL;
+  const uint8_t *keys[LBG_MAX_LIST];
+  for (size_t i = 0; i < j->nlist; i++) keys[i] = j->list + 32 * i;
+  const uint8_t *meta = j->blob_len ? j->blob : NULL;
+  double t0 = now_ms();
+  switch (j->kind) {
+  case LBG_TRANSFER: {
+    TransferFundsArguments a = {
+        .optional_tip = tip,
+        .change_public_key = j->a,
+        .funding_public_keys = keys,
+        .funding_public_keys_len = j->nlist,
+        .recipient_public_key = j->c,
+        .amount = j->n1,
+    };
+    FfiTransferFundsResult s = transfer_funds(n, &a);
+    take_status(r, s.error);
+    if (r->code == Ok) memcpy(r->hash, s.value, 32);
+    break;
+  }
+  case LBG_DEPOSIT: {
+    ChannelDepositArguments a = {
+        .optional_tip = tip,
+        .channel_id = j->a,
+        .funding_public_key = j->c,
+        .amount = j->n1,
+        .metadata = meta,
+        .metadata_len = j->blob_len,
+    };
+    FfiChannelDepositResult s = channel_deposit(n, &a);
+    take_status(r, s.error);
+    if (r->code == Ok) memcpy(r->hash, s.value, 32);
+    break;
+  }
+  case LBG_DEPOSIT_NOTES: {
+    ChannelDepositWithNotesArguments a = {
+        .optional_tip = tip,
+        .channel_id = j->a,
+        .input_note_ids = (const NoteId *)j->list2,
+        .input_note_ids_len = j->nlist2,
+        .metadata = meta,
+        .metadata_len = j->blob_len,
+        .change_public_key = j->c,
+        .funding_public_keys = keys,
+        .funding_public_keys_len = j->nlist,
+        .max_tx_fee = j->n1,
+    };
+    FfiChannelDepositResult s = channel_deposit_with_notes(n, &a);
+    take_status(r, s.error);
+    if (r->code == Ok) memcpy(r->hash, s.value, 32);
+    break;
+  }
+  case LBG_WALLET_FUND: {
+    FfiWalletFundResult s = wallet_fund_tx(n, j->text ? j->text : "");
+    take_status(r, s.error);
+    if (r->code == Ok) take_big(r, s.value, j->max_big, j->kind);
+    break;
+  }
+  case LBG_SUBMIT_TX: {
+    FfiSubmitTransactionResult s = submit_signed_transaction(n, j->text ? j->text : "");
+    take_status(r, s.error);
+    if (r->code == Ok) memcpy(r->hash, s.value, 32);
+    break;
+  }
+  case LBG_LEADER_CLAIM: {
+    FfiLeaderClaimResult s = leader_claim(n);
+    take_status(r, s.error);
+    if (r->code == Ok) memcpy(r->hash, s.value, 32);
+    break;
+  }
+  case LBG_POW_CLAIM: {
+    FfiPoWClaimResult s = pow_claim(n, j->has_a ? j->a : NULL);
+    take_status(r, s.error);
+    if (r->code == Ok) memcpy(r->hash, s.value, 32);
+    break;
+  }
+  case LBG_BLEND_JOIN: {
+    FfiStatusResult_DeclarationId s =
+        blend_join_as_core_node(n, j->text ? j->text : "", j->has_a ? j->a : NULL);
+    take_status(r, s.error);
+    if (r->code == Ok) memcpy(r->hash, s.value._0, 32);
+    break;
+  }
+  case LBG_BLEND_WITHDRAW: {
+    /* At e0d79cc25 it fails (ISSUES.md 217); wrapped as it is. */
+    FfiStatusResult_BlendWithdrawal s;
+#ifdef LCN_TEST_HOOKS
+    /* A stock successful result, laid out as the library's header has it,
+     * so the copy below, the record and the `withdrawn` answer are tested
+     * without the library (G479's condition 4). */
+    pthread_mutex_lock(&mu);
+    int stub = test_withdraw_set;
+    if (stub) {
+      memset(&s, 0, sizeof s);
+      s.error.code = Ok;
+      s.error.message = NULL;
+      memcpy(s.value.tx_hash, test_withdraw_hash, 32);
+      s.value.unlocks_at_epoch = test_withdraw_epoch;
+    }
+    pthread_mutex_unlock(&mu);
+    if (!stub)
+#endif
+      s = blend_withdraw(n);
+    take_status(r, s.error);
+    if (r->code == Ok) {
+      memcpy(r->hash, s.value.tx_hash, 32);
+      r->value = s.value.unlocks_at_epoch;
+    }
+    break;
+  }
+  default:
+    r->code = LBG_UNSUPPORTED;
+    snprintf(r->message, sizeof r->message, "unknown job kind %d", j->kind);
+  }
+  r->call_ms = now_ms() - t0;
+}
+
 /* One job's library call, on a worker, with no lock held. */
 #ifdef LCN_TEST_HOOKS
 /* A subscribe after a faked end: the library's subscription still runs. */
@@ -465,18 +603,101 @@ static int test_rearm(int stream) {
 }
 #endif
 
+/* LBG_WRITE_DURABLE: keystore.nim's `writePrivate`, then the directory synced
+ * (`writeDurable`), so the rename is on the medium when the job ends. */
+static void io_failed(LbgResult *r, int e, const char *what, const char *path) {
+  r->code = LBG_IO_ERROR;
+  snprintf(r->message, sizeof r->message, "%s %s: %s", what, path, strerror(e));
+}
+
+static void write_durable(LbgResult *r, const char *path, const uint8_t *data, size_t len) {
+  double t0 = now_ms();
+  char tmp[4200], dir[4200];
+  if (!path || snprintf(tmp, sizeof tmp, "%s.tmp-%ld", path, (long)getpid()) >= (int)sizeof tmp) {
+    r->code = LBG_IO_ERROR;
+    snprintf(r->message, sizeof r->message, "the records' path is too long");
+    return;
+  }
+  unlink(tmp);
+  int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+  if (fd < 0) {
+    io_failed(r, errno, "cannot create", tmp);
+    return;
+  }
+  size_t off = 0;
+  while (off < len) {
+    ssize_t k = write(fd, data + off, len - off);
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0) {
+      int e = k < 0 ? errno : EIO;
+      close(fd);
+      unlink(tmp);
+      io_failed(r, e, "cannot write", tmp);
+      return;
+    }
+    off += (size_t)k;
+  }
+  int e = 0;
+  if (fsync(fd) != 0) e = errno;
+  if (close(fd) != 0 && !e) e = errno;
+  if (e) {
+    unlink(tmp);
+    io_failed(r, e, "cannot finish", tmp);
+    return;
+  }
+  if (rename(tmp, path) != 0) {
+    e = errno;
+    unlink(tmp);
+    io_failed(r, e, "cannot move into place", tmp);
+    return;
+  }
+  const char *slash = strrchr(path, '/');
+  if (!slash) {
+    snprintf(dir, sizeof dir, ".");
+  } else if (slash == path) {
+    snprintf(dir, sizeof dir, "/");
+  } else {
+    snprintf(dir, sizeof dir, "%.*s", (int)(slash - path), path);
+  }
+  int dfd = open(dir, O_RDONLY | O_CLOEXEC);
+  if (dfd < 0) {
+    io_failed(r, errno, "cannot open", dir);
+    return;
+  }
+  if (fsync(dfd) != 0) e = errno;
+  close(dfd);
+  if (e) {
+    io_failed(r, e, "cannot sync", dir);
+    return;
+  }
+  r->code = Ok;
+  r->call_ms = now_ms() - t0;
+}
+
 static void run_job(Job *j, struct LogosBlockchainNode *n) {
   LbgResult *r = &j->res;
   memset(r, 0, sizeof *r);
   r->kind = j->kind;
   int needs_node = j->kind != LBG_START && j->kind != LBG_PEER_ID && j->kind != LBG_GENCONFIG &&
-                   j->kind != LBG_PARTICIPATE && j->kind != LBG_DEPLOYMENT_INFO;
+                   j->kind != LBG_PARTICIPATE && j->kind != LBG_DEPLOYMENT_INFO &&
+                   j->kind != LBG_WRITE_DURABLE;
   if (needs_node && !n) {
     r->code = LBG_NO_NODE;
     snprintf(r->message, sizeof r->message, "the node is not running");
     return;
   }
+#ifdef LCN_TEST_HOOKS
+  if (j->cls == LBG_LONG) {
+    pthread_mutex_lock(&mu);
+    uint32_t slow = test_long_slow_ms;
+    pthread_mutex_unlock(&mu);
+    if (slow) usleep((useconds_t)slow * 1000);
+  }
+#endif
   switch (j->kind) {
+  case LBG_WRITE_DURABLE:
+    write_durable(r, j->text, j->data, j->data_len);
+    break;
   case LBG_START: {
     /* The stock start, as it is (the owner's (b) of 2026-11-22): it starts
      * every service, SystemSig (the process's SIGINT) and the HTTP API among
@@ -594,6 +815,8 @@ static void run_job(Job *j, struct LogosBlockchainNode *n) {
   default:
     if (j->kind >= LBG_FORK_DIGEST && j->kind <= LBG_BLEND_STATUS) {
       run_read(j, n);
+    } else if (is_spend(j->kind)) {
+      run_spend(j, n);
     } else {
       r->code = LBG_UNSUPPORTED;
       snprintf(r->message, sizeof r->message, "unknown job kind %d", j->kind);
@@ -605,6 +828,10 @@ static void release_job(Job *j) {
   lbg_release(&j->res);
   free(j->text);
   free(j->text2);
+  free(j->list);
+  free(j->list2);
+  free(j->blob);
+  free(j->data);
   memset(j, 0, sizeof *j);
   counters.jobs_freed++;
 }
@@ -616,9 +843,13 @@ static Job *find_job(uint64_t id) {
   return NULL;
 }
 
-/* The worker's class: the short ones first, then the watchdog's, the long. */
+/* The worker's class: the short ones first, then the watchdog's, the long,
+ * the store. */
 static int class_of_worker(int i) {
-  return i < LBG_SHORT_WORKERS ? LBG_SHORT : i == LBG_SHORT_WORKERS ? LBG_WATCH : LBG_LONG;
+  return i < LBG_SHORT_WORKERS        ? LBG_SHORT
+         : i == LBG_SHORT_WORKERS     ? LBG_WATCH
+         : i == LBG_SHORT_WORKERS + 1 ? LBG_LONG
+                                      : LBG_STORE;
 }
 
 static void *worker(void *arg) {
@@ -767,6 +998,8 @@ int lbg_setup(void *p, lbg_post_fn on_done, lbg_post_fn on_event, const char *st
   memset(&counters, 0, sizeof counters);
 #ifdef LCN_TEST_HOOKS
   test_network_slow_ms = 0;
+  test_long_slow_ms = 0;
+  test_withdraw_set = 0;
   free(test_state_dir);
   test_state_dir = state_dir ? strdup(state_dir) : NULL;
   test_block_captured = 0;
@@ -803,17 +1036,52 @@ uint64_t lbg_submit(int kind, const char *text, const char *text2) {
   return lbg_submit_with(kind, LBG_SHORT, &a);
 }
 
+static uint8_t *copy_bytes(const uint8_t *src, size_t n, int *failed) {
+  if (n == 0) return NULL;
+  uint8_t *c = src ? malloc(n) : NULL;
+  if (!c) {
+    *failed = 1;
+    return NULL;
+  }
+  memcpy(c, src, n);
+  return c;
+}
+
+static int long_queued(void) {
+  int queued = 0;
+  for (int i = 0; i < LBG_MAX_JOBS; i++)
+    if (jobs[i].state == J_QUEUED && jobs[i].cls == LBG_LONG) queued++;
+  return queued;
+}
+
+int lbg_long_room(void) {
+  int room = 0;
+  pthread_mutex_lock(&mu);
+  if (!closed && jobs && long_queued() < LBG_LONG_QUEUE) {
+    for (int i = 0; i < LBG_MAX_JOBS; i++)
+      if (jobs[i].state == J_FREE) {
+        room = 1;
+        break;
+      }
+  }
+  pthread_mutex_unlock(&mu);
+  return room;
+}
+
 uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args) {
   uint64_t id = 0;
   const char *text = args->text, *text2 = args->text2;
-  if (cls != LBG_SHORT && cls != LBG_WATCH && cls != LBG_LONG) return 0;
+  if (cls != LBG_SHORT && cls != LBG_WATCH && cls != LBG_LONG && cls != LBG_STORE) return 0;
+  if (is_spend(kind)) cls = LBG_LONG;
+  if (kind == LBG_WRITE_DURABLE) cls = LBG_STORE;
+  else if (cls == LBG_STORE) return 0;
+  if (args->nlist > LBG_MAX_LIST || args->nlist2 > LBG_MAX_LIST || args->blob_len > LBG_MAX_BLOB ||
+      args->data_len > LBG_MAX_DATA)
+    return 0;
   pthread_mutex_lock(&mu);
   int full = 0;
   if (!closed && jobs && cls == LBG_LONG) {
-    int queued = 0;
-    for (int i = 0; i < LBG_MAX_JOBS; i++)
-      if (jobs[i].state == J_QUEUED && jobs[i].cls == LBG_LONG) queued++;
-    if (queued >= LBG_LONG_QUEUE) {
+    if (long_queued() >= LBG_LONG_QUEUE) {
       full = 1;
       counters.long_refused++;
     }
@@ -825,12 +1093,27 @@ uint64_t lbg_submit_with(int kind, int cls, const LbgArgs *args) {
       memset(j, 0, sizeof *j);
       j->text = text ? strdup(text) : NULL;
       j->text2 = text2 ? strdup(text2) : NULL;
-      if ((text && !j->text) || (text2 && !j->text2)) {
+      int failed = (text && !j->text) || (text2 && !j->text2);
+      j->list = copy_bytes(args->list, 32 * args->nlist, &failed);
+      j->list2 = copy_bytes(args->list2, 32 * args->nlist2, &failed);
+      j->blob = copy_bytes(args->blob, args->blob_len, &failed);
+      j->data = copy_bytes(args->data, args->data_len, &failed);
+      if (failed) {
         free(j->text);
         free(j->text2);
+        free(j->list);
+        free(j->list2);
+        free(j->blob);
+        free(j->data);
         memset(j, 0, sizeof *j);
         break;
       }
+      j->nlist = args->nlist;
+      j->nlist2 = args->nlist2;
+      j->blob_len = args->blob_len;
+      j->data_len = args->data_len;
+      j->has_c = args->has_c;
+      memcpy(j->c, args->c, 32);
       j->id = id = next_id++;
       j->kind = kind;
       j->cls = cls;
@@ -890,6 +1173,19 @@ void lbg_cancel(uint64_t id) {
   pthread_mutex_unlock(&mu);
 }
 
+int lbg_cancel_queued(uint64_t id) {
+  int removed = 0;
+  pthread_mutex_lock(&mu);
+  Job *j = find_job(id);
+  if (j && j->state == J_QUEUED) {
+    release_job(j);
+    counters.queued_cancelled++;
+    removed = 1;
+  }
+  pthread_mutex_unlock(&mu);
+  return removed;
+}
+
 int lbg_take_event(uint64_t id, char **json, int *end) {
   int stream;
   return lbg_take_event_from(id, json, end, &stream);
@@ -927,6 +1223,20 @@ void lbg_free_event(char *json) { free(json); }
 void lbg_test_configure(uint32_t network_slow_ms) {
   pthread_mutex_lock(&mu);
   test_network_slow_ms = network_slow_ms;
+  pthread_mutex_unlock(&mu);
+}
+
+void lbg_test_long_slow(uint32_t long_slow_ms) {
+  pthread_mutex_lock(&mu);
+  test_long_slow_ms = long_slow_ms;
+  pthread_mutex_unlock(&mu);
+}
+
+void lbg_test_withdraw_stub(const uint8_t *tx_hash, uint32_t unlocks_at_epoch) {
+  pthread_mutex_lock(&mu);
+  test_withdraw_set = 1;
+  memcpy(test_withdraw_hash, tx_hash, 32);
+  test_withdraw_epoch = unlocks_at_epoch;
   pthread_mutex_unlock(&mu);
 }
 

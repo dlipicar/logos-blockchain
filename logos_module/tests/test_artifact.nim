@@ -158,6 +158,21 @@ suite "T1 artifact":
     check "lcn_kit_strict_destroy_build" notin bytes
     check "lcn_test_hooks_" notin bytes
     check ("LCN_TEST_" & "HOOKS_BUILD") notin bytes
+    # The module's own hooks (`-d:lcnTestHooks`, `LCN_TEST_HOOKS` in the
+    # glue; only `buildModule` passes it): no hook file, no key, no glue
+    # entry. N-5.2's `withdraw_stub` and `channel_deposit_stock` among them
+    # (planning, 2026-11-22).
+    for marker in [
+      "lcn-test-hooks", "withdraw_stub", "channel_deposit_stock", "long_slow_ms",
+      "spend_keep_ms", "network_slow_ms", "block_stream_faults", "swap_deployment",
+      "fail_start_mining", "lbg_test_",
+    ]:
+      checkpoint marker
+      check marker notin bytes
+    for line in sh("nm " & quoteShell(lib)).splitLines:
+      if "lbg_test_" in line:
+        checkpoint line
+        check false
 
   test "the stock start is inside, hidden":
     var found = ""
