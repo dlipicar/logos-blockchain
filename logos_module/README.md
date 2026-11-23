@@ -596,7 +596,12 @@ system libraries from its `nix-support/native-static-libs` (or
 or one suite: `nim c -r --mm:<orc|refc> [-d:release] tests/<suite>.nim`, with the
 SDK installed or `LCN_CORE` set. In Nix, each suite and memory manager is a
 check (`blockchain-module-<suite>-<orc|refc|orcrelease>`), with the SDK from the
-logos-core-nim input.
+logos-core-nim input. `blockchain-module-lint-callbacks` runs `lcn-gen
+lint-callbacks` over the module's sources and `generated/` (logos-core-nim
+DECISIONS G467): `onDone` and `onEvent`, which the glue posts through
+`lcn_kit_post`, are `{.lcnModuleThread.}`, and `report_failure` goes through
+`RouteSet.prepareRc`, so no completion procedure of the module's own reaches
+the binding (G464).
 
 | Variable | What |
 |---|---|

@@ -22,7 +22,8 @@
 
 import std/[atomics, json, os, strutils, tables]
 import logos_sdk/cbor
-import logos_sdk/kit/rcclient
+import logos_sdk/base/entry
+import logos_sdk/kit/routes
 import ./generated/blockchain_module_kit
 import
   ./[
@@ -120,8 +121,9 @@ type
     watch: Future[void]
     watchMs: int
     stopped: bool ## the inner node stopped by itself
-    rcCall: LogosAsyncCall ## `report_failure`, once
-    rcPrepared: bool
+    routes: RouteSet
+      ## holds `report_failure`'s call, made at the first one (G464); closed by
+      ## destroy
     version, commit, peerId: string
     resubscribes, eventsDropped, eventsPublished: int
     participations: int ## `participation_data`'s directories, numbered
@@ -187,8 +189,9 @@ proc spendDone(m: Node, id: uint64, job: SpendJob)
 proc writeDone(m: Node, id: uint64)
 proc keyDone(m: Node, id: uint64)
 
-proc onDone(payload: pointer) {.cdecl, gcsafe, raises: [].} =
-  ## Posted by a worker; runs on the module thread. A spend's outcome is
+proc onDone(payload: pointer) {.lcnModuleThread.} =
+  ## Posted by a worker through `lcn_kit_post`; runs on the module thread,
+  ## which it registers first (G465). A spend's outcome is
   ## recorded here, whether or not its handler still waits (§4.3). A v2
   ## read's waiter is woken, and its handler takes the result itself
   ## (`taken`). Otherwise the glue's closed mark is tested first, inside
@@ -275,22 +278,18 @@ proc wait(
 
 # Failure of the inner node (§3.6) -----------------------------------------------------
 
-proc rcComplete(
-    userData: pointer,
-    result: LogosResult,
-    responseCbor: ptr UncheckedArray[uint8],
-    responseCborLen: csize_t,
-    owner: LogosResponseOwner,
-) {.cdecl, gcsafe, raises: [].} =
-  ## On a Runtime thread: the outcome is kept, the response released.
-  ## [G339] That thread registers with this library's Nim runtime before it
-  ## allocates: under orc this sets up the thread's allocator, without which
-  ## copying the status's message faults (a Module Host's pool thread that had
-  ## run no entry of this library; T8's stub completes the same way).
-  callbackEnter()
-  var (code, copy) = readCompletion(result, responseCbor, responseCborLen, owner)
-  copy.free()
-  reportOutcome.store(ord(code))
+proc onReported(
+    outcome: Result[LogosNSRuntimeControlReportFailureResponse, InvocationFailure],
+    user: pointer,
+) {.nimcall, gcsafe, raises: [].} =
+  ## `report_failure`'s completion, decoded by the SDK and run on the module
+  ## thread (`RouteSet.prepareRc`, G464): the outcome is kept. No completion
+  ## procedure of the module's own reaches the binding, so none registers a
+  ## Runtime thread (N-3.4's G339 fix lives in the SDK's marked callback).
+  if outcome.isOk:
+    reportOutcome.store(ord(ecOk))
+  else:
+    reportOutcome.store(ord(outcome.error.code))
 
 proc nodeStopped(m: Node, library: string) =
   ## Once: every method answers `node-stopped` from now on, and the Runtime
@@ -301,13 +300,19 @@ proc nodeStopped(m: Node, library: string) =
   let reason = clip("the blockchain node stopped by itself: " & library)
   log(reason)
   let req = LogosNSRuntimeControlReportFailureRequest(reason: Opt.some(reason))
-  let prepared =
-    prepare(m.services.runtimeControl, "report_failure", req, rcComplete, nil, m.rcCall)
+  if m.routes.isNil:
+    let made = newRouteSet(m.services)
+    if made.isErr:
+      log("report_failure was not prepared: " & $made.error)
+      return
+    m.routes = made.get
+  let prepared = m.routes.prepareRc(
+    "report_failure", req, LogosNSRuntimeControlReportFailureResponse, onReported
+  )
   if prepared.isErr:
     log("report_failure was not prepared: " & $prepared.error)
     return
-  m.rcPrepared = true
-  submit(m.rcCall)
+  prepared.get.submit()
 
 proc refusal(m: Node, r: JobResult): (string, string) =
   ## The contract's `code` and the module's own `reason` for a refused call;
@@ -580,8 +585,9 @@ proc noteBlock(m: Node, b: BlockchainNewBlockEvent) =
   if changed or m.writesFailed > 0:
     m.persist()
 
-proc onEvent(payload: pointer) {.cdecl, gcsafe, raises: [].} =
-  ## Posted by a subscription's callback; runs on the module thread. One
+proc onEvent(payload: pointer) {.lcnModuleThread.} =
+  ## Posted by a subscription's callback through `lcn_kit_post`; runs on the
+  ## module thread, which it registers first (G465). One
   ## processed block gives `chain_progress_event` and `new_block_event`, each
   ## dropped alone when its fields cannot be read; a LIB block gives
   ## `lib_event` (§4.9).
@@ -1051,10 +1057,13 @@ proc destroyModule(m: Node): Future[void] {.async: (raises: []).} =
   # 1. The watchdog.
   if not m.watch.isNil:
     await m.watch.cancelAndWait()
-  # A report still in flight is ended before the binding goes away.
-  if m.rcPrepared:
-    release(m.rcCall)
-    m.rcPrepared = false
+  # A report still in flight is ended before the binding goes away; a
+  # completion already queued for this thread is dropped there (G339).
+  if not m.routes.isNil:
+    let closed = m.routes.close()
+    if closed.isErr:
+      log("report_failure's call was not released: " & $closed.error)
+    m.routes = nil
   # 2-6. The closed mark, the queue, the running jobs, the node, the workers.
   var report: LbgDestroyReport
   lbgDestroy(addr report)
