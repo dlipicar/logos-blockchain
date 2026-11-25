@@ -41,17 +41,17 @@
         "nixpkgs-nph": "nixpkgs-nph"
       },
       "locked": {
-        "lastModified": 1795312596,
-        "narHash": "sha256-tJUqCmb7xe0tFVgFmSHVKnDKmjEGsQ6OLDmSUbrRl58=",
+        "lastModified": 1795598118,
+        "narHash": "sha256-eABjcU4mp9avjTU7CFNoCnIgh4ZXOkRFC1v8xKA16iM=",
         "ref": "master",
-        "rev": "349f4a553c76c8211bf5d8c7c526989bba1840d0",
-        "revCount": 549,
+        "rev": "b823baa85d5fd556760a7391e031f9b83088ace6",
+        "revCount": 771,
         "type": "git",
         "url": "https://github.com/dlipicar/logos-core-nim"
       },
       "original": {
         "ref": "master",
-        "rev": "349f4a553c76c8211bf5d8c7c526989bba1840d0",
+        "rev": "b823baa85d5fd556760a7391e031f9b83088ace6",
         "type": "git",
         "url": "https://github.com/dlipicar/logos-core-nim"
       }

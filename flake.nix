@@ -26,7 +26,7 @@
     # tier5-plans/stepN-3-plan.md §4.1): the core commit the module was built
     # on, through the git fetcher (a github: tarball's NAR hash has drifted).
     # Local validation overrides it with a checkout (--override-input).
-    logos-core-nim.url = "git+https://github.com/dlipicar/logos-core-nim?ref=master&rev=349f4a553c76c8211bf5d8c7c526989bba1840d0";
+    logos-core-nim.url = "git+https://github.com/dlipicar/logos-core-nim?ref=master&rev=b823baa85d5fd556760a7391e031f9b83088ace6";
   };
 
   outputs =
