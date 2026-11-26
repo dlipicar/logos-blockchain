@@ -512,6 +512,20 @@ The keys are the library's own (`generate_user_config`), never made in Nim. A
 keystore placed before the first start is used as is. Copying a state
 directory copies the node's identity and its funds.
 
+**The keystore's mode is set, never checked** (the library's limit, wrapped
+as it is: ISSUES.md 225). The 0600 above is what the module writes: the
+first `_init` sets the generated keystore to 0600 before renaming it into
+place, and a key method's copy is 0600 from its creation. No start checks
+the mode of a keystore that is already there: not one placed before the
+first start, nor one whose mode changed later. At every `_init` the module
+passes the path to the library's `generate_user_config`, and the library
+reads the file (`Keystore::load`: `read_to_string`) whatever its mode, its
+owner or its links, and again when the node starts. A `keystore.yaml` at
+0644 starts the node as it is, while every local user can read the node's
+keys. Keep it 0600, owned by the node's user: the mode is the keystore's
+only protection (above, "What is left on the medium"). The one key file the
+module does check is `key-import`, at each `add_placed_key` (above).
+
 The library's wallet indexes the ledger at its first start only (I131 (d): the
 module wraps it as it is). So a key that already holds funds goes into the
 keystore before the first start of a new instance, which then syncs the chain
