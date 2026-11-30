@@ -13,9 +13,9 @@
 
 import std/[atomics, os]
 import results
-import logos_sdk/abi/[checks, types]
-import logos_sdk/iface/outcome
-import logos_sdk/testing/kitruntime
+import logos_sdk_common/abi/[checks, types]
+import logos_sdk_common/iface/outcome
+import logos_sdk_common/testing/kitruntime
 
 export atomics
 

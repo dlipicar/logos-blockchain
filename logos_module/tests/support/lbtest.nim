@@ -20,11 +20,12 @@
 
 import std/[atomics, dynlib, locks, net, os, posix, strutils, times]
 import results
-import logos_sdk/abi/[checks, types]
-import logos_sdk/commitment/[construct, schema]
-import logos_sdk/iface/outcome
-import logos_sdk/kit/rc_types
-import logos_sdk/testing/[kitbuild, kitruntime]
+import logos_sdk_common/abi/[checks, types]
+import logos_sdk_common/commitment/[construct, schema]
+import logos_sdk_common/iface/outcome
+import logos_sdk_common/contracts/rc_types
+import logos_sdk/testing/kitbuild
+import logos_sdk_common/testing/kitruntime
 import ../../generated/[blockchain_module_types, blockchain_module_configuration_types]
 import ../../userconfig
 import ./loopback

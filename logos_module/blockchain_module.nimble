@@ -12,7 +12,8 @@ when (NimbleMajor, NimbleMinor) < (0, 26):
 # Until the repository split's extraction gives it an address, it is installed
 # from a logos-core-nim checkout (tools/install_sdk.sh), and the module has no
 # nimble.lock (N-3.4; README, "Building").
-requires "logos_sdk >= 0.1.0 & < 0.2.0"
+requires "logos_sdk_common >= 0.1.0 & < 0.2.0"
+requires "logos_sdk >= 0.2.0 & < 0.3.0"
 requires "nim >= 2.2.14 & < 2.3.0"
 requires "results >= 0.5.0 & < 0.6.0"
 requires "chronos >= 4.4.0 & < 4.5.0"
@@ -66,7 +67,7 @@ task lib, "the module library (orc, release): LBM_LIB names the static library":
     else:
       "--passL:-Wl,--version-script=" & thisDir() / "generated/blockchain_module_kit.map"
   exec quoteShellCommand(["nim", "c", "--app:lib", "--mm:orc", "-d:release",
-    "-d:noSignalHandler", "--import:logos_sdk/base/hostsignals",
+    "-d:noSignalHandler", "--import:logos_sdk_common/base/hostsignals",
     "--nimMainPrefix:liblbm", "-d:lbmLib=" & need("LBM_LIB"), exports,
     "-o:build/libblockchain_module" & ext, "blockchain_impl.nim"])
 

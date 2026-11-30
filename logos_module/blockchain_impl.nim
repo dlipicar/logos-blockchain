@@ -21,8 +21,8 @@
 {.push raises: [], gcsafe.}
 
 import std/[atomics, json, os, strutils, tables]
-import logos_sdk/cbor
-import logos_sdk/base/entry
+import logos_sdk_common/cbor
+import logos_sdk_common/base/entry
 import logos_sdk/kit/routes
 import ./generated/blockchain_module_kit
 import
@@ -32,7 +32,7 @@ import
   ]
 
 when defined(lcnTestHooks):
-  import logos_sdk/base/testhooks
+  import logos_sdk_common/base/testhooks
   testHooksMarker("blockchain_module")
 
 const

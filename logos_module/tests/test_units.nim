@@ -15,8 +15,8 @@ import
     strutils, times,
   ]
 import unittest2
-import logos_sdk/testing/lockcheck
-import logos_sdk/cbor
+import logos_sdk_common/testing/lockcheck
+import logos_sdk_common/cbor
 import
   ../[
     deployment, digest, events, jmaps, jreads, jwrite, keys, keystore, libenv, ljson,

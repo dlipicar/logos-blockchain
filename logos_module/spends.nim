@@ -24,8 +24,8 @@
 
 import std/[monotimes, os, strutils, times]
 import results
-import logos_sdk/cbor
-import logos_sdk/crypto/blake3
+import logos_sdk_common/cbor
+import logos_sdk_common/crypto/blake3
 import ./keystore
 
 export results

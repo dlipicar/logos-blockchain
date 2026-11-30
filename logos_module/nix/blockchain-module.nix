@@ -31,7 +31,10 @@
   crane,
   rustVersion,
   commonArgs,
+  logosSdkCommon ? null,
+  logosSdk ? null,
   logosCore ? null,
+  logosdNim ? null,
 }:
 let
   lib = pkgs.lib;
@@ -212,21 +215,29 @@ let
     }
   );
 
-  # The module (N-3.2), from logos-core-nim: its Nim, its lcn-gen, its SDK
-  # sources and its locked Nim dependencies (R2: nimble's lock decides, Nix
-  # builds).
-  module = lib.optionalAttrs (logosCore != null) (
+  # The module (N-3.2), from the split Logos Core repos: logos-sdk-common (Nim
+  # helpers, logos_sdk_common), logos-sdk-nim (Nim, lcn-gen, logos_sdk),
+  # logos-core-nim (locked Nim dependencies, core sources/testing), and
+  # logosd-nim (logosd, logosctl, daemon sources/support for T9).
+  module = lib.optionalAttrs (
+    logosSdkCommon != null && logosSdk != null && logosCore != null && logosdNim != null
+  ) (
     let
-      corePkgs = logosCore.packages.${pkgs.stdenv.hostPlatform.system};
-      lcnGen = corePkgs.lcn-gen;
-      deps = import "${logosCore}/nix/nimble-deps.nix" {
+      sdkPkgs = logosSdk.packages.${pkgs.stdenv.hostPlatform.system};
+      daemonPkgs = logosdNim.packages.${pkgs.stdenv.hostPlatform.system};
+      lcnGen = sdkPkgs.lcn-gen;
+      deps = import "${logosSdkCommon}/nix/nimble-deps.nix" {
         inherit (pkgs) lib fetchgit;
         lockFile = "${logosCore}/nimble.lock";
         hashesFile = "${logosCore}/nix/nimble-deps.json";
+        overrides = {
+          logos_sdk_common = logosSdkCommon;
+          logos_sdk = logosSdk;
+        };
       };
-      nimDerivation = pkgs.callPackage "${logosCore}/nix/nim-derivation.nix" {
+      nimDerivation = pkgs.callPackage "${logosSdkCommon}/nix/nim-derivation.nix" {
         inherit deps;
-        inherit (corePkgs) nim;
+        inherit (sdkPkgs) nim;
       };
       ext = if pkgs.stdenv.isDarwin then ".dylib" else ".so";
       exportsFlag =
@@ -262,7 +273,9 @@ let
         ];
       };
       env = ''
-        export LCN_CORE=${logosCore} LCN_NIMBLE_PATHS=$PWD/nimble.paths
+        export LCN_SDK_COMMON=${logosSdkCommon} LCN_SDK=${logosSdk}
+        export LCN_CORE=${logosCore} LCN_DAEMON=${logosdNim}
+        export LCN_NIMBLE_PATHS=$PWD/nimble.paths
         export LCN_GEN=${lib.getExe lcnGen}
         cd logos_module
         # No test sends NTP to a public server (stepN-3 plan §6).
@@ -285,7 +298,7 @@ let
             --extends:contracts/v1.cddl blockchain_module.cddl
           diff -r $TMPDIR/generated generated
           nim c --hints:off --app:lib --mm:orc -d:release -d:noSignalHandler \
-            --import:logos_sdk/base/hostsignals --nimMainPrefix:liblbm \
+            --import:logos_sdk_common/base/hostsignals --nimMainPrefix:liblbm \
             -d:lbmLib=${static} ${exportsFlag} --nimcache:$TMPDIR/nimcache \
             -o:build/libblockchain_module${ext} blockchain_impl.nim
           runHook postBuild
@@ -322,20 +335,20 @@ let
         refc = "--mm:refc";
         orcrelease = "--mm:orc -d:release";
       };
-      # T9 (N-3.3) runs core's packaged programs: an orc release logosd and
+      # T9 (N-3.3) runs logosd-nim's packaged programs: an orc release logosd and
       # logosctl, its Module Host and lcn_call. The sandbox cannot build core's
-      # test builds, which go into the core checkout. The Module Host runs from
+      # test builds, which go into the checkout. The Module Host runs from
       # a copy: the sandbox shows the store as owned by nobody, which G272
-      # refuses for a Module Host (core's logosd-smoke does the same). Under
+      # refuses for a Module Host (daemon's logosd-smoke does the same). Under
       # refc the case skips (G277).
       hostedEnv = ''
         mkdir -p $TMPDIR/host
-        cp ${corePkgs.logosd}/libexec/logos-core/logos-module-host $TMPDIR/host/
+        cp ${daemonPkgs.logosd}/libexec/logos-core/logos-module-host $TMPDIR/host/
         chmod 0755 $TMPDIR/host/logos-module-host
-        export LCN_LOGOSD=${lib.getExe corePkgs.logosd}
-        export LCN_LOGOSCTL=${lib.getExe corePkgs.logosctl}
+        export LCN_LOGOSD=${lib.getExe daemonPkgs.logosd}
+        export LCN_LOGOSCTL=${lib.getExe daemonPkgs.logosctl}
         export LCN_TEST_MODULE_HOST=$TMPDIR/host/logos-module-host
-        export LCN_CALL_LIBRARY=${corePkgs.logosd}/lib/logos-core/liblcn_call${ext}
+        export LCN_CALL_LIBRARY=${daemonPkgs.logosd}/lib/logos-core/liblcn_call${ext}
       '';
       suiteCheck =
         suite: variant:

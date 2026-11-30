@@ -32,16 +32,17 @@
 
 import std/[json, monotimes, os, posix, strutils, times]
 import unittest2
-import logos_sdk/crypto/blake3
-import logos_sdk/iface/accept
-import logos_sdk/kit/rc_types
+import logos_sdk_common/crypto/blake3
+import logos_sdk_common/iface/accept
+import logos_sdk_common/contracts/rc_types
 import logos_sdk/testing/kitbuild
-import logos_core/daemon/[config, daemon_config_types, session, sessioninit]
+import logos_daemon/[config, daemon_config_types, session, sessioninit]
 from logos_core/authority/scopes import encode, sortSet
-from logos_sdk/commitment/construct import buildSchema, pinnedContext
-from logos_sdk/commitment/schema import SchemaModel, declarationRoot, find
+from logos_sdk_common/commitment/construct import buildSchema, pinnedContext
+from logos_sdk_common/commitment/schema import SchemaModel, declarationRoot, find
 from logos_core/permissions import HostAmbient, HostAmbientConstraints
-import support/[clibuild, daemonbuild, daemonproc, modulehostbuild, shortdir, slowdown]
+import support/[clibuild, daemonbuild, daemonproc]
+import logos_core/testing/[modulehostbuild, shortdir, slowdown]
 import support/lbtest
 import ../libenv
 

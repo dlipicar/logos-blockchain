@@ -123,7 +123,7 @@ proc jsonOf(text, what: string): Result[JNode, ReadError] =
     return err(unmapped(what & ": " & n.error))
   ok(n.get)
 
-template mapped[T](v: Result[T, string]): Result[T, ReadError] =
+proc mapped[T](v: Result[T, string]): Result[T, ReadError] =
   if v.isErr:
     Result[T, ReadError].err(unmapped(v.error))
   else:

@@ -14,11 +14,18 @@
 import std/strutils
 
 --noNimblePath
+let sdkCommon = getEnv("LCN_SDK_COMMON")
+let sdk = getEnv("LCN_SDK")
 let core = getEnv("LCN_CORE")
-if core.len > 0 and not fileExists(thisDir() & "/nimble.paths"):
-  switch("path", core & "/sdk/src")
-  let paths = getEnv("LCN_NIMBLE_PATHS", core & "/nimble.paths")
-  if fileExists(paths):
+if not fileExists(thisDir() & "/nimble.paths"):
+  if sdkCommon.len > 0:
+    switch("path", sdkCommon)
+  if sdk.len > 0:
+    switch("path", sdk)
+  elif core.len > 0 and dirExists(core & "/sdk/src"):
+    switch("path", core & "/sdk/src")
+  let paths = getEnv("LCN_NIMBLE_PATHS", if core.len > 0: core & "/nimble.paths" else: "")
+  if paths.len > 0 and fileExists(paths):
     for line in readFile(paths).splitLines:
       let l = line.strip
       if l.startsWith("--path:"):

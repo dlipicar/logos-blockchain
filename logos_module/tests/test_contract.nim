@@ -16,10 +16,10 @@
 import std/[os, osproc, strutils]
 import unittest2
 import results
-import logos_sdk/commitment/[construct, schema]
-import logos_sdk/base/hex
-import logos_sdk/hash/hashinput
-import logos_sdk/iface/[accept, provider]
+import logos_sdk_common/commitment/[construct, schema]
+import logos_sdk_common/base/hex
+import logos_sdk_common/hash/hashinput
+import logos_sdk_common/iface/[accept, provider]
 
 const
   moduleDir = currentSourcePath().parentDir.parentDir

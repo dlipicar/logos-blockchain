@@ -21,12 +21,25 @@
       url = "github:logos-blockchain/logos-blockchain-rust-rapidsnark/e91187f8ccb5bbfc7bb00dac88169112428da78f";
     };
 
-    # The blockchain module's Nim, lcn-gen, SDK and locked Nim dependencies
+    # The blockchain module's split Logos Core SDK, core, and daemon inputs
     # (logos_module/nix/blockchain-module.nix; logos-core-nim's
-    # tier5-plans/stepN-3-plan.md §4.1): the core commit the module was built
-    # on, through the git fetcher (a github: tarball's NAR hash has drifted).
-    # Local validation overrides it with a checkout (--override-input).
-    logos-core-nim.url = "git+https://github.com/dlipicar/logos-core-nim?ref=master&rev=b823baa85d5fd556760a7391e031f9b83088ace6";
+    # tier5-plans/stepN-3-plan.md §4.1).
+    # Local validation overrides them with checkouts (--override-input).
+    logos-sdk-common.url = "github:dlipicar/logos-sdk-common/d8006f6d67f0e5746e92ab98dfc67342a82f51a7";
+    logos-sdk-nim = {
+      url = "github:dlipicar/logos-sdk-nim/4aa9e58a6373ea086e491ae4ef3cd916349f364c";
+      inputs.logos-sdk-common.follows = "logos-sdk-common";
+    };
+    logos-core-nim = {
+      url = "github:dlipicar/logos-core-nim/13df97abe98c8a8b7e2f87e0e33fc24d2faafc30";
+      inputs.logos-sdk-common.follows = "logos-sdk-common";
+      inputs.logos-sdk-nim.follows = "logos-sdk-nim";
+    };
+    logosd-nim = {
+      url = "github:dlipicar/logosd-nim/618123eb7b67a14d3c7a0d625c5862391522a1b9";
+      inputs.logos-sdk-common.follows = "logos-sdk-common";
+      inputs.logos-sdk-nim.follows = "logos-sdk-nim";
+    };
   };
 
   outputs =
@@ -37,7 +50,10 @@
       crane,
       logos-blockchain-circuits,
       rust-rapidsnark,
+      logos-sdk-common,
+      logos-sdk-nim,
       logos-core-nim,
+      logosd-nim,
       ...
     }:
     let
@@ -124,7 +140,10 @@
           # tier5-plans/stepN-3-plan.md §4.1).
           blockchainModule = import ./logos_module/nix/blockchain-module.nix {
             inherit pkgs crane rustVersion commonArgs;
+            logosSdkCommon = logos-sdk-common;
+            logosSdk = logos-sdk-nim;
             logosCore = logos-core-nim;
+            logosdNim = logosd-nim;
           };
 
           logosBlockChainC = craneLib.buildPackage (
