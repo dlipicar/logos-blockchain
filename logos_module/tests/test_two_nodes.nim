@@ -18,7 +18,7 @@
 
 import std/[os, osproc, posix, streams, strutils, times]
 import unittest2
-import ../generated/blockchain_module_types
+import generated/blockchain_module_types
 import support/[lbtest, spending]
 
 const tag = "@@ "

@@ -3,7 +3,7 @@
 
 import std/[json, os, strutils]
 import results
-import ../../generated/blockchain_module_types
+import ../generated/blockchain_module_types
 
 const
   proverLogName* = "MyLogFile.log"

@@ -13,7 +13,7 @@
 
 import std/[os, sequtils, strutils]
 import unittest2
-import ../generated/blockchain_module_types
+import generated/blockchain_module_types
 import support/[lbtest, spending]
 
 let module = loadModule(buildModule())

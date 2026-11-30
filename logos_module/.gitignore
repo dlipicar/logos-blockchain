@@ -1,7 +1,4 @@
-# What nimble rustlib, lib and test leave in the directory.
+# Local test binaries and scratch build output.
 /build/
 /tests/test_*
 !/tests/test_*.nim
-# tools/install_sdk.sh and nimble setup -l (README, "Building").
-/nimbledeps/
-/nimble.paths

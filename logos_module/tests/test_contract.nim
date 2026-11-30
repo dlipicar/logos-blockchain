@@ -9,9 +9,8 @@
 ## match of the contract references (INTERFACE §2.6 l.1717; TF-62, G393).
 ## T12 (test_contract_v2) checks the real v2 against v1.
 ##
-## `LCN_GEN` names the generator. The default is the installed SDK's
-## (`nimbledeps/bin/lcn-gen`, tools/install_sdk.sh), else
-## `$LCN_CORE/build/tools/lcn-gen`.
+## `LCN_GEN` names the Nim code generator (default `$LCN_CORE/build/tools/lcn-gen`).
+## `LCN_COMMON` and `LOGOS_SDK_GEN` name the Rust codegen tools.
 
 import std/[os, osproc, strutils]
 import unittest2
@@ -26,7 +25,7 @@ const
   contractFile = moduleDir / "blockchain_module.cddl" ## v2
   v1File = moduleDir / "contracts" / "v1.cddl"
   configFile = moduleDir / "blockchain_config.cddl"
-  generatedDir = moduleDir / "generated"
+  generatedDir = moduleDir / "tests" / "generated"
   rustGeneratedDir = moduleDir / "rust" / "src" / "generated"
   nimGenerated = [
     "blockchain_module_types.nim", "blockchain_module_configuration_types.nim",

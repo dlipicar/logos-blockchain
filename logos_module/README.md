@@ -1,14 +1,14 @@
 # The blockchain module
 
-A Logos blockchain node run as a Logos Core module, through logos-core-nim's
-Nim module kit (confined, configured, asynchronous). The design is
-logos-core-nim's `tier5-plans/stepN-3-plan.md` (§3) and, for v2,
-`tier5-plans/stepN-5-plan.md`; its decisions are DECISIONS G419–G424, I118,
-G469–G476 and I133. The library is wrapped as it is, patched only where it
-would keep the module from being built, started and stopped under the Runtime
-or from meeting a [SPEC] MUST (the owner's rule of 2026-11-22); its limits are
-stated below. This directory moves to the module's own repository unchanged
-(§3.1).
+A Logos blockchain node run as a Logos Core module, built as a native Rust
+`cdylib` (`logos_module/rust/`) over `logos-sdk-rust` (confined, configured,
+asynchronous). The design is logos-core-nim's `tier5-plans/stepN-3-plan.md` (§3)
+and, for v2, `tier5-plans/stepN-5-plan.md`; its decisions are DECISIONS
+G419–G424, I118, G469–G476 and I133. The node crates are wrapped as they are,
+patched only where it would keep the module from being built, started and
+stopped under the Runtime or from meeting a [SPEC] MUST (the owner's rule of
+2026-11-22); its limits are stated below. This directory moves to the module's
+own repository unchanged (§3.1).
 
 ## What it is
 
@@ -53,7 +53,7 @@ stated below. This directory moves to the module's own repository unchanged
   again. Once the node stopped, the kept answer is served. Calls meanwhile
   share one load. The module keeps no era schedule or clock of its own.
 - **The environment** (I133). The library reads 24 variables of its own
-  (`libenv.nim`, from its clap attributes) at its calls, in place of the
+  (`rust/src/libenv.rs`, from its clap attributes) at its calls, in place of the
   module's configuration, and its `generate_user_config` ends the process on
   a value it cannot parse (ISSUES.md 206, 213). `_init` refuses, naming the
   variable, when any of them is set, empty or not, before any library call.
@@ -383,11 +383,11 @@ stated below. This directory moves to the module's own repository unchanged
   4 MiB, and refuses it unless it is self-contained: no `!include`, directive
   (a line starting with `%`), verbatim tag (`!<`), `%` in a tag, byte order
   mark or NUL byte, the spellings YAML has for the include tag. It hashes
-  those bytes (BearSSL's SHA-256) and the library starts from the module's
-  copy of them, `<state_dir>/run/deployment.yaml`, so a file changed after
-  the check never reaches it. Without `sha256` the library reads the file
-  named, with its includes. `fixtures/standalone-deployment-flat.yaml` is the
-  library's standalone deployment made self-contained.
+  those bytes (SHA-256) and the node starts from the module's copy of them,
+  `<state_dir>/run/deployment.yaml`, so a file changed after the check never
+  reaches it. Without `sha256` the node reads the file named, with its
+  includes. `fixtures/standalone-deployment-flat.yaml` is the node's standalone
+  deployment made self-contained.
 - **Life** (G423). `_init` starts the inner node and `_destroy` stops it.
   There is no `start`, `stop` or key method. An inner node that stops by
   itself makes every method answer `node-stopped`, and the module reports one
@@ -508,7 +508,7 @@ stated below. This directory moves to the module's own repository unchanged
 <state_dir>/spends.cbor.tmp        0600; a write's new file, renamed over spends.cbor; one a kill left goes at _init
 ```
 
-The keys are the library's own (`generate_user_config`), never made in Nim. A
+The keys are the node's own (`generate_user_config`), never made by hand. A
 keystore placed before the first start is used as is. Copying a state
 directory copies the node's identity and its funds.
 
@@ -571,66 +571,70 @@ T9 builds this one):
 
 ## Building
 
-The SDK is the nimble package `logos_sdk`, required by name and one minor
-version (`blockchain_module.nimble`; core's DECISIONS G434). Until the
-repository split's extraction gives it an address, it is installed from a
-logos-core-nim checkout, and the module has no `nimble.lock`: a lock cannot name
-the SDK yet. The lock comes at the extraction (N-3.4's second half). Nimble
-0.26 or later, with `--useSystemNim` on every command (G436).
+The module is a native Rust crate (`logos_module/rust/`, package
+`logos-blockchain-module`) built against `logos-sdk-rust` and the workspace's
+blockchain node crates. Generated bindings live in `rust/src/generated/`
+(produced from `blockchain_module.cddl`, `contracts/v1.cddl`, and
+`blockchain_config.cddl` via `lcn-common describe` + `logos-sdk-gen render
+--async-api`) and are checked for freshness during the Nix release build.
 
-- **Installed:** `tools/install_sdk.sh CORE_CHECKOUT`, in core's dev shell. It
-  installs the SDK from a copy of the checkout's HEAD commit with no `origin`
-  into `nimbledeps/`, and runs `nimble setup -l`, which writes `nimble.paths`.
-  `config.nims` includes that file. The SDK's dependencies, the same six
-  packages the module needs, are copied from the checkout's own installs, as
-  its `nimble.lock` names them, so nothing is fetched. The script records the
-  commit in `nimbledeps/logos_sdk.core-commit`. One SDK revision per Nimble
-  directory: to change it, remove `nimbledeps/` and `nimble.paths` and run the
-  script again. `test_units` checks that one SDK is installed, that
-  `nimble.paths` names it, that `nimbledeps/bin/lcn-gen` comes from it, and that
-  `LCN_CORE`, when set, is at the recorded commit.
-- **From a checkout** (a path dependency, as the Nix build does): with no
-  `nimble.paths`, `config.nims` puts `$LCN_CORE/sdk/src` and the `--path:` lines
-  of `$LCN_CORE/nimble.paths` (or `$LCN_NIMBLE_PATHS`) on the path.
-
-- `nimble rustlib`: the test archive outside Nix, in `build/rustlib`
-  (`lib/`, `include/`, `nix-support/native-static-libs`). In Nix:
-  `logos-blockchain-c-static` (release) and `logos-blockchain-c-static-test`
-  (LTO off). Both are the library as it is, with the same entries.
-- `nimble kit`: `generated/` again, with the installed SDK's `lcn-gen`
-  (`nimbledeps/bin/lcn-gen`), or the one `LCN_GEN` names.
-- `nimble lib`: the module library, orc, release, with `LBM_LIB` naming the
-  release archive's directory.
-
-`-d:lbmLib=<dir>` names the archive's directory; the link line takes the
-system libraries from its `nix-support/native-static-libs` (or
-`-d:lbmNativeLibs`). On Linux the link adds `-z noexecstack` (spike F1).
+- **Nix release package:** `nix build .#blockchain-module` builds the release
+  `cdylib` (`lib/liblogos_blockchain_module.{so,dylib}` with fat LTO, debuginfo
+  stripped, and the canonical 43-symbol export list enforced by
+  `rust/build.rs`), plus the contract/descriptor files under
+  `share/logos-blockchain-module/`.
+- **Nix test-hooks package:** `nix build .#blockchain-module-test` builds the
+  `ci-release` `cdylib` with `--features test-hooks`, used by the integration
+  suites under `tests/`.
+- **Cargo build / unit tests:** from the repository root,
+  `cargo test --locked -p logos-blockchain-module --lib` runs the Rust unit
+  tests (`logos_module/rust/src/tests.rs`), and
+  `cargo build --locked --profile release -p logos-blockchain-module --lib`
+  builds the native module locally (with `LBC_ROOT_DIR` and `RAPIDSNARK_LIB_DIR`
+  set as in the flake's dev shell).
 
 ## Tests
 
-`nimble --useSystemNim --offline -l test` once the SDK is installed (Building),
-or one suite: `nim c -r --mm:<orc|refc> [-d:release] tests/<suite>.nim`, with the
-SDK installed or `LCN_CORE` set. In Nix, each suite and memory manager is a
-check (`blockchain-module-<suite>-<orc|refc|orcrelease>`), with the SDK from the
-logos-core-nim input. `blockchain-module-lint-callbacks` runs `lcn-gen
-lint-callbacks` over the module's sources and `generated/` (logos-core-nim
-DECISIONS G467): `onDone` and `onEvent`, which the glue posts through
-`lcn_kit_post`, are `{.lcnModuleThread.}`, and `report_failure` goes through
-`RouteSet.prepareRc`, so no completion procedure of the module's own reaches
-the binding (G464).
+Run all checks via Nix from the repository root:
+
+```sh
+nix flake check
+```
+
+This runs 25 checks (`logos_module/nix/blockchain-module.nix`):
+- `blockchain-module-cargo-tests`: Rust unit tests (`rust/src/tests.rs`,
+  including BLAKE3 vectors, `libenv` source pin, `SpendBook`, golden fixtures,
+  and `BlocksPager`);
+- `blockchain-module-rust-lint`: `logos-rust-lint` over `rust/src/` (enforcing
+  `#![deny(unsafe_code)]`, with only `sys.rs` allowlisted for POSIX syscalls);
+- `blockchain-module-binary-check`: `logos-module-check` on the release cdylib
+  (export list, dynamic deps, glibc floor, placement);
+- `blockchain-module-conform`: `lcn-conform check` against the release cdylib;
+- `logos-blockchain-c-cargo-tests` and `logos-blockchain-utils-lcn-tests`;
+- `blockchain-module-<suite>-orc`: all 19 by-path Nim integration, contract,
+  and hosted suites under `tests/` driven against the native Rust cdylib.
+
+To run a single Nim suite outside Nix (with `LBM_ARTIFACT`, `LBM_TEST_ARTIFACT`,
+`LCN_SDK_COMMON`, `LCN_SDK`, `LCN_CORE`, `LCN_DAEMON`, and `LCN_NIMBLE_PATHS`
+set as in `tests/config.nims`):
+
+```sh
+nim c -r --hints:off --mm:orc tests/<suite>.nim
+```
 
 | Variable | What |
 |---|---|
-| `LCN_CORE` | the logos-core-nim checkout: T9's logosd and test support, and the SDK when it is not installed. With the SDK installed, the checkout it came from |
-| `LBM_LIB_TEST` | the test archive's directory (LTO off) |
-| `LBM_LIB` | the release archive's directory, for T1 (or `LBM_ARTIFACT`, a built library) |
-| `LCN_GEN` | `lcn-gen`, for T2 (default the installed SDK's, else `$LCN_CORE/build/tools/lcn-gen`) |
-| `LBM_BUILD_DIR` | where the module libraries are built (default `build/kit`) |
+| `LBM_ARTIFACT` | path to the release `liblogos_blockchain_module.{so,dylib}` (for T1 `test_artifact`) |
+| `LBM_TEST_ARTIFACT` | path to the `--features test-hooks` `liblogos_blockchain_module.{so,dylib}` |
+| `LCN_SDK_COMMON` / `LCN_SDK` | `logos-sdk-common` and `logos-sdk-nim` checkouts (`tests/config.nims`) |
+| `LCN_CORE` / `LCN_DAEMON` | `logos-core-nim` and `logosd-nim` checkouts (T9 `test_hosted` and support) |
+| `LCN_GEN` / `LCN_COMMON` / `LOGOS_SDK_GEN` | codegen tools for T2 `test_contract` |
 | `LBM_SCRATCH` | where the state directories go (default the temporary directory) |
 
-- The suites build the module as a test-hook kit library, strict about
-  destroy (DECISIONS G438), and load it as a Runtime does, with
-  `logos_sdk/testing/kitruntime` standing in for the Runtime.
+- The Nim suites load the prebuilt native Rust `cdylib` (`LBM_TEST_ARTIFACT`,
+  built with `--features test-hooks`) as a Runtime does, with
+  `logos_sdk/testing/kitruntime` standing in for the Runtime. The Nim type
+  bindings used only by the test harness live in `tests/generated/`.
 - Every configuration names `127.0.0.1:9` as the time server and static NAT
   with a loopback address: no test sends NTP to a public server, and the
   library's NAT traversal (a gateway lookup, autonat, PCP, NAT-PMP and UPnP
@@ -652,11 +656,11 @@ the binding (G464).
   `test_environment`, T5 `test_lifecycle` (with the ten-cycle thread plateau),
   T6 `test_devnet`, T7 `test_threads`, T8 `test_failure`, T9 `test_hosted`,
   T11 `test_ports`, T12 `test_contract_v2` (v2 against v1, the freeze, the
-  policy classes), T13 `test_reads` (the goldens, the full `u64` range, the
-  `unmapped` entries, `blocks`' paging, and every read on the devnet), T14
-  `test_events_v2`, T15 `test_spending`, T16 `test_long_calls`, T17
-  `test_keys`, T18 `test_two_nodes`, T19 `test_channels`, T20
-  `test_prover_log`, and `test_units`.
+  policy classes), T13 `test_reads` (live reads, paging, `open_metrics` bounds,
+  `deployment_info` era change), T14 `test_events_v2`, T15 `test_spending`, T16
+  `test_long_calls`, T17 `test_keys`, T18 `test_two_nodes`, T19 `test_channels`,
+  T20 `test_prover_log`, and Cargo's `blockchain-module-cargo-tests`
+  (`rust/src/tests.rs`).
 - T15, T16, T18 and T19 run on the short-epoch deployment
   (`tests/support/spending.nim`, `shortEpochDeployment`): the flat
   standalone one with 12-slot epochs and a block every two slots or so,
@@ -679,7 +683,7 @@ the binding (G464).
 - `tests/golden/` (G470) holds the library's own text of each JSON read and of
   the first processed and LIB blocks, captured on the devnet by
   `tests/capture_golden.nim` (run as a suite is, never edited by hand; a
-  library bump reruns it). T13 maps each and compares field by field.
+  library bump reruns it). `rust/src/tests.rs` maps each and checks them.
 - T20 runs the devnet from an empty working directory and checks it stays
   empty, that the prover's log is the instance's and stays under its bound
   (on Linux, where the logger exists), and that no `MyLogFile.log` grew where
@@ -693,22 +697,16 @@ the binding (G464).
   with no failure, never `error`, that logosd logs no "ended unexpectedly",
   that no Module Host is left and that logosd exits 0. The host's exit status
   is recorded only inside the Runtime (`HostEnd.status`, core's
-  `runtime/hostsup.nim` l.89-100), so T9 cannot see it. It
-  builds core's logosd, logosctl, Module Host and `lcn_call` in `$LCN_CORE`
-  with the suite's memory manager and mode (`LCN_LOGOSD`, `LCN_LOGOSCTL`,
-  `LCN_TEST_MODULE_HOST` and `LCN_CALL_LIBRARY` may name prebuilt ones). Its
-  Nix check runs core's packaged ones (an orc release logosd and logosctl,
-  `lcn_call`, and the Module Host from a copy, since the sandbox's store is
-  owned by nobody, which G272 refuses for a host). Its session directory is
-  under `TMPDIR` when the endpoint's path fits, else under `/tmp`. Under refc
-  it skips: a refc logosd refuses the routes of a contract that marks a
-  payload (G277), and the packaged logosd and host are orc builds.
+  `runtime/hostsup.nim` l.89-100), so T9 cannot see it. Its Nix check runs
+  `logosd-nim`'s packaged `logosd`, `logosctl`, `lcn_call`, and Module Host
+  (from a copy, since the sandbox's store is owned by nobody, which G272
+  refuses for a host). Its session directory is under `TMPDIR` when the
+  endpoint's path fits, else under `/tmp`.
 - `fixtures/standalone-deployment-flat.yaml` (G441): the library's
   `nodes/node/standalone-deployment-config.yaml` with `era/schedule/0.yaml`'s
   content inlined under `eras: 0:`, made by `nim r fixtures/flatten.nim` from
-  the files as of library commit 47f87124c (the last to change either).
-  `test_units` checks it against the two files, so a change to them fails
-  until it is made again. The suites that set `sha256` use it.
+  the files as of library commit 47f87124c (the last to change either). The
+  suites that set `sha256` use it.
 - The devnet's keystore is made at test time: a keystore the library
   generated, with each title the standalone config holds replaced by that
   config's key (`tests/support/lbtest.nim`, `devnetKeystore`). The deployment
@@ -716,8 +714,9 @@ the binding (G464).
 
 ### Test hooks
 
-The module's own, built only with `-d:lcnTestHooks`; a release artifact holds
-none (T1), and the library has no hook of ours. The module reads
+The module's own, built only with Cargo feature `--features test-hooks`
+(`nix build .#blockchain-module-test`); a release artifact holds none (T1),
+and the node crates have no hook of ours. The module reads
 `<state_dir>/lcn-test-hooks`, lines of `key=value`:
 
 - `watchdog_ms=<n>`: the liveness check's period (default 5000);

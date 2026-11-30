@@ -57,7 +57,7 @@ let
     "-C linker=${cdylibLinker}" + lib.optionalString isDarwin " -L ${pkgs.libiconv}/lib";
 
   # Keep `logos_module/rust` (workspace member) while excluding non-Rust module
-  # subdirs (tests, fixtures, contracts, nix, generated, tools) and `utils/tests`
+  # subdirs (tests, fixtures, contracts, nix) and `utils/tests`
   # so editing Nim tests does not rebuild Rust crates.
   notNonRustModule =
     path: type:
@@ -68,8 +68,6 @@ let
         || lib.hasSuffix "/logos_module/fixtures" path
         || lib.hasSuffix "/logos_module/contracts" path
         || lib.hasSuffix "/logos_module/nix" path
-        || lib.hasSuffix "/logos_module/generated" path
-        || lib.hasSuffix "/logos_module/tools" path
         || lib.hasSuffix "/utils/tests" path
       )
     );
@@ -456,7 +454,7 @@ let
         buildPhase = ''
           runHook preBuild
           ${env}
-          cat > ./mkcfg_tmp.nim <<'EOF'
+          cat > ./tests/mkcfg_tmp.nim <<'EOF'
           import std/[os, strutils]
           import results
           import logos_sdk_common/[cbor, commitment]
@@ -489,10 +487,10 @@ let
             stdout.write(toHex(b, 2).toLowerAscii)
           EOF
           CFG_HEX=$(nim c -r --hints:off --mm:orc --nimcache:$TMPDIR/nimcache-cfg -o:$TMPDIR/mkcfg \
-            ./mkcfg_tmp.nim \
+            ./tests/mkcfg_tmp.nim \
             ${moduleLib}/share/logos-blockchain-module/blockchain_config.cddl \
             $PWD/fixtures/standalone-deployment-flat.yaml)
-          rm -f ./mkcfg_tmp.nim
+          rm -f ./tests/mkcfg_tmp.nim
           STATE_DIR=$TMPDIR/state
           mkdir -m 0700 "$STATE_DIR"
           ${lib.getExe lcnConform} check ${moduleLib}/lib/liblogos_blockchain_module${ext} \

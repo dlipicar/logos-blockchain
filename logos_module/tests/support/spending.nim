@@ -4,8 +4,8 @@
 
 import std/[algorithm, os, strutils, sysrand, tables, times]
 import results
-import ../../generated/blockchain_module_types
-import ../../generated/blockchain_module_configuration_types
+import ../generated/blockchain_module_types
+import ../generated/blockchain_module_configuration_types
 import ./lbtest
 
 export results

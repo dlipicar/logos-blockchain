@@ -6,11 +6,8 @@
 ## fixture.
 ##
 ## Environment:
-## - `LCN_CORE`: the logos-core-nim checkout the SDK comes from: installed from it
-##   (tools/install_sdk.sh), or read from it when not installed (config.nims);
-## - `LBM_LIB_TEST`: the static library's test output
-##   (`logos-blockchain-c-static-test`: `lib/`, `include/`, `nix-support/`);
-## - `LBM_BUILD_DIR`: where the module libraries go (default `build/kit`);
+## - `LBM_TEST_ARTIFACT`: path to the `--features test-hooks` native Rust cdylib;
+## - `LCN_SDK_COMMON`, `LCN_SDK`, `LCN_CORE`, `LCN_DAEMON`: split SDK/core/daemon checkouts (`tests/config.nims`);
 ## - `LBM_SCRATCH`: where state directories go (default a temporary one).
 ##
 ## Every node a suite starts is on loopback with static NAT and names
@@ -25,7 +22,7 @@ import logos_sdk_common/commitment/[construct, schema]
 import logos_sdk_common/iface/outcome
 import logos_sdk_common/contracts/rc_types
 import logos_sdk_common/testing/kitruntime
-import ../../generated/[blockchain_module_types, blockchain_module_configuration_types]
+import ../generated/[blockchain_module_types, blockchain_module_configuration_types]
 import ./loopback
 
 export results, types, outcome, kitruntime, loopback

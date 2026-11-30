@@ -6,7 +6,7 @@
 
 import std/[os, strutils, sysrand, times, typedthreads]
 import unittest2
-import ../generated/blockchain_module_types
+import generated/blockchain_module_types
 import support/[fakeinvocation, lbtest, spending]
 
 let module = loadModule(buildModule())

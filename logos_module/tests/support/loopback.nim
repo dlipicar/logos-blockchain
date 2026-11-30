@@ -8,7 +8,7 @@
 
 import std/strutils
 import results
-import ../../generated/blockchain_module_configuration_types
+import ../generated/blockchain_module_configuration_types
 
 const
   loopbackHost* = "127.0.0.1"

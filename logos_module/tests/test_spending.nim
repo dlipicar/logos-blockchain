@@ -10,7 +10,7 @@
 
 import std/[os, sequtils, strutils, sysrand, tables]
 import unittest2
-import ../generated/blockchain_module_types
+import generated/blockchain_module_types
 import support/[lbtest, spendfile, spending]
 
 let module = loadModule(buildModule())
