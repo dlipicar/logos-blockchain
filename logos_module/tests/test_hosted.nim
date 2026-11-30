@@ -43,8 +43,7 @@ from logos_sdk_common/commitment/schema import SchemaModel, declarationRoot, fin
 from logos_core/permissions import HostAmbient, HostAmbientConstraints
 import support/[clibuild, daemonbuild, daemonproc]
 import logos_core/testing/[modulehostbuild, shortdir, slowdown]
-import support/lbtest
-import ../libenv
+import support/[lbtest, testhelpers]
 
 const
   Hosted = "blockchain-1" ## the instance, and its state assignment

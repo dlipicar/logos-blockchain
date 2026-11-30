@@ -49,17 +49,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1796006980,
-        "narHash": "sha256-rIVSWiAALL1ou938gSlKzbse4YSWbCrpIsbpy0cIV4k=",
+        "lastModified": 1796054982,
+        "narHash": "sha256-PXav+lgiYYEkU/i3RFp/2BaodscCZtuj4DFlSyELjVo=",
         "owner": "dlipicar",
         "repo": "logos-core-nim",
-        "rev": "13df97abe98c8a8b7e2f87e0e33fc24d2faafc30",
+        "rev": "8971c2fc287b0c11ae4bac4d1d295d5413569be4",
         "type": "github"
       },
       "original": {
         "owner": "dlipicar",
         "repo": "logos-core-nim",
-        "rev": "13df97abe98c8a8b7e2f87e0e33fc24d2faafc30",
+        "rev": "8971c2fc287b0c11ae4bac4d1d295d5413569be4",
         "type": "github"
       }
     },
@@ -81,11 +81,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795999316,
-        "narHash": "sha256-IjNOGWE8PMFmxlnrJcKJ4gMsrrH4tgiwtLwdQfGfaWo=",
+        "lastModified": 1796054982,
+        "narHash": "sha256-PXav+lgiYYEkU/i3RFp/2BaodscCZtuj4DFlSyELjVo=",
         "owner": "dlipicar",
         "repo": "logos-core-nim",
-        "rev": "508945a29764974ba4800e06cbd7c2f31b97bcbd",
+        "rev": "8971c2fc287b0c11ae4bac4d1d295d5413569be4",
         "type": "github"
       },
       "original": {
@@ -137,17 +137,17 @@
         "nixpkgs-nph": "nixpkgs-nph"
       },
       "locked": {
-        "lastModified": 1795990341,
-        "narHash": "sha256-L4OHKXJf1LWXn/WsNdBN+d3x3kwfhT/7dcx+/CL/Pjw=",
+        "lastModified": 1796037027,
+        "narHash": "sha256-b8ARM0PVpbuypb4+buq9lEDW7Mh0akNExgam3fL543s=",
         "owner": "dlipicar",
         "repo": "logos-sdk-common",
-        "rev": "d8006f6d67f0e5746e92ab98dfc67342a82f51a7",
+        "rev": "f99f545d8ac485f69cb35db4285f9a51cb19c073",
         "type": "github"
       },
       "original": {
         "owner": "dlipicar",
         "repo": "logos-sdk-common",
-        "rev": "d8006f6d67f0e5746e92ab98dfc67342a82f51a7",
+        "rev": "f99f545d8ac485f69cb35db4285f9a51cb19c073",
         "type": "github"
       }
     },
@@ -161,17 +161,50 @@
         "nixpkgs-nph": "nixpkgs-nph_2"
       },
       "locked": {
-        "lastModified": 1795994628,
-        "narHash": "sha256-MXNa0xxYDmFVAQsfp+qFujcSnZdipTWQxgv7zeoFH0U=",
+        "lastModified": 1796052036,
+        "narHash": "sha256-wMlmL26Lixg4d7kOxwtZ6glw3wwWrBeYflZdHc9L8fU=",
         "owner": "dlipicar",
         "repo": "logos-sdk-nim",
-        "rev": "4aa9e58a6373ea086e491ae4ef3cd916349f364c",
+        "rev": "43d30bd58f3ae9f546167b0ef36a54f9cec466e3",
         "type": "github"
       },
       "original": {
         "owner": "dlipicar",
         "repo": "logos-sdk-nim",
-        "rev": "4aa9e58a6373ea086e491ae4ef3cd916349f364c",
+        "rev": "43d30bd58f3ae9f546167b0ef36a54f9cec466e3",
+        "type": "github"
+      }
+    },
+    "logos-sdk-rust": {
+      "inputs": {
+        "logos-sdk-common": [
+          "logos-sdk-common"
+        ],
+        "logos-sdk-nim": [
+          "logos-sdk-nim"
+        ],
+        "logosd-nim": [
+          "logosd-nim"
+        ],
+        "nixpkgs": [
+          "logos-sdk-rust",
+          "logos-sdk-common",
+          "nixpkgs"
+        ],
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1796063679,
+        "narHash": "sha256-u4sNEz6xktVIsa1fozcnMVuwKgJ/8Rxz+5As1G2ALik=",
+        "owner": "dlipicar",
+        "repo": "logos-sdk-rust",
+        "rev": "2aee503bf96616e1951522b7d112a6b79d02af93",
+        "type": "github"
+      },
+      "original": {
+        "owner": "dlipicar",
+        "repo": "logos-sdk-rust",
+        "rev": "2aee503bf96616e1951522b7d112a6b79d02af93",
         "type": "github"
       }
     },
@@ -191,17 +224,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1796001207,
-        "narHash": "sha256-OcoGNyQ28OB6x4McjjaQ8CiVOodPnLVCYWarYVgQRAg=",
+        "lastModified": 1796062058,
+        "narHash": "sha256-NxWMR0j4lcyFOm/E+hTDD3s56rlfxzrO1Q+3XGg4tzY=",
         "owner": "dlipicar",
         "repo": "logosd-nim",
-        "rev": "618123eb7b67a14d3c7a0d625c5862391522a1b9",
+        "rev": "fc07f992beaea7165f63acf08ea38e99461424b7",
         "type": "github"
       },
       "original": {
         "owner": "dlipicar",
         "repo": "logosd-nim",
-        "rev": "618123eb7b67a14d3c7a0d625c5862391522a1b9",
+        "rev": "fc07f992beaea7165f63acf08ea38e99461424b7",
         "type": "github"
       }
     },
@@ -324,13 +357,36 @@
         "logos-core-nim": "logos-core-nim",
         "logos-sdk-common": "logos-sdk-common",
         "logos-sdk-nim": "logos-sdk-nim",
+        "logos-sdk-rust": "logos-sdk-rust",
         "logosd-nim": "logosd-nim",
         "nixpkgs": "nixpkgs_4",
-        "rust-overlay": "rust-overlay",
+        "rust-overlay": "rust-overlay_2",
         "rust-rapidsnark": "rust-rapidsnark"
       }
     },
     "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "logos-sdk-rust",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794518310,
+        "narHash": "sha256-NmwbbRaUf/AoY+NoJimXOdjlbkwl6+aDbe8nodaaZzY=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "8bbfc858c7b85f5e6ed6d6cc201ffcee1bb08a9b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "8bbfc858c7b85f5e6ed6d6cc201ffcee1bb08a9b",
+        "type": "github"
+      }
+    },
+    "rust-overlay_2": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"

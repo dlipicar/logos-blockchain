@@ -13,7 +13,7 @@ import unittest2
 
 const
   moduleDir = currentSourcePath().parentDir.parentDir
-  generatedDir = moduleDir / "generated"
+  generatedDir = moduleDir / "rust" / "src" / "generated"
   ext = (when defined(macosx): ".dylib" else: ".so")
 
 proc sh(cmd: string): string =
@@ -23,47 +23,19 @@ proc sh(cmd: string): string =
 
 proc artifact(): string =
   result = getEnv("LBM_ARTIFACT")
-  if result.len > 0:
-    return
-  let lib = getEnv("LBM_LIB")
-  doAssert lib.len > 0, "set LBM_ARTIFACT or LBM_LIB (the release archive)"
-  let dir = getEnv("LBM_BUILD_DIR", moduleDir / "build") / "artifact"
-  createDir(dir)
-  result = dir / ("libblockchain_module" & ext)
-  let exports =
-    when defined(macosx):
-      "--passL:-Wl,-exported_symbols_list," &
-        generatedDir / "blockchain_module_kit.exports"
-    else:
-      "--passL:-Wl,--version-script=" & generatedDir / "blockchain_module_kit.map"
-  let args = @[
-    getCurrentCompilerExe(),
-    "c",
-    "--hints:off",
-    "--app:lib",
-    "--mm:orc",
-    "-d:release",
-    "-d:noSignalHandler",
-    "--import:logos_sdk/base/hostsignals",
-    "--nimMainPrefix:liblbm",
-    "-d:lbmLib=" & lib,
-    exports,
-    "--nimcache:" & dir / "nimcache",
-    "-o:" & result,
-    moduleDir / "blockchain_impl.nim",
-  ]
-  discard sh(quoteShellCommand(args))
+  doAssert result.len > 0 and fileExists(result),
+    "set LBM_ARTIFACT to the built liblogos_blockchain_module" & ext
 
 let lib = artifact()
 
 proc listed(): seq[string] =
-  ## The kit's export list, as the generator wrote it.
+  ## The canonical export list, as `logos-sdk-gen` wrote it.
   when defined(macosx):
-    for line in readFile(generatedDir / "blockchain_module_kit.exports").splitLines:
+    for line in readFile(generatedDir / "blockchain_module.exports").splitLines:
       if line.startsWith("_"):
         result.add line[1 .. ^1]
   else:
-    for line in readFile(generatedDir / "blockchain_module_kit.map").splitLines:
+    for line in readFile(generatedDir / "blockchain_module.map").splitLines:
       let l = line.strip
       if l.endsWith(";") and not l.contains(":") and l != "local: *;" and l != "};":
         result.add l[0 ..^ 2]
@@ -108,7 +80,9 @@ suite "T1 artifact":
         if l.len == 0:
           continue
         let path = l.split(" (")[0]
-        if path.endsWith("libblockchain_module.dylib") or
+        if path.endsWith("liblogos_blockchain_module.dylib") or
+            path.endsWith("libblockchain_module.dylib") or
+            path.startsWith("@rpath/liblogos_blockchain") or
             path.startsWith("@rpath/libblockchain"):
           continue # its own id
         let name = path.extractFilename

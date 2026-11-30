@@ -203,15 +203,15 @@ func withoutComments(text, ext: string): string =
   ## line's scan early, which can only hide a name, never invent one.
   var i = 0
   while i < text.len:
-    if ext in [".c", ".h"] and text.continuesWith("/*", i):
+    if ext in [".c", ".h", ".rs"] and text.continuesWith("/*", i):
       let e = text.find("*/", i + 2)
       i = (if e < 0: text.len else: e + 2)
       result.add ' '
-    elif (ext in [".c", ".h"] and text.continuesWith("//", i)) or
-        (ext notin [".c", ".h"] and text[i] == '#' and not text.continuesWith("#[", i)):
+    elif (ext in [".c", ".h", ".rs"] and text.continuesWith("//", i)) or
+        (ext notin [".c", ".h", ".rs"] and text[i] == '#' and not text.continuesWith("#[", i)):
       while i < text.len and text[i] != '\n':
         inc i
-    elif ext notin [".c", ".h"] and text.continuesWith("#[", i):
+    elif ext notin [".c", ".h", ".rs"] and text.continuesWith("#[", i):
       let e = text.find("]#", i + 2)
       i = (if e < 0: text.len else: e + 2)
       result.add ' '
@@ -252,13 +252,14 @@ suite "T12 the library entries the module calls":
     check "start_lb_node" notin n and "generate_user_config" notin n
 
   test "no source of the module names a ruled-out entry":
+    let rustSrcDir = moduleDir / "rust" / "src"
     var sources: seq[string]
-    for kind, path in walkDir(moduleDir):
-      if kind == pcFile and path.splitFile.ext in [".nim", ".c", ".h"]:
+    for kind, path in walkDir(rustSrcDir):
+      if kind == pcFile and path.splitFile.ext == ".rs":
         sources.add path
     sources.sort()
-    check (moduleDir / "lbglue.c") in sources
-    check (moduleDir / "blockchain_impl.nim") in sources
+    check (rustSrcDir / "node_ffi.rs") in sources
+    check (rustSrcDir / "module.rs") in sources
     var named: HashSet[string]
     for path in sources:
       let ids = identifiers(withoutComments(readFile(path), path.splitFile.ext))

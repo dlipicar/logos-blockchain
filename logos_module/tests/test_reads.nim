@@ -1,51 +1,16 @@
-## T13 (stepN-5-plan.md §7, §4.2; DECISIONS G470): v2's reads against the
-## library's own output.
-##
-## - The goldens (`tests/golden/`, the capture tool's, never edited): each
-##   mapped, rendered back as the library's JSON (support/librender.nim, the
-##   reader's inverse written apart from it) and compared as trees, so every
-##   member is checked, not a sample.
-## - Every number in the synthetic documents and the goldens set to 2^64-1:
-##   a `u64` maps and renders back the same literal; a narrower field (the
-##   ones listed below, from the library's types) is refused, never cut.
-## - `unmapped`: a mutated golden, an opcode the mapping lacks; in `blocks`,
-##   the unreadable block stands as `unmapped {slot}` and the rest of the page
-##   is kept.
-## - The block reads answer the library's core form (no header id, no
-##   transaction hash; ISSUES.md 214), the processed-blocks stream the node
-##   API's: `block` and `blocks` share one mapping, the stream has its own.
-## - `blocks`' paging (jmaps.nim's `BlocksPager`) on windows made here: the
-##   8 MiB budget, `next_slot`, one block at least, the LIB bound.
-## - On the devnet: every read answers, consistent with the events and with
-##   each other; `blocks` from slot 0; `open_metrics` whole, `too-large` over
-##   a lowered bound, `metrics-off` with the library's metrics off (test hooks).
-##
-## The typed requests rendered as the library's input are N-5.2's
-## (`wallet_fund_tx`, `submit_signed_transaction`); N-5.1's one, the PoW
-## settings in the user configuration, is T4's, on the library's parser.
+## T13 (stepN-5-plan.md §7, §4.2; DECISIONS G470): v2 reads against a live devnet.
+## (The offline golden, u64, unmapped, and BlocksPager unit tests now run in Cargo
+## under `logos_module/rust/src/tests.rs`.)
 
 import std/[algorithm, os, sequtils, strutils]
 import unittest2
-import ../[jmaps, jreads, ljson]
-import ./support/[lbtest, librender, synthetic]
-
-const goldenDir = currentSourcePath().parentDir / "golden"
-
-proc golden(name: string): string =
-  readFile(goldenDir / name)
-
-proc same(rendered: string, source: JNode): bool =
-  let c = sameJson(parsed(rendered), source)
-  if c.isErr:
-    checkpoint c.error
-  c.isOk
+import ./support/[lbtest, librender, ljson, testhelpers]
 
 func hexOf(b: seq[byte]): string =
   for x in b:
     result.add toHex(x).toLowerAscii
 
 func without(n: JNode, key: string): JNode =
-  ## An object's copy without the member `key`.
   result = JNode(kind: jObj, first: n.first, last: n.last)
   for i, k in n.keys:
     if k != key:
@@ -53,15 +18,12 @@ func without(n: JNode, key: string): JNode =
       result.vals.add n.vals[i]
 
 func with(n: JNode, key: string, v: JNode): JNode =
-  ## An object's copy with the member `key` replaced by `v`.
   result = JNode(kind: jObj, first: n.first, last: n.last, keys: n.keys, vals: n.vals)
   for i, k in n.keys:
     if k == key:
       result.vals[i] = v
 
 func mapItems(n: JNode, f: proc(x: JNode): JNode {.noSideEffect.}): JNode =
-  ## An array's copy, `f` applied to each item (a packed one holds integers
-  ## only, nothing to change).
   if n.packed:
     return n
   result = JNode(kind: jArr, first: n.first, last: n.last)
@@ -69,9 +31,6 @@ func mapItems(n: JNode, f: proc(x: JNode): JNode {.noSideEffect.}): JNode =
     result.items.add f(x)
 
 func coreOf(api: JNode): JNode =
-  ## The node API's block (the stream's) as the core form would give it: no
-  ## header `id` (the block's or an uncle's), no transaction `hash`. The
-  ## block's signature, which the API form lacks, is the caller's to compare.
   api
     .with("header", api.get("header").without("id"))
     .with(
@@ -89,363 +48,16 @@ func coreOf(api: JNode): JNode =
       ),
     )
 
+func parsed(s: string): JNode =
+  parseStrict(s).expect("valid JSON")
+
 proc captured(dir, name: string): seq[JNode] =
-  ## The capture hook's `<seq>-<name>.json` files, in order, parsed.
   var files: seq[string]
   for f in walkFiles(dir / ("*-" & name & ".json")):
     files.add f
   files.sort()
   for f in files:
     result.add parsed(readFile(f))
-
-# The fields narrower than `u64`, by member name, from the library's types:
-# a number there at 2^64-1 is refused.
-const narrow = [
-  "opcode", "posting_timeframe", "posting_timeout", "configuration_threshold",
-  "transfer_threshold", "tip_sequencer", "epoch",
-]
-
-func lastMember(path: string): string =
-  path[path.rfind('.') + 1 .. ^1]
-
-proc everyNumberAtMax(
-    doc: string, read: proc(text: string): Result[string, string], seen: var seq[string]
-): (int, int) =
-  ## Each number in `doc` set to 2^64-1 alone; `read` maps the text and
-  ## renders what it read. A `u64` comes back the same tree; a narrower field
-  ## is refused. The counts of each; `seen` gains the narrower names met.
-  var wide, narrowed = 0
-  for at in numbers(parsed(doc)):
-    let text = doc.withNumber(at, u64max)
-    checkpoint at.path
-    let r = read(text)
-    if at.path.lastMember in narrow:
-      check r.isErr
-      inc narrowed
-      if at.path.lastMember notin seen:
-        seen.add at.path.lastMember
-    else:
-      check r.isOk
-      if r.isOk:
-        check same(r.get, parsed(text))
-      inc wide
-  (wide, narrowed)
-
-suite "T13 goldens":
-  test "processed_block.json: both events":
-    # The stream's block is the node API's form, which `block` does not read
-    # (ISSUES.md 214): the events are checked against the JSON itself.
-    let text = golden("processed_block.json")
-    let root = parsed(text)
-    let h = root.get("block").get("header")
-    let txs = root.get("block").get("transactions").list("transactions").get
-    let p = readProcessedBlock(text)
-    check p.isOk
-    let e = p.get.progress.get
-    check hexOf(e.header_id) == h.get("id").s
-    check hexOf(e.parent_id) == h.get("parent_block").s
-    check $e.slot == h.get("slot").num
-    check e.transactions == uint32(txs.len)
-    check hexOf(e.tip) == root.get("tip").s
-    check $e.tip_slot == root.get("tip_slot").num
-    check hexOf(e.lib) == root.get("lib").s
-    check $e.lib_slot == root.get("lib_slot").num
-    let n = p.get.newBlock.get
-    check n.header_id == e.header_id and n.parent_id == e.parent_id and n.slot == e.slot
-    check n.transactions.mapIt(hexOf(it)) == txs.mapIt(
-      it.get("mantle_tx").get("hash").s
-    )
-
-  test "lib_event.json":
-    let text = golden("lib_event.json")
-    let l = readLibBlock(text)
-    check l.isOk
-    check same(renderLibEvent(l.get), parsed(text))
-
-  test "fork_digest.json":
-    let text = golden("fork_digest.json")
-    let d = forkDigestOf(text)
-    check d.isOk
-    check hexOf(d.get.fork_digest) == text
-    check forkDigestOf(text[0 .. ^2]).isErr
-    check forkDigestOf(text[0 .. ^2] & "g").isErr
-
-  test "open_metrics.json: the text whole":
-    let text = golden("open_metrics.json")
-    let m = openMetricsOf(text)
-    check m.isOk
-    check m.get.text == text
-    check text.endsWith("# EOF\n")
-    check openMetricsOf(text & "\xff").isErr
-
-  test "blend_info.json; the library's null is its own refusal":
-    let text = golden("blend_info.json")
-    let b = blendInfoOf(text)
-    check b.isOk
-    check same(renderBlendInfo(b.get), parsed(text))
-    let none = blendInfoOf("null")
-    check none.isErr and none.error.code == "library-error"
-
-  test "block_events.json":
-    let text = golden("block_events.json")
-    let e = blockEventsOf(text)
-    check e.isOk
-    check same(renderBlockEvents(e.get.events), parsed(text))
-
-  test "block.json and blocks.json, rendered back":
-    let b = blockOf(golden("block.json"))
-    check b.isOk
-    if b.isOk:
-      check same(renderBlock(b.get.`block`), parsed(golden("block.json")))
-    let text = golden("blocks.json")
-    let w = blocksWindowOf(text)
-    check w.isOk
-    if w.isOk:
-      check w.get.jsonLen == text.len
-      let l = parsed(text).list("blocks").get
-      check w.get.entries.len == l.len and l.len > 0
-      for i, e in w.get.entries:
-        check e.entry.kind == BlockchainBlocksEntryKind.Block
-        check e.why.len == 0 and e.size > 0
-        if e.entry.kind == BlockchainBlocksEntryKind.Block:
-          check same(renderBlock(e.entry.arm_Block.`block`), l[i])
-          if i > 0:
-            check e.slot > w.get.entries[i - 1].slot
-
-suite "T13 u64":
-  test "every number at 2^64-1: a u64 read and rendered back, a narrower one refused":
-    proc blockRead(t: string): Result[string, string] =
-      ok(renderBlock(?parsed(t).readBlock("block")))
-
-    proc eventsRead(t: string): Result[string, string] =
-      ok(renderBlockEvents(?parsed(t).readBlockEvents(100)))
-
-    proc channelRead(t: string): Result[string, string] =
-      ok(renderChannelState(?parsed(t).readChannelState()))
-
-    proc libRead(t: string): Result[string, string] =
-      ok(renderLibEvent(?readLibBlock(t)))
-
-    let docs = [
-      ("a block with every operation and proof", coreBlock(@[tx(), tx()]), blockRead),
-      ("the golden block", golden("block.json"), blockRead),
-      ("every block event", blockEventsDoc(), eventsRead),
-      ("a channel's state", channelStateDoc(), channelRead),
-      ("the golden LIB block", golden("lib_event.json"), libRead),
-    ]
-    var wide, narrowed = 0
-    var seen: seq[string]
-    for (name, doc, read) in docs:
-      checkpoint name
-      let (w, n) = everyNumberAtMax(doc, read, seen)
-      wide += w
-      narrowed += n
-    echo wide, " u64 places, ", narrowed, " narrower ones"
-    check wide >= 15
-    for name in narrow:
-      check name in seen
-
-  test "the processed block's numbers at 2^64-1, in both events":
-    let text = golden("processed_block.json")
-    for at in numbers(parsed(text)):
-      checkpoint at.path
-      let p = readProcessedBlock(text.withNumber(at, u64max))
-      check p.isOk
-      let e = p.get.progress.get
-      case at.path
-      of "$.block.header.slot":
-        check e.slot == high(uint64) and p.get.newBlock.get.slot == high(uint64)
-      of "$.tip_slot":
-        check e.tip_slot == high(uint64)
-      of "$.lib_slot":
-        check e.lib_slot == high(uint64)
-      else:
-        discard
-      # One past it: the header's slot fails the whole payload (both events
-      # need it); the chain state's fails v1's event alone.
-      let over = readProcessedBlock(text.withNumber(at, u64over))
-      if at.path == "$.block.header.slot":
-        check over.isErr
-      else:
-        check over.isOk and over.get.progress.isErr and over.get.newBlock.isOk
-
-suite "T13 unmapped":
-  test "a mutated golden, and an opcode the mapping lacks":
-    let blockText = golden("block.json")
-    for bad in [
-      blockText.replace("\"body_root\"", "\"x\":1,\"body_root\""),
-      blockText.replace("\"proof_of_leadership\"", "\"proof_of_leader\""),
-      blockText.replace("\"slot\":", "\"slot\":-"),
-      blockText.replace(
-        "\"transactions\":[]",
-        "\"transactions\":[" & tx(@[op(99, "{}")], @["{\"None\":null}"]) & "]",
-      ),
-    ]:
-      check bad != blockText
-      let r = blockOf(bad)
-      check r.isErr
-      if r.isErr:
-        check not r.error.tooLarge and r.error.code.len == 0
-
-  test "in blocks, the unreadable block stands as unmapped; the rest is kept":
-    let lacking = tx(@[op(99, "{}")], @["{\"None\":null}"])
-    let page =
-      "[" & coreBlock(@[tx()], header("10")) & "," & coreBlock(@[lacking], header("11")) &
-      "," & coreBlock(@[], header(u64max)) & "]"
-    let w = blocksWindowOf(page)
-    check w.isOk
-    let e = w.get.entries
-    check e.len == 3
-    check e[0].entry.kind == BlockchainBlocksEntryKind.Block
-    check e[1].entry.kind == BlockchainBlocksEntryKind.Unmapped
-    check e[1].entry.arm_Unmapped.slot == 11
-    check "opcode" in e[1].why
-    check e[2].entry.kind == BlockchainBlocksEntryKind.Block and
-      e[2].slot == high(uint64)
-    # a slot it cannot read, or slots out of order: the whole window
-    check blocksWindowOf(page.replace("\"slot\":11", "\"slot\":-11")).isErr
-    check blocksWindowOf(
-      "[" & coreBlock(@[], header("11")) & "," & coreBlock(@[], header("11")) & "]"
-    ).isErr
-
-  test "lists past the module's bounds refused":
-    check parsed(tx(newSeqWith(256, allOps[7]), newSeqWith(256, allProofs[7])))
-      .readTransaction("t").isErr
-    check parsed(tx(newSeqWith(255, allOps[7]), newSeqWith(255, allProofs[7])))
-      .readTransaction("t").isOk
-    let notes = "[" & newSeqWith(256, note()).join(",") & "]"
-    check parsed(
-      tx(@[op(0, "{\"inputs\":[],\"outputs\":" & notes & "}")], @[allProofs[0]])
-    )
-      .readTransaction("t").isErr
-    let locs = "[" & newSeqWith(9, "\"/ip4/127.0.0.1/udp/1/quic-v1\"").join(",") & "]"
-    check parsed(
-      tx(
-        @[allOps[6].replace("[\"/ip4/127.0.0.1/udp/3400/quic-v1\"]", locs)],
-        @[allProofs[6]],
-      )
-    )
-      .readTransaction("t").isErr
-    let uncles =
-      "[" &
-      newSeqWith(
-        256, "{\"header\":" & header() & ",\"signature\":\"" & hx("5e", 64) & "\"}"
-      )
-      .join(",") & "]"
-    let b = coreBlock(@[]).replace(
-        "\"uncle_headers\":[{\"header\":" & header("6", hx("09")) & ",\"signature\":\"" &
-          hx("5e", 64) & "\"}]",
-        "\"uncle_headers\":" & uncles,
-      )
-    check parsed(b).readBlock("b").isErr
-    check parsed(blockEventsDoc()).readBlockEvents(4).isErr
-
-suite "T13 blocks paging":
-  proc entry(slot: uint64, size: int, why = ""): WindowEntry =
-    WindowEntry(
-      entry: BlockchainBlocksEntry(
-        kind: BlockchainBlocksEntryKind.Unmapped,
-        arm_Unmapped: BlockchainBlocksEntryARUnmappedMap(slot: slot),
-      ),
-      slot: slot,
-      size: size,
-      why: why,
-    )
-
-  proc window(
-      entries: seq[WindowEntry], jsonLen = 1000
-  ): Result[BlocksWindow, WindowRefusal] =
-    Result[BlocksWindow, WindowRefusal].ok(
-      BlocksWindow(entries: entries, jsonLen: jsonLen)
-    )
-
-  const MiB = 1024 * 1024
-
-  test "the budget: a block that would pass it starts the next answer":
-    var p = initBlocksPager(0, 1000, 500, 100)
-    check p.pending and p.span == (0'u64, 500'u64)
-    p.feed(
-      window(
-        @[entry(10, 3 * MiB), entry(20, 3 * MiB), entry(30, 3 * MiB), entry(40, 1)]
-      )
-    )
-    check not p.pending
-    let a = p.answer
-    check a.blocks.len == 2 and a.next_slot == Opt.some(30'u64) and a.lib_slot == 500
-
-  test "at least one block, however large":
-    var p = initBlocksPager(0, 1000, 500, 100)
-    p.feed(window(@[entry(10, 20 * MiB), entry(11, 1)]))
-    let a = p.answer
-    check a.blocks.len == 1 and a.next_slot == Opt.some(11'u64)
-
-  test "a short chain: one window over the range, however many slots":
-    var p = initBlocksPager(0, high(uint64), 17_085_200, 4095)
-    check p.span == (0'u64, 17_085_200'u64)
-    p.feed(window(@[entry(17_085_152, 900), entry(17_085_154, 900)]))
-    check not p.pending
-    let a = p.answer
-    check a.blocks.len == 2 and a.next_slot.isNone and a.lib_slot == 17_085_200
-
-  test "a long chain: windows of blocksPerWindow slots at most; next_slot after blocksCalls":
-    var p = initBlocksPager(0, high(uint64), 10_000_000, 4096)
-    var widths: seq[uint64]
-    while p.pending:
-      let (lo, hi) = p.span
-      widths.add hi - lo + 1
-      p.feed(window(@[]))
-    check widths.len == blocksCalls
-    check widths[0] == blocksWindowFirst and widths.max == blocksPerWindow
-    let a = p.answer
-    check a.blocks.len == 0
-    var read = 0'u64
-    for w in widths:
-      read += w
-    check a.next_slot == Opt.some(read)
-
-  test "too large: the window halves; a refusal after blocks ends the page there":
-    var p = initBlocksPager(0, high(uint64), 1_000_000, 100)
-    p.feed(
-      Result[BlocksWindow, WindowRefusal].err(
-        WindowRefusal(tooLarge: true, code: "too-large")
-      )
-    )
-    let (lo, hi) = p.span
-    check lo == 0 and hi - lo + 1 == blocksPerWindow div 2
-    p.feed(window(@[entry(5, 100)]))
-    p.feed(
-      Result[BlocksWindow, WindowRefusal].err(
-        WindowRefusal(code: "library-error", reason: "r")
-      )
-    )
-    check not p.pending and not p.failed
-    let a = p.answer
-    check a.blocks.len == 1 and a.next_slot == Opt.some(blocksPerWindow div 2)
-
-  test "a refusal before any block is the answer":
-    var p = initBlocksPager(0, 100, 100, 10)
-    p.feed(
-      Result[BlocksWindow, WindowRefusal].err(
-        WindowRefusal(code: "node-stopped", reason: "r")
-      )
-    )
-    check p.failed and p.failCode == "node-stopped"
-
-  test "past the LIB: nothing to read, nothing more to come":
-    var p = initBlocksPager(501, high(uint64), 500, 100)
-    check not p.pending
-    let a = p.answer
-    check a.blocks.len == 0 and a.next_slot.isNone and a.lib_slot == 500
-
-  test "a block outside its window, and an unmapped one kept":
-    var p = initBlocksPager(0, 100, 100, 10)
-    p.feed(
-      window(@[entry(5, 10, "an opcode the mapping does not know"), entry(101, 10)])
-    )
-    check p.failed and p.failCode == "unmapped" and p.unmapped.len == 2
-    var q = initBlocksPager(0, 100, 100, 10)
-    q.feed(window(@[entry(5, 10, "an opcode the mapping does not know"), entry(6, 10)]))
-    check not q.failed and q.answer.blocks.len == 2 and q.unmapped.len == 1
 
 suite "T13 devnet":
   let module = loadModule(buildModule())

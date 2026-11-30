@@ -1,31 +1,24 @@
-# The blockchain module's Nix (logos-core-nim's tier5-plans/stepN-3-plan.md
-# §4.1). flake.nix only calls this file, so logos_module/ moves to the module's
-# own repository unchanged.
+# The blockchain module's Nix (stepSDK-plan §7.3 Offer 2; logos-core-nim's
+# tier5-plans/stepN-3-plan.md §4.1).
 #
-# Returns { packages; checks; }. The checks are also the static package's
-# `passthru.tests`, which is how flake.nix, whose package arguments live inside
-# `packages`, reaches them for its `checks` output.
+# Returns { packages; checks; }. The checks are also `blockchain-module`'s
+# `passthru.tests`, which is how flake.nix reaches them for its `checks` output.
 #
-# - packages.logos-blockchain-c-static: the C binding as a static library
-#   (G419), release profile (fat LTO, one codegen unit), for the artifact;
-# - packages.logos-blockchain-c-static-test: the same source with the
-#   `ci-release` profile (LTO off), for test builds only. The spike's F3
-#   measured its crate rebuild 2.9 times faster on framework.lan and 2.5 times
-#   on the Mac. The library is upstream's as it is (the owner's rule of
-#   2026-11-22), so both archives hold the same entries;
-# - checks.logos-blockchain-c-cargo-tests: the c-bindings crate's own cargo
-#   tests (§3.9).
-#
-# With `logosCore` (the logos-core-nim flake input; N-3.2):
-# - packages.blockchain-module: the module library (orc, release), linked
-#   against the release archive with the kit's export list (§3.8). Its build
-#   also checks that generated/ is what lcn-gen writes;
-# - checks.blockchain-module-<suite>-<orc|refc|orcrelease>: the module's
-#   suites (logos_module/README.md, Tests), each in its own derivation. T1
-#   checks the package itself;
-# - checks.blockchain-module-lint-callbacks: lcn-gen's callback lint over the
-#   module's sources and generated/ (logos-core-nim DECISIONS G467; N-5.4):
-#   every C-callable procedure is marked, a kit entry or exempt with a reason.
+# - packages.blockchain-module: the native Rust `cdylib` (`liblogos_blockchain_module.{so,dylib}`),
+#   release profile (fat LTO, debuginfo stripped while keeping `.symtab` so `t start_lb_node`
+#   stays verifiable), canonical `.map`/`.exports` export list enforced with `-Wl,-z,defs` and a
+#   linker wrapper stripping rustc's auto-generated version script. Its build also verifies
+#   that `logos_module/rust/src/generated/` matches `lcn-common describe` + `logos-sdk-gen render`.
+# - packages.blockchain-module-test: the same crate built with `ci-release` + `--features test-hooks`,
+#   used by the by-path Nim test suites.
+# - checks.blockchain-module-cargo-tests: Rust crate unit tests (`logos_module/rust/src/tests.rs`).
+# - checks.blockchain-module-rust-lint: `logos-rust-lint` over `logos_module/rust/src`.
+# - checks.blockchain-module-binary-check: `logos-module-check` on the release cdylib.
+# - checks.blockchain-module-conform: `lcn-conform check` (probe-free rows) on the release cdylib.
+# - checks.logos-blockchain-c-cargo-tests: upstream c-bindings cargo tests.
+# - checks.logos-blockchain-utils-lcn-tests: G441 deployment include tests.
+# - checks.blockchain-module-<suite>-orc: all 19 by-path Nim integration & hosted suites driven
+#   against the native Rust cdylib.
 {
   pkgs,
   crane,
@@ -33,33 +26,65 @@
   commonArgs,
   logosSdkCommon ? null,
   logosSdk ? null,
+  logosSdkRust ? null,
   logosCore ? null,
   logosdNim ? null,
 }:
 let
   lib = pkgs.lib;
+  system = pkgs.stdenv.hostPlatform.system;
+  isDarwin = pkgs.stdenv.isDarwin;
+  ext = if isDarwin then ".dylib" else ".so";
 
-  # rustc and cargo alone: the static library and the tests need no clippy or
-  # rustfmt. Its own dependency builds, since the library's package uses the
-  # `default` toolchain.
   toolchain = pkgs.rust-bin.stable.${rustVersion}.minimal;
   craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
 
-  # The library's source without this directory, nor the module's own test of
-  # the library (utils/tests/, lcnUtilsTests below). crane's filter keeps every
-  # directory, empty, so each directory the module gains or loses (tests/,
-  # generated/) would change the Rust packages' source and rebuild them. The
-  # dependency builds are not affected: crane's dummy source keeps only the
-  # directories that hold Cargo files.
-  notModule =
+  # Strip rustc's auto-generated cdylib export list (`*/list`) so the canonical
+  # `.map`/`.exports` passed by `build.rs` is the sole version script (prevents
+  # transitive `#[no_mangle]` symbols from `c-bindings` or C++ deps from leaking).
+  cdylibLinker = pkgs.writeShellScript "logos-cdylib-cc" ''
+    args=()
+    for a in "$@"; do
+      case "$a" in
+        -Wl,--version-script=*/list|-Wl,-exported_symbols_list,*/list) ;;
+        *) args+=("$a") ;;
+      esac
+    done
+    exec ${pkgs.stdenv.cc}/bin/cc "''${args[@]}"
+  '';
+
+  cdylibRustflags =
+    "-C linker=${cdylibLinker}" + lib.optionalString isDarwin " -L ${pkgs.libiconv}/lib";
+
+  # Keep `logos_module/rust` (workspace member) while excluding non-Rust module
+  # subdirs (tests, fixtures, contracts, nix, generated, tools) and `utils/tests`
+  # so editing Nim tests does not rebuild Rust crates.
+  notNonRustModule =
     path: type:
     !(
       type == "directory"
-      && (lib.hasSuffix "/logos_module" path || lib.hasSuffix "/utils/tests" path)
+      && (
+        lib.hasSuffix "/logos_module/tests" path
+        || lib.hasSuffix "/logos_module/fixtures" path
+        || lib.hasSuffix "/logos_module/contracts" path
+        || lib.hasSuffix "/logos_module/nix" path
+        || lib.hasSuffix "/logos_module/generated" path
+        || lib.hasSuffix "/logos_module/tools" path
+        || lib.hasSuffix "/utils/tests" path
+      )
     );
+
   rustSrc = lib.cleanSourceWith {
-    src = commonArgs.src;
-    filter = notModule;
+    src = commonArgs.src.origSrc;
+    filter =
+      path: type:
+      notNonRustModule path type
+      && (
+        commonArgs.src.filter path type
+        || type == "directory"
+        || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.map" path
+        || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.exports" path
+      );
   };
 
   argsFor =
@@ -67,63 +92,19 @@ let
     commonArgs
     // {
       src = rustSrc;
-      pname = "logos-blockchain-c-static";
+      pname = "logos-blockchain-module";
+      cargoExtraArgs = "-p logos-blockchain-module -p logos-blockchain-c";
       CARGO_PROFILE = profile;
     };
 
-  # commonArgs' preBuild names the flake's commit for lb-version's build
-  # script, a workspace crate the dependency build never compiles. Left in,
-  # it would rebuild the dependencies at every commit.
   depsFor = profile: craneLib.buildDepsOnly (argsFor profile // { preBuild = ""; });
 
-  mkStatic =
-    profile: passthru:
-    let
-      args = argsFor profile;
-    in
-    craneLib.mkCargoDerivation (
-      args
-      // {
-        cargoArtifacts = depsFor profile;
-        # The package is the archive, the header and the link line; the
-        # cargo target crane would archive beside them (840 MB) stays out.
-        doInstallCargoArtifacts = false;
-        inherit passthru;
-        # `--crate-type staticlib` overrides the manifest's cdylib for this
-        # one invocation, so the manifest is unchanged (G419). rustc prints
-        # the system libraries a static link needs; they are installed with
-        # the archive for the module's link line.
-        buildPhaseCargoCommand = ''
-          if ! cargo rustc --locked --profile ${profile} -p logos-blockchain-c \
-              --crate-type staticlib -- --print native-static-libs \
-              2> cargo-stderr.log; then
-            cat cargo-stderr.log >&2
-            exit 1
-          fi
-          cat cargo-stderr.log >&2
-        '';
-        installPhaseCommand = ''
-          mkdir -p $out/lib $out/include $out/nix-support
-          cp target/${profile}/liblogos_blockchain.a $out/lib/
-          cp c-bindings/logos_blockchain.h $out/include/
-          grep -o 'native-static-libs: .*' cargo-stderr.log \
-            | sed 's/^native-static-libs: //' > $out/nix-support/native-static-libs
-          test -s $out/nix-support/native-static-libs
-        '';
-      }
-    );
-
-  static = mkStatic "release" { tests = checks; };
-  staticTest = mkStatic "ci-release" { };
-
-  # The cargo tests read the standalone configs at run time, and the
-  # deployment the era schedule it includes; the library's source filter
-  # leaves them out.
+  # Upstream c-bindings cargo tests (unchanged).
   testSrc = lib.cleanSourceWith {
     src = commonArgs.src.origSrc;
     filter =
       path: type:
-      notModule path type
+      notNonRustModule path type
       && (
         commonArgs.src.filter path type
         || type == "directory"
@@ -140,12 +121,6 @@ let
       src = testSrc;
       cargoArtifacts = depsFor "ci-release";
       doInstallCargoArtifacts = false;
-      # No test sends NTP to a public server or anything to the LAN's router
-      # (stepN-3 plan §6). The library's own lifecycle tests start nodes from
-      # the standalone config as it is: pool.ntp.org, the swarm and blend on
-      # 0.0.0.0 and NAT traversal (a gateway lookup, and PCP, NAT-PMP or UPnP
-      # once autonat fails). The Mac builds without a sandbox, so the copy the
-      # tests read is moved to loopback with static NAT.
       postPatch = ''
         f=nodes/node/standalone-node-config.yaml
         sed -i \
@@ -176,17 +151,15 @@ let
     }
   );
 
-  # G441: what the module's rule for a deployment file with `sha256` set
-  # stands on, in the library's YAML loader (utils/tests/lcn_deployment.rs):
-  # the spellings it resolves as the include tag, and the module's flattened
-  # standalone deployment loading as the original. Its own source, so the
-  # packages and the cargo tests above stay as they are.
+  # G441 deployment include tests in logos-blockchain-utils.
   lcnUtilsSrc = lib.cleanSourceWith {
     src = commonArgs.src.origSrc;
     filter =
       path: type:
       if lib.hasSuffix "/logos_module" path || lib.hasInfix "/logos_module/" path then
         lib.hasSuffix "/logos_module" path
+        || lib.hasSuffix "/logos_module/rust" path
+        || lib.hasInfix "/logos_module/rust/" path
         || lib.hasSuffix "/logos_module/fixtures" path
         || lib.hasSuffix "/logos_module/fixtures/standalone-deployment-flat.yaml" path
       else
@@ -215,17 +188,56 @@ let
     }
   );
 
-  # The module (N-3.2), from the split Logos Core repos: logos-sdk-common (Nim
-  # helpers, logos_sdk_common), logos-sdk-nim (Nim, lcn-gen, logos_sdk),
-  # logos-core-nim (locked Nim dependencies, core sources/testing), and
-  # logosd-nim (logosd, logosctl, daemon sources/support for T9).
+  # Rust unit tests for `logos-blockchain-module` (includes tests/golden & source pins).
+  moduleUnitSrc = lib.cleanSourceWith {
+    src = commonArgs.src.origSrc;
+    filter =
+      path: type:
+      (notNonRustModule path type && (commonArgs.src.filter path type || type == "directory"))
+      || lib.hasSuffix "/logos_module/tests" path
+      || lib.hasSuffix "/logos_module/tests/golden" path
+      || lib.hasInfix "/logos_module/tests/golden/" path;
+  };
+
+  moduleCargoTests = craneLib.mkCargoDerivation (
+    argsFor "ci-release"
+    // {
+      pname = "blockchain-module-cargo-tests";
+      src = moduleUnitSrc;
+      cargoArtifacts = depsFor "ci-release";
+      doInstallCargoArtifacts = false;
+      buildPhaseCargoCommand = ''
+        set -o pipefail
+        cargo test --locked --profile ci-release -p logos-blockchain-module --lib -- --nocapture 2>&1 \
+          | tee cargo-test.log
+      '';
+      installPhaseCommand = ''
+        mkdir -p $out
+        cp cargo-test.log $out/
+      '';
+    }
+  );
+
   module = lib.optionalAttrs (
-    logosSdkCommon != null && logosSdk != null && logosCore != null && logosdNim != null
+    logosSdkCommon != null
+    && logosSdk != null
+    && logosSdkRust != null
+    && logosCore != null
+    && logosdNim != null
   ) (
     let
-      sdkPkgs = logosSdk.packages.${pkgs.stdenv.hostPlatform.system};
-      daemonPkgs = logosdNim.packages.${pkgs.stdenv.hostPlatform.system};
+      commonPkgs = logosSdkCommon.packages.${system};
+      sdkPkgs = logosSdk.packages.${system};
+      rustSdkPkgs = logosSdkRust.packages.${system};
+      daemonPkgs = logosdNim.packages.${system};
+
       lcnGen = sdkPkgs.lcn-gen;
+      lcnCommon = commonPkgs.lcn-common;
+      lcnConform = commonPkgs.lcn-conform;
+      logosSdkGen = rustSdkPkgs.logos-sdk-gen;
+      logosRustLint = rustSdkPkgs.logos-rust-lint;
+      logosModuleCheck = rustSdkPkgs.logos-module-check;
+
       deps = import "${logosSdkCommon}/nix/nimble-deps.nix" {
         inherit (pkgs) lib fetchgit;
         lockFile = "${logosCore}/nimble.lock";
@@ -239,14 +251,97 @@ let
         inherit deps;
         inherit (sdkPkgs) nim;
       };
-      ext = if pkgs.stdenv.isDarwin then ".dylib" else ".so";
-      exportsFlag =
-        if pkgs.stdenv.isDarwin then
-          "--passL:-Wl,-exported_symbols_list,generated/blockchain_module_kit.exports"
-        else
-          "--passL:-Wl,--version-script=generated/blockchain_module_kit.map";
-      # The module and what its suites read of the library: the standalone
-      # deployment and config, and the era schedule the deployment includes.
+
+      # Source including contract CDDLs + committed Rust generated files for freshness check.
+      releaseBuildSrc = lib.cleanSourceWith {
+        src = commonArgs.src.origSrc;
+        filter =
+          path: type:
+          (notNonRustModule path type && (commonArgs.src.filter path type || type == "directory"))
+          || lib.hasSuffix "/logos_module/blockchain_module.cddl" path
+          || lib.hasSuffix "/logos_module/blockchain_config.cddl" path
+          || lib.hasSuffix "/logos_module/contracts" path
+          || lib.hasSuffix "/logos_module/contracts/v1.cddl" path
+          || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.lcnbd" path
+          || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.map" path
+          || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.exports" path;
+      };
+
+      # Native Rust release module (`liblogos_blockchain_module.{so,dylib}`).
+      moduleLib = craneLib.mkCargoDerivation (
+        argsFor "release"
+        // {
+          pname = "blockchain-module";
+          src = releaseBuildSrc;
+          cargoArtifacts = depsFor "release";
+          doInstallCargoArtifacts = false;
+          # Keep `.symtab` so `nm` sees local `t start_lb_node` (test_artifact);
+          # `.dynsym` is strictly limited to the 43 symbols in `blockchain_module.map`.
+          CARGO_PROFILE_RELEASE_STRIP = "debuginfo";
+          RUSTFLAGS = cdylibRustflags;
+          passthru.tests = checks;
+          buildPhaseCargoCommand = ''
+            # 1. Verify committed Rust bindings match lcn-common describe + logos-sdk-gen render.
+            gen_check="$TMPDIR/gen-check"
+            mkdir -p "$gen_check"
+            ${lib.getExe lcnCommon} describe \
+              --configuration:logos_module/blockchain_config.cddl \
+              --configuration-root:blockchain_config.root \
+              --extends:logos_module/contracts/v1.cddl \
+              --out:"$gen_check" \
+              logos_module/blockchain_module.cddl
+            ${lib.getExe' logosSdkGen "logos-sdk-gen"} render --async-api \
+              --out "$gen_check" \
+              "$gen_check/blockchain_module.lcnbd"
+            for f in blockchain_module.lcnbd blockchain_module.map blockchain_module.exports \
+                     blockchain_module_types.rs blockchain_module_provider.rs blockchain_module_module.rs; do
+              diff -u "logos_module/rust/src/generated/$f" "$gen_check/$f"
+            done
+
+            # 2. Build native Rust cdylib.
+            cargo build --locked --profile release -p logos-blockchain-module --lib
+          '';
+          installPhaseCommand = ''
+            mkdir -p $out/lib $out/share/logos-blockchain-module
+            cp target/release/liblogos_blockchain_module${ext} $out/lib/
+            cp logos_module/blockchain_module.cddl $out/share/logos-blockchain-module/
+            cp logos_module/blockchain_config.cddl $out/share/logos-blockchain-module/
+            cp logos_module/rust/src/generated/blockchain_module.lcnbd $out/share/logos-blockchain-module/
+            cp logos_module/rust/src/generated/blockchain_module.map $out/share/logos-blockchain-module/
+            cp logos_module/rust/src/generated/blockchain_module.exports $out/share/logos-blockchain-module/
+          ''
+          + lib.optionalString isDarwin ''
+            install_name_tool -id $out/lib/liblogos_blockchain_module.dylib \
+              $out/lib/liblogos_blockchain_module.dylib
+          '';
+        }
+      );
+
+      # Test-hooks native Rust module (`ci-release` + `--features test-hooks`), built once
+      # and reused by all 19 by-path Nim integration suites.
+      moduleTestLib = craneLib.mkCargoDerivation (
+        argsFor "ci-release"
+        // {
+          pname = "blockchain-module-test";
+          src = rustSrc;
+          cargoArtifacts = depsFor "ci-release";
+          doInstallCargoArtifacts = false;
+          RUSTFLAGS = cdylibRustflags;
+          buildPhaseCargoCommand = ''
+            cargo build --locked --profile ci-release -p logos-blockchain-module --lib --features test-hooks
+          '';
+          installPhaseCommand = ''
+            mkdir -p $out/lib
+            cp target/ci-release/liblogos_blockchain_module${ext} $out/lib/
+          ''
+          + lib.optionalString isDarwin ''
+            install_name_tool -id $out/lib/liblogos_blockchain_module.dylib \
+              $out/lib/liblogos_blockchain_module.dylib
+          '';
+        }
+      );
+
+      # Source tree for the Nim by-path suites.
       src = lib.fileset.toSource {
         root = ../..;
         fileset = lib.fileset.unions [
@@ -256,60 +351,24 @@ let
           ../../nodes/node/era
         ];
       };
-      # test_units also checks the module's copies against the library's
-      # sources: the environment names its node and C binding declare, and the
-      # wallet's refusal texts. Its check alone gets them, so the package's
-      # source stays the module's.
-      unitsSrc = lib.fileset.toSource {
-        root = ../..;
-        fileset = lib.fileset.unions [
-          (lib.fileset.difference ../. ./.)
-          ../../nodes/node/standalone-node-config.yaml
-          ../../nodes/node/standalone-deployment-config.yaml
-          ../../nodes/node/era
-          ../../nodes/node/binary/src
-          ../../c-bindings/src
-          ../../wallet/src/error.rs
-        ];
-      };
+
       env = ''
         export LCN_SDK_COMMON=${logosSdkCommon} LCN_SDK=${logosSdk}
         export LCN_CORE=${logosCore} LCN_DAEMON=${logosdNim}
         export LCN_NIMBLE_PATHS=$PWD/nimble.paths
         export LCN_GEN=${lib.getExe lcnGen}
+        export LCN_COMMON=${lib.getExe lcnCommon}
+        export LOGOS_SDK_GEN=${lib.getExe' logosSdkGen "logos-sdk-gen"}
         cd logos_module
         # No test sends NTP to a public server (stepN-3 plan §6).
         grep -q 'offlineNtp\* = "127.0.0.1:9"' tests/support/loopback.nim
-        if grep -rn 'ntp\.org' tests ./*.nim; then
+        if grep -rn 'ntp\.org' tests; then
           echo "a suite names a public NTP server" >&2
           exit 1
         fi
       '';
 
-      moduleLib = nimDerivation {
-        pname = "blockchain-module";
-        version = "0.1.0";
-        inherit src;
-        buildPhase = ''
-          runHook preBuild
-          ${env}
-          $LCN_GEN kit --confined --async-api --configuration:blockchain_config.cddl \
-            --configuration-root:blockchain_config.root --out:$TMPDIR/generated \
-            --extends:contracts/v1.cddl blockchain_module.cddl
-          diff -r $TMPDIR/generated generated
-          nim c --hints:off --app:lib --mm:orc -d:release -d:noSignalHandler \
-            --import:logos_sdk_common/base/hostsignals --nimMainPrefix:liblbm \
-            -d:lbmLib=${static} ${exportsFlag} --nimcache:$TMPDIR/nimcache \
-            -o:build/libblockchain_module${ext} blockchain_impl.nim
-          runHook postBuild
-        '';
-        installPhase = ''
-          install -Dm755 build/libblockchain_module${ext} $out/lib/libblockchain_module${ext}
-        '';
-      };
-
       suites = [
-        "units"
         "contract"
         "artifact"
         "signals"
@@ -330,17 +389,7 @@ let
         "two_nodes"
         "keys"
       ];
-      variants = {
-        orc = "--mm:orc";
-        refc = "--mm:refc";
-        orcrelease = "--mm:orc -d:release";
-      };
-      # T9 (N-3.3) runs logosd-nim's packaged programs: an orc release logosd and
-      # logosctl, its Module Host and lcn_call. The sandbox cannot build core's
-      # test builds, which go into the checkout. The Module Host runs from
-      # a copy: the sandbox shows the store as owned by nobody, which G272
-      # refuses for a Module Host (daemon's logosd-smoke does the same). Under
-      # refc the case skips (G277).
+
       hostedEnv = ''
         mkdir -p $TMPDIR/host
         cp ${daemonPkgs.logosd}/libexec/logos-core/logos-module-host $TMPDIR/host/
@@ -350,47 +399,132 @@ let
         export LCN_TEST_MODULE_HOST=$TMPDIR/host/logos-module-host
         export LCN_CALL_LIBRARY=${daemonPkgs.logosd}/lib/logos-core/liblcn_call${ext}
       '';
+
       suiteCheck =
-        suite: variant:
+        suite:
         nimDerivation {
-          pname = "blockchain-module-${suite}-${variant}";
+          pname = "blockchain-module-${suite}-orc";
           version = "0.1.0";
-          src = if suite == "units" then unitsSrc else src;
+          inherit src;
           nativeBuildInputs = lib.optionals pkgs.stdenv.isLinux [ pkgs.binutils ];
           buildPhase = ''
             runHook preBuild
             ${env}
             ${lib.optionalString (suite == "hosted") hostedEnv}
-            export LBM_LIB_TEST=${staticTest} LBM_ARTIFACT=${moduleLib}/lib/libblockchain_module${ext}
-            export LBM_BUILD_DIR=$TMPDIR/kit LBM_SCRATCH=$TMPDIR/scratch
-            nim c -r --hints:off ${variants.${variant}} --nimcache:$TMPDIR/nimcache \
+            export LBM_ARTIFACT=${moduleLib}/lib/liblogos_blockchain_module${ext}
+            export LBM_TEST_ARTIFACT=${moduleTestLib}/lib/liblogos_blockchain_module${ext}
+            export LBM_SCRATCH=$TMPDIR/scratch
+            nim c -r --hints:off --mm:orc --nimcache:$TMPDIR/nimcache \
               -o:$TMPDIR/test_${suite} tests/test_${suite}.nim
             runHook postBuild
           '';
         };
-      # [G464-G467] The suites are not linted: their stubs stand in for the
-      # Runtime's side of the bindings.
-      lintCallbacks = pkgs.runCommand "blockchain-module-lint-callbacks" { } ''
-        cd ${src}/logos_module
-        ${lib.getExe lcnGen} lint-callbacks --self-test
-        ${lib.getExe lcnGen} lint-callbacks ./*.nim generated
-        touch $out
+
+      rustLintCheck = pkgs.runCommand "blockchain-module-rust-lint" {
+        nativeBuildInputs = [ pkgs.python3 ];
+      } ''
+        set -euo pipefail
+        ${lib.getExe' logosRustLint "logos-rust-lint"} \
+          ${src}/logos_module/rust/src \
+          --allow-file node_ffi.rs \
+          --allow-file sys.rs 2>&1 | tee $out
       '';
+
+      glibcFloor = if pkgs.stdenv.isLinux then pkgs.glibc.version else null;
+      floorFlag = lib.optionalString (glibcFloor != null) "--glibc-floor ${glibcFloor}";
+      binaryCheck = pkgs.runCommand "blockchain-module-binary-check" {
+        nativeBuildInputs = [ pkgs.python3 ] ++ lib.optional pkgs.stdenv.isLinux pkgs.binutils;
+      } ''
+        set -euo pipefail
+        ${lib.getExe' logosModuleCheck "logos-module-check"} \
+          ${moduleLib}/lib/liblogos_blockchain_module${ext} \
+          --exports ${moduleLib}/share/logos-blockchain-module/blockchain_module.${if isDarwin then "exports" else "map"} \
+          --lang rust --placement process --shared-runtime ${floorFlag} \
+          --allow-undef-prefix _ZTHN7rocksdb \
+          --allow-undef-prefix RocksDbThreadYieldAndCheckAbort \
+          --allow-undef-prefix OPENSSL_memory_ \
+          --allow-undef-prefix sdallocx 2>&1 | tee $out
+      '';
+
+      # lcn-conform check against the release Rust cdylib (probe-free rows).
+      # Note: the `init` row starts 4 concurrent instances in one process, whereas
+      # blockchain_module enforces one-instance-per-process (G111, tested in test_lifecycle).
+      conformCheck = nimDerivation {
+        pname = "blockchain-module-conform";
+        version = "0.1.0";
+        inherit src;
+        buildPhase = ''
+          runHook preBuild
+          ${env}
+          cat > ./mkcfg_tmp.nim <<'EOF'
+          import std/[os, strutils]
+          import results
+          import logos_sdk_common/[cbor, commitment]
+          import logos_sdk_common/iface/accept
+          import logos_sdk_common/contracts/rc_types
+          let doc = readFile(paramStr(1))
+          let depFile = paramStr(2)
+          let m = acceptContractSet(doc).get.primary.model
+          let c = LogosNSModuleConfigurationSchemaCommitment(
+            schema_root: @(schemaRoot(m)),
+            schema_subtree_root: @(declarationRoot(m, m.find("blockchain_config.root").get)),
+          )
+          let val = encodeCbor(cborMap(
+            (cbor("deployment"), cborMap((cbor("file"), cbor(depFile)))),
+            (cbor("network"), cborMap(
+              (cbor("listen_host"), cbor("127.0.0.1")),
+              (cbor("port"), cbor(30000'u64)),
+              (cbor("nat"), cbor("static")),
+              (cbor("external_address"), cbor("/ip4/127.0.0.1/udp/30000/quic-v1")),
+            )),
+            (cbor("blend"), cborMap((cbor("port"), cbor(30001'u64)))),
+            (cbor("time"), cborMap((cbor("ntp_server"), cbor("127.0.0.1:9")))),
+          ))
+          let bytes = encode(LogosNSModuleConfigurationConfigurationInput(
+            schema_commitment: c,
+            value: val,
+            value_revision: 1,
+          )).get
+          for b in bytes:
+            stdout.write(toHex(b, 2).toLowerAscii)
+          EOF
+          CFG_HEX=$(nim c -r --hints:off --mm:orc --nimcache:$TMPDIR/nimcache-cfg -o:$TMPDIR/mkcfg \
+            ./mkcfg_tmp.nim \
+            ${moduleLib}/share/logos-blockchain-module/blockchain_config.cddl \
+            $PWD/fixtures/standalone-deployment-flat.yaml)
+          rm -f ./mkcfg_tmp.nim
+          STATE_DIR=$TMPDIR/state
+          mkdir -m 0700 "$STATE_DIR"
+          ${lib.getExe lcnConform} check ${moduleLib}/lib/liblogos_blockchain_module${ext} \
+            --module:blockchain_module \
+            --desc:${moduleLib}/share/logos-blockchain-module/blockchain_module.lcnbd \
+            --config:"$CFG_HEX" \
+            --state-dir:"$STATE_DIR" \
+            --only:exports,call_surface,dispatch,diagnostics,async_provider 2>&1 | tee $TMPDIR/conform.log
+          runHook postBuild
+        '';
+        installPhase = ''
+          cp $TMPDIR/conform.log $out
+        '';
+      };
     in
     {
-      packages.blockchain-module = moduleLib;
+      packages = {
+        blockchain-module = moduleLib;
+        blockchain-module-test = moduleTestLib;
+      };
       checks =
         lib.listToAttrs (
-          lib.concatMap (
-            suite:
-            map (variant: {
-              name = "blockchain-module-${suite}-${variant}";
-              value = suiteCheck suite variant;
-            }) (lib.attrNames variants)
-          ) suites
+          map (suite: {
+            name = "blockchain-module-${suite}-orc";
+            value = suiteCheck suite;
+          }) suites
         )
         // {
-          blockchain-module-lint-callbacks = lintCallbacks;
+          blockchain-module-cargo-tests = moduleCargoTests;
+          blockchain-module-rust-lint = rustLintCheck;
+          blockchain-module-binary-check = binaryCheck;
+          blockchain-module-conform = conformCheck;
         };
     }
   );
@@ -402,10 +536,6 @@ let
   // (module.checks or { });
 in
 {
-  packages = {
-    logos-blockchain-c-static = static;
-    logos-blockchain-c-static-test = staticTest;
-  }
-  // (module.packages or { });
+  packages = module.packages or { };
   inherit checks;
 }

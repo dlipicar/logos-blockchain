@@ -14,8 +14,7 @@
 
 import std/[os, sequtils, strutils]
 import unittest2
-import support/lbtest
-import ../libenv
+import support/[lbtest, testhelpers]
 
 let module = loadModule(buildModule())
 armReportStub()

@@ -23,22 +23,28 @@
 
     # The blockchain module's split Logos Core SDK, core, and daemon inputs
     # (logos_module/nix/blockchain-module.nix; logos-core-nim's
-    # tier5-plans/stepN-3-plan.md §4.1).
+    # tier5-plans/stepN-3-plan.md §4.1; stepSDK-plan §7.3 Offer 2).
     # Local validation overrides them with checkouts (--override-input).
-    logos-sdk-common.url = "github:dlipicar/logos-sdk-common/d8006f6d67f0e5746e92ab98dfc67342a82f51a7";
+    logos-sdk-common.url = "github:dlipicar/logos-sdk-common/f99f545d8ac485f69cb35db4285f9a51cb19c073";
     logos-sdk-nim = {
-      url = "github:dlipicar/logos-sdk-nim/4aa9e58a6373ea086e491ae4ef3cd916349f364c";
+      url = "github:dlipicar/logos-sdk-nim/43d30bd58f3ae9f546167b0ef36a54f9cec466e3";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
     };
     logos-core-nim = {
-      url = "github:dlipicar/logos-core-nim/13df97abe98c8a8b7e2f87e0e33fc24d2faafc30";
+      url = "github:dlipicar/logos-core-nim/8971c2fc287b0c11ae4bac4d1d295d5413569be4";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
     };
     logosd-nim = {
-      url = "github:dlipicar/logosd-nim/618123eb7b67a14d3c7a0d625c5862391522a1b9";
+      url = "github:dlipicar/logosd-nim/fc07f992beaea7165f63acf08ea38e99461424b7";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
+    };
+    logos-sdk-rust = {
+      url = "github:dlipicar/logos-sdk-rust/2aee503bf96616e1951522b7d112a6b79d02af93";
+      inputs.logos-sdk-common.follows = "logos-sdk-common";
+      inputs.logos-sdk-nim.follows = "logos-sdk-nim";
+      inputs.logosd-nim.follows = "logosd-nim";
     };
   };
 
@@ -54,6 +60,7 @@
       logos-sdk-nim,
       logos-core-nim,
       logosd-nim,
+      logos-sdk-rust,
       ...
     }:
     let
@@ -88,6 +95,8 @@
           # fails with "couldn't read ...: No such file or directory".
           assetSuffixes = [
             ".hex"
+            ".map"
+            ".exports"
             "nodes/node/binary/src/config/deployment/settings.yaml"
           ];
           # Directories whose files are embedded too: the era files the
@@ -136,12 +145,12 @@
 
           logosBlockchainDependencies = craneLib.buildDepsOnly commonArgs;
 
-          # The blockchain module (logos_module/; logos-core-nim's
-          # tier5-plans/stepN-3-plan.md §4.1).
+          # The blockchain module (logos_module/; stepSDK-plan §7.3 Offer 2).
           blockchainModule = import ./logos_module/nix/blockchain-module.nix {
             inherit pkgs crane rustVersion commonArgs;
             logosSdkCommon = logos-sdk-common;
             logosSdk = logos-sdk-nim;
+            logosSdkRust = logos-sdk-rust;
             logosCore = logos-core-nim;
             logosdNim = logosd-nim;
           };
@@ -167,9 +176,9 @@
         // blockchainModule.packages
       );
 
-      # The blockchain module's checks, reached through its static package
+      # The blockchain module's checks, reached through its package
       # (logos_module/nix/blockchain-module.nix).
-      checks = forAll (system: self.packages.${system}.logos-blockchain-c-static.passthru.tests);
+      checks = forAll (system: self.packages.${system}.blockchain-module.passthru.tests);
 
       devShells = forAll (
         system:

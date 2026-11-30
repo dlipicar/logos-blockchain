@@ -1,0 +1,25 @@
+[package]
+name = "logos-blockchain-module"
+version = "0.1.0"
+edition = "2024"
+license = "MIT or Apache-2.0"
+description = "Logos blockchain node packaged as a native Logos Core Rust SDK module."
+
+[lib]
+name = "logos_blockchain_module"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+test-hooks = []
+
+[dependencies]
+hex = { workspace = true, features = ["alloc"] }
+libc = "0.2"
+logos-blockchain-c = { path = "../../c-bindings" }
+logos-sdk = { git = "https://github.com/dlipicar/logos-sdk-rust.git", rev = "2aee503bf96616e1951522b7d112a6b79d02af93" }
+serde_json = { workspace = true }
+sha2 = "0.10"
+zeroize = { workspace = true }
+
+[lints]

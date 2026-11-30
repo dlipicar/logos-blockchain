@@ -5194,6 +5194,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "logos-blockchain-module"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "logos-blockchain-c",
+ "logos-sdk",
+ "serde_json",
+ "sha2 0.10.9",
+ "zeroize",
+]
+
+[[package]]
 name = "logos-blockchain-network-service"
 version = "0.0.0"
 dependencies = [
@@ -5820,6 +5833,11 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
 ]
+
+[[package]]
+name = "logos-sdk"
+version = "0.1.0"
+source = "git+https://github.com/dlipicar/logos-sdk-rust.git?rev=2aee503bf96616e1951522b7d112a6b79d02af93#2aee503bf96616e1951522b7d112a6b79d02af93"
 
 [[package]]
 name = "loki-api"

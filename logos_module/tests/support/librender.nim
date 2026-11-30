@@ -10,7 +10,7 @@
 import std/[sequtils, strutils]
 import results
 import ../../generated/blockchain_module_types
-import ../../ljson
+import ./ljson
 
 export results
 

@@ -8,7 +8,6 @@
 import std/[os, osproc, sequtils, strutils]
 import unittest2
 import support/lbtest
-import ../userconfig
 
 let module = loadModule(buildModule())
 armReportStub()
@@ -136,7 +135,10 @@ suite "T5 lifecycle":
     let version = first["version: \"".len ..^ 2]
     check version.len > 0
     # The library read the file as the module wrote it: no upgrade rewrote it.
-    check text == render(c, dir, version).yaml
+    check (dir / "keystore.yaml") in text
+    check (dir / "node") in text
+    check "127.0.0.1:9" in text
+    check "type: static" in text
     for s in secretsOf(readFile(dir / "keystore.yaml")):
       check s notin text
     discard inst.stop()

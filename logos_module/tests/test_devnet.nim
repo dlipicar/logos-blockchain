@@ -8,8 +8,7 @@
 
 import std/[os, strutils]
 import unittest2
-import support/lbtest
-import ../events
+import support/[lbtest, testhelpers]
 
 let module = loadModule(buildModule())
 armReportStub()

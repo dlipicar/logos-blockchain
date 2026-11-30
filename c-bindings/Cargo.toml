@@ -49,7 +49,7 @@ serial_test = { workspace = true }
 cbindgen = { workspace = true }
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 name       = "logos_blockchain"
 
 [lints]

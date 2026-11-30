@@ -21,8 +21,7 @@
 
 import std/[os, strutils]
 import unittest2
-import support/lbtest
-import ../keystore
+import support/[lbtest, testhelpers]
 
 let module = loadModule(buildModule())
 armReportStub()

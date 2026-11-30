@@ -27,14 +27,18 @@ const
   v1File = moduleDir / "contracts" / "v1.cddl"
   configFile = moduleDir / "blockchain_config.cddl"
   generatedDir = moduleDir / "generated"
-  generated = [
+  rustGeneratedDir = moduleDir / "rust" / "src" / "generated"
+  nimGenerated = [
     "blockchain_module_types.nim", "blockchain_module_configuration_types.nim",
-    "blockchain_module_kit.nim", "blockchain_module_kit.exports",
-    "blockchain_module_kit.map",
+  ]
+  rustGenerated = [
+    "blockchain_module.lcnbd", "blockchain_module.exports", "blockchain_module.map",
+    "blockchain_module_types.rs", "blockchain_module_provider.rs",
+    "blockchain_module_module.rs",
   ]
 
 proc bytesAfter(text, marker: string): seq[byte] =
-  ## The byte array the generated kit writes after `marker`.
+  ## The byte array written after `marker`.
   let at = text.find(marker)
   doAssert at >= 0, marker
   let open = text.find("[0x", at)
@@ -74,7 +78,7 @@ let
   changed = v1.replace("  peers: uint32,\n", "  peers: uint64,\n")
 
 suite "T2 contract":
-  test "lcn-gen writes the generated kit as committed":
+  test "lcn-gen and logos-sdk-gen write the generated files as committed":
     let outDir = getTempDir() / ("lbm-contract-" & $getCurrentProcessId())
     removeDir(outDir)
     let (log, code) = run(
@@ -91,18 +95,52 @@ suite "T2 contract":
     )
     checkpoint log
     check code == 0
-    for f in generated:
+    for f in nimGenerated:
       checkpoint f
       check readFile(outDir / f) == readFile(generatedDir / f)
+    let lcnCommon = getEnv("LCN_COMMON")
+    let logosSdkGen = getEnv("LOGOS_SDK_GEN")
+    if lcnCommon.len > 0 and logosSdkGen.len > 0:
+      let rustOut = outDir / "rust"
+      createDir(rustOut)
+      let descOut = rustOut / "blockchain_module.lcnbd"
+      let (dlog, dcode) = execCmdEx(
+        quoteShellCommand(
+          @[
+            lcnCommon,
+            "describe",
+            "--configuration:" & configFile,
+            "--configuration-root:blockchain_config.root",
+            "--extends:" & v1File,
+            "--out:" & rustOut,
+            contractFile,
+          ]
+        ),
+        options = {poStdErrToStdOut},
+      )
+      checkpoint dlog
+      check dcode == 0
+      let (rlog, rcode) = execCmdEx(
+        quoteShellCommand(
+          @[logosSdkGen, "render", "--async-api", "--out", rustOut, descOut]
+        ),
+        options = {poStdErrToStdOut},
+      )
+      checkpoint rlog
+      check rcode == 0
+      for f in rustGenerated:
+        checkpoint f
+        check readFile(rustOut / f) == readFile(rustGeneratedDir / f)
     removeDir(outDir)
 
-  test "the roots, recomputed from the documents, are the kit's":
-    let kit = readFile(generatedDir / "blockchain_module_kit.nim")
+  test "the roots, recomputed from the documents, are the generated Rust module's":
+    let rustTypes = readFile(rustGeneratedDir / "blockchain_module_types.rs")
+    let rustMod = readFile(rustGeneratedDir / "blockchain_module_module.rs")
     let config = buildSchema(readFile(configFile), pinnedContext()).expect("the schema")
     let root = config.find("blockchain_config.root")
     check root.isSome
-    check bytes(schemaRoot(config)) == kit.bytesAfter("schemaRoot:")
-    check bytes(declarationRoot(config, root.get)) == kit.bytesAfter("subtreeRoot:")
+    check bytes(schemaRoot(config)) == rustTypes.bytesAfter("schema_root:")
+    check bytes(declarationRoot(config, root.get)) == rustTypes.bytesAfter("subtree_root:")
     let b = acceptBinding("blockchain_module", Opt.some(v2), extends = [v1]).expect(
         "the binding"
       )
@@ -110,7 +148,7 @@ suite "T2 contract":
     let first = buildSchema(v1, pinnedContext()).expect("v1")
     check b.primary.get.root == schemaRoot(contract)
     check callSurfaceDescriptor(b).expect("a descriptor") ==
-      kit.bytesAfter("callSurfaceBytes:")
+      rustMod.bytesAfter("static CALL_SURFACE:")
     echo "contract root (v2) ", schemaRoot(contract).toHex
     echo "v1 root ", schemaRoot(first).toHex
     echo "configuration schema root ", schemaRoot(config).toHex

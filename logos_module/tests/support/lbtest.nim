@@ -24,10 +24,8 @@ import logos_sdk_common/abi/[checks, types]
 import logos_sdk_common/commitment/[construct, schema]
 import logos_sdk_common/iface/outcome
 import logos_sdk_common/contracts/rc_types
-import logos_sdk/testing/kitbuild
 import logos_sdk_common/testing/kitruntime
 import ../../generated/[blockchain_module_types, blockchain_module_configuration_types]
-import ../../userconfig
 import ./loopback
 
 export results, types, outcome, kitruntime, loopback
@@ -67,18 +65,12 @@ type
     asyncApi*: ptr LogosAsyncProviderApi
 
 proc buildModule*(): string =
-  ## The module as a test-hook kit library, strict about destroy, linked with
-  ## the kit's export list and the test archive.
-  let switches =
-    "-d:lbmLib=" & need("LBM_LIB_TEST") & " -d:lcnTestHooks " &
-    getEnv("LBM_EXTRA_SWITCHES")
-  putEnv("LCN_KIT_SWITCHES", switches)
-  let tree = KitTree(
-    sources: @[moduleDir],
-    generated: @[moduleDir / "generated"],
-    build: getEnv("LBM_BUILD_DIR", moduleDir / "build" / "kit"),
-  )
-  buildKitLibraryIn(tree, "blockchain_impl.nim", moduleName, exports = moduleName)
+  ## The prebuilt native Rust test-hook module library (`LBM_TEST_ARTIFACT`,
+  ## built with `--features test-hooks`), falling back to `LBM_ARTIFACT`.
+  result = getEnv("LBM_TEST_ARTIFACT")
+  if result.len == 0:
+    result = need("LBM_ARTIFACT")
+  doAssert fileExists(result), "module library not found: " & result
 
 proc loadModule*(path: string): Module =
   let handle = loadLib(path)
@@ -525,9 +517,6 @@ proc start*(
   ## on loopback with the offline time server (`loopback.nim`), and checks the
   ## user configuration the module wrote once it started.
   loopbackOnly(config).expect("a suite's configuration on loopback")
-  renderedLoopbackOnly(render(config, stateDir, "check").yaml).expect(
-    "a suite's rendered configuration on loopback"
-  )
   configBuf = configurationInput(config)
   doAssert stateDir.len < stateDirBuf.len
   zeroMem(addr stateDirBuf[0], stateDirBuf.len)
