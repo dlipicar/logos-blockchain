@@ -154,7 +154,7 @@ suite "T1 artifact":
     var found = ""
     for line in sh("nm " & quoteShell(lib)).splitLines:
       let f = line.splitWhitespace
-      if f.len == 3 and f[2].strip(chars = {'_'}) == "start_lb_node":
+      if f.len == 3 and "20run_node_from_config" in f[2]:
         found = f[1]
     checkpoint "nm type: " & found
     check found.len == 1 and found[0] in {'t'}

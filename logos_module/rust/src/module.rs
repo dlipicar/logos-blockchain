@@ -28,6 +28,9 @@ use ::logos_sdk::runtime_control::logos::runtime_control::{
 };
 use ::logos_sdk::typed::{BoundedText, Encode};
 
+use crate::convert::{
+    self, BlocksPager, MAX_LIST_ITEMS, MAX_OPS_PER_TX, ReadError, WalletMiss, WindowRefusal,
+};
 use crate::deployment;
 use crate::engine::{
     Engine, JobOutcome, JobPayload, JobRequest, KeyJobOutcome, TakeEventResult, TakeResult,
@@ -36,19 +39,15 @@ use crate::engine::{
 use crate::generated::blockchain_module_provider::ConfinedProvider;
 use crate::generated::blockchain_module_types::blockchain as bt;
 use crate::generated::blockchain_module_types::configuration::blockchain_config as cfg;
-use crate::json_map::{
-    self, BlocksPager, MAX_BLOCKS_JSON, MAX_LIST_ITEMS, MAX_OPS_PER_TX, ReadError, WalletMiss,
-    WindowRefusal,
-};
 use crate::keys::{self, KEY_IMPORT_NAME};
 use crate::keystore::{self, GENERATED_CONFIG, KEYSTORE_NAME, PROVER_LOG_BOUND, PROVER_LOG_NAME};
 use crate::libenv;
-use crate::node_ffi::{
+use crate::node::{
     self, BlendRequirementsData, BlendRewardsData, BlendStatusData, ClaimableVouchersData,
     DeploymentInfoData, LBG_IO_ERROR, LBG_KEY_MALFORMED, LBG_KEY_MISSING, LBG_KEY_NOT_SYNCED,
     LBG_KEY_TITLE_EXISTS, LBG_KEY_UNSAFE, LBG_NO_NODE, LBG_TOO_LARGE, LBG_TRUNCATED,
     LeaderAgedNotesData, LibError, PowRewardsData, PowStatusData, STATUS_NODE_STOPPED,
-    STATUS_NOT_FOUND, STATUS_OK, TimeInfoData, WalletNotesData,
+    STATUS_NOT_FOUND, STATUS_OK, StreamEvent, TimeInfoData, WalletNotesData,
 };
 use crate::participation;
 use crate::spends::{
@@ -90,11 +89,6 @@ const CODE_KEYSTORE_FAILED: &str = "keystore-write-failed";
 const CODE_KEYSTORE_NOT_SYNCED: &str = "keystore-not-synced";
 
 const MAX_METRICS: usize = 256 * 1024;
-const MAX_BLOCK_JSON: usize = 16 * 1024 * 1024;
-const MAX_EVENTS_JSON: usize = 16 * 1024 * 1024;
-const MAX_CHANNEL_JSON: usize = 8 * 1024 * 1024;
-const MAX_BLEND_JSON: usize = 4 * 1024 * 1024;
-const MAX_FUND_JSON: usize = 8 << 20;
 const MAX_LOCATOR: usize = 512;
 const MAX_FUNDING_KEYS: usize = 32;
 const MAX_METADATA: usize = 1024;
@@ -1553,69 +1547,70 @@ async fn run_internal_state(
 
 fn on_event_state(state: &Rc<RefCell<NodeState>>, id: u64) {
     let engine = Arc::clone(&state.borrow().engine);
-    let TakeEventResult::Found { stream, payload } = engine.take_event(id) else {
+    let TakeEventResult::Found { stream, event } = engine.take_event(id) else {
         return;
     };
     let is_lib = stream == 1;
-    let Some(text) = payload else {
-        let should_resub = {
-            let mut s = state.borrow_mut();
-            if !s.stopped && !s.closing {
-                s.resubscribes += 1;
-                log(&format!(
-                    "{} ended; subscribing again ({})",
-                    if is_lib {
-                        "the LIB stream"
-                    } else {
-                        "the block stream"
-                    },
-                    s.resubscribes
-                ));
-                true
-            } else {
-                false
-            }
-        };
-        if should_resub {
-            let st = Rc::clone(state);
-            spawn_local(async move {
-                let req = if is_lib {
-                    JobRequest::SubscribeLib
+    match event {
+        StreamEvent::Ended => {
+            let should_resub = {
+                let mut s = state.borrow_mut();
+                if !s.stopped && !s.closing {
+                    s.resubscribes += 1;
+                    log(&format!(
+                        "{} ended; subscribing again ({})",
+                        if is_lib {
+                            "the LIB stream"
+                        } else {
+                            "the block stream"
+                        },
+                        s.resubscribes
+                    ));
+                    true
                 } else {
-                    JobRequest::SubscribeBlocks
-                };
-                if let Ok(out) = run_internal_state(&st, WorkerClass::Short, req).await {
-                    if let Err(e) = out.result {
-                        let _ = st.borrow_mut().refusal(&e);
+                    false
+                }
+            };
+            if should_resub {
+                let st = Rc::clone(state);
+                spawn_local(async move {
+                    let req = if is_lib {
+                        JobRequest::SubscribeLib
+                    } else {
+                        JobRequest::SubscribeBlocks
+                    };
+                    if let Ok(out) = run_internal_state(&st, WorkerClass::Short, req).await {
+                        if let Err(e) = out.result {
+                            let _ = st.borrow_mut().refusal(&e);
+                        }
                     }
-                }
-            });
-        }
-        return;
-    };
-
-    let mut s = state.borrow_mut();
-    if is_lib {
-        match json_map::read_lib_block(&text) {
-            Err(why) => s.dropped("a LIB block", &why),
-            Ok(ev) => s.publish_counted(&ev),
-        }
-        return;
-    }
-    match json_map::read_processed_block(&text) {
-        Err(why) => s.dropped("a processed block", &why),
-        Ok(p) => {
-            match p.progress {
-                Err(why) => s.dropped("a chain progress event", &why),
-                Ok(ev) => s.publish_counted(&ev),
+                });
             }
-            match p.new_block {
-                Err(why) => s.dropped("a new block event", &why),
-                Ok(ev) => {
-                    s.note_block(&ev);
-                    s.publish_counted(&ev);
-                }
-            }
+        }
+        #[cfg(feature = "test-hooks")]
+        StreamEvent::Corrupt(why) => {
+            let mut s = state.borrow_mut();
+            s.dropped(
+                if is_lib {
+                    "a LIB block"
+                } else {
+                    "a processed block"
+                },
+                &why,
+            );
+        }
+        StreamEvent::LibBlock { event, .. } => {
+            state.borrow_mut().publish_counted(&event);
+        }
+        StreamEvent::ProcessedBlock {
+            progress,
+            new_block,
+            ..
+        } => {
+            let mut s = state.borrow_mut();
+            s.publish_counted(&progress);
+            s.note_block(&new_block);
+            s.publish_counted(&new_block);
         }
     }
 }
@@ -1806,14 +1801,11 @@ impl BlockchainModule {
                 .serve_read(
                     inv,
                     WorkerClass::Short,
-                    JobRequest::ChannelState {
-                        channel_id: ch,
-                        max_big: MAX_CHANNEL_JSON,
-                    },
+                    JobRequest::ChannelState { channel_id: ch },
                     NotFoundAs::Arm,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::channel_state_of(&t),
+                        JobPayload::ChannelState(c) => convert::channel_state_of(&c),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -2115,7 +2107,7 @@ impl BlockchainModule {
             )
             .await?
         {
-            Taken::Ok(known) => match json_map::wallet_miss(&known.addresses, &bt::Key(address)) {
+            Taken::Ok(known) => match convert::wallet_miss(&known.addresses, &bt::Key(address)) {
                 WalletMiss::Empty => Ok(bt::BalanceResponse::Ok(bt::BalanceResponse_Ok {
                     tip: bt::HeaderId(tip),
                     balance: 0,
@@ -2224,7 +2216,7 @@ impl BlockchainModule {
             )
             .await?
         {
-            Taken::Ok(known) => match json_map::wallet_miss(&known.addresses, &bt::Key(address)) {
+            Taken::Ok(known) => match convert::wallet_miss(&known.addresses, &bt::Key(address)) {
                 WalletMiss::Empty => Ok(bt::WalletNotesResponse::Ok(bt::WalletNotesResponse_Ok {
                     tip: bt::HeaderId(tip),
                     notes: Vec::new(),
@@ -2244,23 +2236,14 @@ impl BlockchainModule {
 }
 
 fn parse_build_version() -> (String, String) {
-    let Ok(text) = node_ffi::get_build_version_info() else {
-        return ("unknown".into(), String::new());
+    let (raw_ver, raw_commit) = node::get_build_version_info();
+    let ver = clip(&raw_ver, 64);
+    let ver = if ver.is_empty() {
+        "unknown".into()
+    } else {
+        ver
     };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return ("unknown".into(), String::new());
-    };
-    let ver = v
-        .get("version")
-        .and_then(|x| x.as_str())
-        .map(|s| clip(s, 64))
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "unknown".into());
-    let commit = v
-        .get("commit")
-        .and_then(|x| x.as_str())
-        .map(|s| clip(s, 64))
-        .unwrap_or_default();
+    let commit = clip(&raw_commit, 64);
     (ver, commit)
 }
 
@@ -3038,11 +3021,13 @@ impl ConfinedProvider for BlockchainModule {
                 .serve_read(
                     &inv,
                     WorkerClass::Short,
-                    JobRequest::ForkDigest { max_big: 4096 },
+                    JobRequest::ForkDigest,
                     NotFoundAs::Refused,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::fork_digest_of(&t),
+                        JobPayload::ForkDigest(bytes) => Ok(bt::ForkDigestResponse_Ok {
+                            fork_digest: bytes,
+                        }),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -3124,17 +3109,19 @@ impl ConfinedProvider for BlockchainModule {
                 .serve_read(
                     &inv,
                     WorkerClass::Short,
-                    JobRequest::ForkDigest { max_big: 4096 },
+                    JobRequest::ForkDigest,
                     NotFoundAs::Refused,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::fork_digest_of(&t),
+                        JobPayload::ForkDigest(bytes) => Ok(bt::ForkDigestResponse_Ok {
+                            fork_digest: bytes,
+                        }),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
                 .await?;
             let digest = match digest_res {
-                Taken::Ok(ok) => json_map::digest_hex(&ok.fork_digest),
+                Taken::Ok(ok) => convert::digest_hex(&ok.fork_digest),
                 Taken::Refused { code, reason } => {
                     let s = self.state.borrow();
                     if s.stopped {
@@ -3186,7 +3173,7 @@ impl ConfinedProvider for BlockchainModule {
                 Ok(Taken::Ok(v)) => {
                     let resp = bt::DeploymentInfoResponse::Ok(v.clone());
                     let mut s = self.state.borrow_mut();
-                    if json_map::names_carry(&v.protocol_names, &digest) {
+                    if convert::names_carry(&v.protocol_names, &digest) {
                         s.deploy_answer = Some(resp.clone());
                         s.deploy_digest = digest;
                     } else {
@@ -3240,7 +3227,7 @@ impl ConfinedProvider for BlockchainModule {
                     NotFoundAs::MetricsOff,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::open_metrics_of(t),
+                        JobPayload::Text(t) => convert::open_metrics_of(t),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -3571,12 +3558,11 @@ impl ConfinedProvider for BlockchainModule {
                     WorkerClass::Short,
                     JobRequest::Block {
                         header_id: request.header_id.0,
-                        max_big: MAX_BLOCK_JSON,
                     },
                     NotFoundAs::Arm,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::block_of(&t),
+                        JobPayload::Block(b) => convert::block_of(&b),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -3602,12 +3588,11 @@ impl ConfinedProvider for BlockchainModule {
                     WorkerClass::Short,
                     JobRequest::Transaction {
                         tx_hash: request.hash.0,
-                        max_big: MAX_BLOCK_JSON,
                     },
                     NotFoundAs::Arm,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::transaction_of(&t),
+                        JobPayload::Transaction(t) => convert::transaction_of(&t),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -3637,12 +3622,11 @@ impl ConfinedProvider for BlockchainModule {
                     WorkerClass::Short,
                     JobRequest::BlockEvents {
                         header_id: request.header_id.0,
-                        max_big: MAX_EVENTS_JSON,
                     },
                     NotFoundAs::Arm,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::block_events_of(&t),
+                        JobPayload::BlockEvents(e) => convert::block_events_of(&e),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -3672,12 +3656,11 @@ impl ConfinedProvider for BlockchainModule {
                     WorkerClass::Short,
                     JobRequest::ChannelState {
                         channel_id: request.channel_id.0,
-                        max_big: MAX_CHANNEL_JSON,
                     },
                     NotFoundAs::Arm,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::channel_state_of(&t),
+                        JobPayload::ChannelState(c) => convert::channel_state_of(&c),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -3705,13 +3688,11 @@ impl ConfinedProvider for BlockchainModule {
                 .serve_read(
                     &inv,
                     WorkerClass::Short,
-                    JobRequest::BlendInfo {
-                        max_big: MAX_BLEND_JSON,
-                    },
+                    JobRequest::BlendInfo,
                     NotFoundAs::Refused,
                     "",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::blend_info_of(&t),
+                        JobPayload::BlendInfo(bi) => convert::blend_info_of(bi.as_ref()),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -3777,7 +3758,7 @@ impl ConfinedProvider for BlockchainModule {
                 request.to_slot,
                 c.lib_slot,
                 c.height,
-                json_map::BLOCKS_BUDGET,
+                convert::BLOCKS_BUDGET,
             );
             while pager.pending() {
                 let (lo, hi) = pager.span();
@@ -3788,12 +3769,11 @@ impl ConfinedProvider for BlockchainModule {
                         JobRequest::Blocks {
                             from_slot: lo,
                             to_slot: hi,
-                            max_big: MAX_BLOCKS_JSON,
                         },
                         NotFoundAs::Refused,
                         "",
                         |p| match p {
-                            JobPayload::Text(t) => json_map::blocks_window_of(&t),
+                            JobPayload::Blocks(blks) => convert::blocks_window_of(&blks),
                             _ => Err(ReadError::unmapped("unexpected payload")),
                         },
                     )
@@ -4303,19 +4283,17 @@ impl ConfinedProvider for BlockchainModule {
                     "an argument is not 32 bytes"
                 ));
             }
-            let text = json_map::render_fund_request(&request);
             match self
                 .serve_read(
                     &inv,
                     WorkerClass::Long,
                     JobRequest::WalletFund {
-                        request_json: text,
-                        max_big: MAX_FUND_JSON,
+                        request: Box::new(request),
                     },
                     NotFoundAs::Refused,
                     "wallet_fund_tx",
                     |p| match p {
-                        JobPayload::Text(t) => json_map::funded_of(&t),
+                        JobPayload::FundedTx(f) => convert::funded_of(&f),
                         _ => Err(ReadError::unmapped("unexpected payload")),
                     },
                 )
@@ -4356,9 +4334,14 @@ impl ConfinedProvider for BlockchainModule {
                     "more than 255 operations"
                 ));
             }
-            let tx_json = json_map::render_transaction(&request.transaction);
             let out = match self
-                .run_job(&inv, WorkerClass::Long, JobRequest::SubmitTx { tx_json })
+                .run_job(
+                    &inv,
+                    WorkerClass::Long,
+                    JobRequest::SubmitTx {
+                        transaction: Box::new(request.transaction),
+                    },
+                )
                 .await
             {
                 Ok(o) => o,

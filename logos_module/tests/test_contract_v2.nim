@@ -258,7 +258,7 @@ suite "T12 the library entries the module calls":
       if kind == pcFile and path.splitFile.ext == ".rs":
         sources.add path
     sources.sort()
-    check (rustSrcDir / "node_ffi.rs") in sources
+    check (rustSrcDir / "node.rs") in sources
     check (rustSrcDir / "module.rs") in sources
     var named: HashSet[string]
     for path in sources:

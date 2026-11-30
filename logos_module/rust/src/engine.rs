@@ -1,7 +1,7 @@
 //! Pure-Rust worker pool, job table, event buffer, and node lifecycle engine
-//! replacing `lbglue.{c,h}` (stepN-3-plan.md §3.5, §3.6; stepN-5-plan.md §4.3-§4.5).
+//! (stepN-3-plan.md §3.5, §3.6; stepN-5-plan.md §4.3-§4.5).
 //!
-//! Zero `unsafe` code: all library FFI calls go through [`crate::node_ffi`] and all
+//! Zero `unsafe` code: all node calls go through [`crate::node`] and all
 //! POSIX durability calls go through [`crate::sys`].
 
 use std::collections::VecDeque;
@@ -9,16 +9,22 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+#[cfg(feature = "test-hooks")]
+use std::time::Duration;
+use std::time::Instant;
 
+use crate::convert;
+use crate::generated::blockchain_module_types::blockchain as bt;
 use crate::keys::{extract_public_section, section_has};
 use crate::keystore::tmp_of;
-use crate::node_ffi::{
+use crate::node::{
     self, BlendRequirementsData, BlendRewardsData, BlendStatusData, ClaimableVouchersData,
-    CryptarchiaInfoData, DeploymentInfoData, LeaderAgedNotesData, LibError, LibResult,
-    NetworkInfoData, NodeHandle, PowRewardsData, PowStatusData, TimeInfoData, WalletNotesData,
-    LBG_IO_ERROR, LBG_KEY_MALFORMED, LBG_KEY_MISSING, LBG_KEY_NOT_SYNCED, LBG_KEY_TITLE_EXISTS,
-    LBG_KEY_UNSAFE, LBG_NO_NODE, LBG_TRUNCATED, STATUS_OK,
+    CoreBlendInfo, CoreBlockEvents, CoreBlockUnverified, CoreChannel, CoreFundResponse,
+    CoreSignedTxUnverified, CryptarchiaInfoData, DeploymentInfoData, LBG_IO_ERROR,
+    LBG_KEY_MALFORMED, LBG_KEY_MISSING, LBG_KEY_NOT_SYNCED, LBG_KEY_TITLE_EXISTS, LBG_KEY_UNSAFE,
+    LBG_NO_NODE, LBG_TRUNCATED, LeaderAgedNotesData, LibError, LibResult, NetworkInfoData,
+    NodeHandle, PowRewardsData, PowStatusData, STATUS_OK, STATUS_VALIDATION_ERROR, StreamEvent,
+    TimeInfoData, WalletNotesData,
 };
 use crate::sys::{self, PlacedKeyError};
 
@@ -56,9 +62,7 @@ pub enum JobRequest {
     SubscribeBlocks,
     SubscribeLib,
     PowStartMining,
-    ForkDigest {
-        max_big: usize,
-    },
+    ForkDigest,
     TimeInfo,
     DeploymentInfo {
         config_path: String,
@@ -93,28 +97,21 @@ pub enum JobRequest {
     BlendStatus,
     Block {
         header_id: [u8; 32],
-        max_big: usize,
     },
     Transaction {
         tx_hash: [u8; 32],
-        max_big: usize,
     },
     Blocks {
         from_slot: u64,
         to_slot: u64,
-        max_big: usize,
     },
     BlockEvents {
         header_id: [u8; 32],
-        max_big: usize,
     },
     ChannelState {
         channel_id: [u8; 32],
-        max_big: usize,
     },
-    BlendInfo {
-        max_big: usize,
-    },
+    BlendInfo,
     Transfer {
         tip: Option<[u8; 32]>,
         change_pk: [u8; 32],
@@ -139,11 +136,10 @@ pub enum JobRequest {
         max_tx_fee: u64,
     },
     WalletFund {
-        request_json: String,
-        max_big: usize,
+        request: Box<bt::WalletFundTxRequest>,
     },
     SubmitTx {
-        tx_json: String,
+        transaction: Box<bt::TransactionData>,
     },
     LeaderClaim,
     PowClaim {
@@ -202,10 +198,10 @@ impl JobRequest {
     }
 }
 
-#[derive(Clone, Debug)]
 pub enum JobPayload {
     Unit,
     Text(String),
+    ForkDigest([u8; 32]),
     Cryptarchia(CryptarchiaInfoData),
     Network(NetworkInfoData),
     NodeInfo {
@@ -223,6 +219,13 @@ pub enum JobPayload {
     BlendRequirements(BlendRequirementsData),
     BlendRewards(BlendRewardsData),
     BlendStatus(BlendStatusData),
+    Block(Box<CoreBlockUnverified>),
+    Transaction(Box<CoreSignedTxUnverified>),
+    Blocks(Vec<CoreBlockUnverified>),
+    BlockEvents(CoreBlockEvents),
+    ChannelState(Box<CoreChannel>),
+    BlendInfo(Option<CoreBlendInfo>),
+    FundedTx(Box<CoreFundResponse>),
     Hash([u8; 32]),
     Withdrawn {
         tx_hash: [u8; 32],
@@ -240,7 +243,6 @@ pub struct KeyJobOutcome {
     pub file_left: bool,
 }
 
-#[derive(Clone, Debug)]
 pub struct JobOutcome {
     pub result: LibResult<JobPayload>,
     pub call_ms: f64,
@@ -275,7 +277,6 @@ pub struct DestroyReport {
     pub counters: EngineCounters,
 }
 
-#[derive(Debug)]
 pub enum TakeResult {
     Found(JobOutcome),
     Gone,
@@ -284,7 +285,7 @@ pub enum TakeResult {
 
 #[derive(Debug)]
 pub enum TakeEventResult {
-    Found { stream: usize, payload: Option<String> },
+    Found { stream: usize, event: StreamEvent },
     Gone,
     Closed,
 }
@@ -308,7 +309,7 @@ struct JobEntry {
 struct EventCopy {
     id: u64,
     stream: usize,
-    payload: Option<String>,
+    event: StreamEvent,
 }
 
 #[cfg(feature = "test-hooks")]
@@ -394,8 +395,8 @@ impl Engine {
 
         // Register subscription callback sink pointing to this engine instance.
         let sink_engine = Arc::clone(&engine);
-        node_ffi::install_stream_sink(Some(Box::new(move |stream, payload| {
-            sink_engine.on_stream(stream, payload);
+        node::install_stream_sink(Some(Box::new(move |stream, event| {
+            sink_engine.on_stream(stream, event);
         })));
 
         let classes = [
@@ -598,14 +599,14 @@ impl Engine {
                 g.counters.copies_freed += 1;
                 return TakeEventResult::Found {
                     stream: copy.stream,
-                    payload: copy.payload,
+                    event: copy.event,
                 };
             }
         }
         TakeEventResult::Gone
     }
 
-    fn on_stream(&self, stream: usize, mut payload: Option<String>) {
+    fn on_stream(&self, stream: usize, #[allow(unused_mut)] mut event: StreamEvent) {
         let post_fn: Option<Arc<dyn Fn(u64) + Send + Sync>>;
         let id: u64;
         #[cfg(feature = "test-hooks")]
@@ -616,39 +617,41 @@ impl Engine {
                 g.counters.callbacks_after_close += 1;
                 return;
             }
-            if g.copies.len() >= MAX_COPIES && payload.is_some() {
+            let is_data = !matches!(event, StreamEvent::Ended);
+            if g.copies.len() >= MAX_COPIES && is_data {
                 g.counters.copies_overflowed += 1;
                 return;
             }
             #[cfg(feature = "test-hooks")]
             {
-                if payload.is_some() && g.hooks.ended[stream] {
+                if is_data && g.hooks.ended[stream] {
                     return;
                 }
-                if payload.is_some() {
+                if is_data {
                     g.hooks.seen[stream] += 1;
                     let seen = g.hooks.seen[stream];
                     if g.hooks.end_at[stream] > 0 && seen == g.hooks.end_at[stream] {
                         g.hooks.ended[stream] = true;
-                        payload = None;
+                        event = StreamEvent::Ended;
                     } else if g.hooks.corrupt_at[stream] > 0 && seen == g.hooks.corrupt_at[stream] {
-                        payload = Some("{\"block\":".into());
+                        event = StreamEvent::Corrupt("injected malformed payload".into());
                     }
                 }
-                first_block_dir = if stream == 0 && payload.is_some() && !g.hooks.block_captured {
+                let raw = match &event {
+                    StreamEvent::ProcessedBlock { raw_json, .. } => raw_json.clone(),
+                    StreamEvent::LibBlock { raw_json, .. } => raw_json.clone(),
+                    StreamEvent::Ended | StreamEvent::Corrupt(_) => None,
+                };
+                first_block_dir = if stream == 0 && raw.is_some() && !g.hooks.block_captured {
                     g.hooks.block_captured = true;
                     g.hooks.state_dir.clone()
                 } else {
                     None
                 };
-                capture_payload = payload.clone();
+                capture_payload = raw;
             }
             id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-            g.copies.push_back(EventCopy {
-                id,
-                stream,
-                payload,
-            });
+            g.copies.push_back(EventCopy { id, stream, event });
             g.counters.copies_made += 1;
             #[cfg(feature = "test-hooks")]
             {
@@ -689,6 +692,22 @@ impl Engine {
             let tmp = tmp_of(&path);
             if std::fs::write(&tmp, data).is_ok() {
                 let _ = std::fs::rename(&tmp, &path);
+            }
+        }
+    }
+
+    #[cfg(feature = "test-hooks")]
+    fn capture_json(&self, name: &str, encode: impl FnOnce() -> Result<String, serde_json::Error>) {
+        let has_dir = self
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .hooks
+            .capture_dir
+            .is_some();
+        if has_dir {
+            if let Ok(json) = encode() {
+                self.capture_text(name, &json);
             }
         }
     }
@@ -786,7 +805,7 @@ impl Engine {
             JobRequest::Start {
                 config_path,
                 deployment_path,
-            } => match node_ffi::start_lb_node(&config_path, deployment_path.as_deref()) {
+            } => match node::start_lb_node(&config_path, deployment_path.as_deref()) {
                 Ok(handle) => {
                     let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
                     g.node = Some(Arc::new(handle));
@@ -795,13 +814,13 @@ impl Engine {
                 Err(e) => Err(e),
             },
             JobRequest::GenConfig { output, kms_file } => {
-                node_ffi::generate_user_config(&output, &kms_file).map(|()| JobPayload::Unit)
+                node::generate_user_config(&output, &kms_file).map(|()| JobPayload::Unit)
             }
             JobRequest::PeerId { config_path } => {
-                node_ffi::get_peer_id(&config_path).map(JobPayload::Text)
+                node::get_peer_id(&config_path).map(JobPayload::Text)
             }
             JobRequest::Cryptarchia => {
-                node_ffi::get_cryptarchia_info(node.as_ref().unwrap()).map(JobPayload::Cryptarchia)
+                node::get_cryptarchia_info(node.as_ref().unwrap()).map(JobPayload::Cryptarchia)
             }
             JobRequest::Network => {
                 #[cfg(feature = "test-hooks")]
@@ -816,12 +835,12 @@ impl Engine {
                         thread::sleep(Duration::from_millis(u64::from(slow)));
                     }
                 }
-                node_ffi::get_network_info(node.as_ref().unwrap()).map(JobPayload::Network)
+                node::get_network_info(node.as_ref().unwrap()).map(JobPayload::Network)
             }
             JobRequest::NodeInfo => {
                 let n = node.as_ref().unwrap();
-                match node_ffi::get_chain_id(n) {
-                    Ok(chain_id) => match node_ffi::get_cryptarchia_info(n) {
+                match node::get_chain_id(n) {
+                    Ok(chain_id) => match node::get_cryptarchia_info(n) {
                         Ok(_) => Ok(JobPayload::NodeInfo { chain_id }),
                         Err(e) => Err(e),
                     },
@@ -840,7 +859,7 @@ impl Engine {
                         };
                     }
                 }
-                node_ffi::subscribe_to_processed_blocks(node.as_ref().unwrap())
+                node::subscribe_to_processed_blocks(node.as_ref().unwrap())
                     .map(|()| JobPayload::Unit)
             }
             JobRequest::SubscribeLib => {
@@ -855,30 +874,29 @@ impl Engine {
                         };
                     }
                 }
-                node_ffi::subscribe_to_lib_blocks(node.as_ref().unwrap())
-                    .map(|()| JobPayload::Unit)
+                node::subscribe_to_lib_blocks(node.as_ref().unwrap()).map(|()| JobPayload::Unit)
             }
             JobRequest::PowStartMining => {
-                node_ffi::pow_start_mining(node.as_ref().unwrap()).map(|()| JobPayload::Unit)
+                node::pow_start_mining(node.as_ref().unwrap()).map(|()| JobPayload::Unit)
             }
-            JobRequest::ForkDigest { max_big } => {
-                let r = node_ffi::get_fork_digest(node.as_ref().unwrap(), max_big);
+            JobRequest::ForkDigest => {
+                let r = node::get_fork_digest(node.as_ref().unwrap());
                 #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("fork_digest", s);
+                if let Ok(ref fd) = r {
+                    self.capture_text("fork_digest", &hex::encode(fd));
                 }
-                r.map(JobPayload::Text)
+                r.map(JobPayload::ForkDigest)
             }
             JobRequest::TimeInfo => {
-                node_ffi::get_time_info(node.as_ref().unwrap()).map(JobPayload::TimeInfo)
+                node::get_time_info(node.as_ref().unwrap()).map(JobPayload::TimeInfo)
             }
             JobRequest::DeploymentInfo {
                 config_path,
                 deployment_path,
-            } => node_ffi::get_deployment_info(&config_path, deployment_path.as_deref())
+            } => node::get_deployment_info(&config_path, deployment_path.as_deref())
                 .map(JobPayload::DeploymentInfo),
             JobRequest::OpenMetrics { max_big } => {
-                let r = node_ffi::get_open_metrics(node.as_ref().unwrap(), max_big);
+                let r = node::get_open_metrics(node.as_ref().unwrap(), max_big);
                 #[cfg(feature = "test-hooks")]
                 if let Ok(ref s) = r {
                     self.capture_text("open_metrics", s);
@@ -888,97 +906,88 @@ impl Engine {
             JobRequest::Participate {
                 config_path,
                 output_dir,
-            } => node_ffi::participate(&config_path, &output_dir).map(|()| JobPayload::Unit),
+            } => node::participate(&config_path, &output_dir).map(|()| JobPayload::Unit),
             JobRequest::KnownAddresses => {
-                node_ffi::get_known_addresses(node.as_ref().unwrap())
-                    .map(JobPayload::KnownAddresses)
+                node::get_known_addresses(node.as_ref().unwrap()).map(JobPayload::KnownAddresses)
             }
             JobRequest::Balance { address, tip } => {
-                node_ffi::get_balance(node.as_ref().unwrap(), &address, tip.as_ref())
+                node::get_balance(node.as_ref().unwrap(), &address, tip.as_ref())
                     .map(JobPayload::Balance)
             }
             JobRequest::WalletNotes { address, tip } => {
-                node_ffi::get_wallet_notes(node.as_ref().unwrap(), &address, tip.as_ref())
+                node::get_wallet_notes(node.as_ref().unwrap(), &address, tip.as_ref())
                     .map(JobPayload::WalletNotes)
             }
             JobRequest::LeaderAgedNotes { tip } => {
-                node_ffi::get_leader_aged_notes(node.as_ref().unwrap(), tip.as_ref())
+                node::get_leader_aged_notes(node.as_ref().unwrap(), tip.as_ref())
                     .map(JobPayload::LeaderAgedNotes)
             }
             JobRequest::ClaimableVouchers { tip } => {
-                node_ffi::get_claimable_vouchers(node.as_ref().unwrap(), tip.as_ref())
+                node::get_claimable_vouchers(node.as_ref().unwrap(), tip.as_ref())
                     .map(JobPayload::ClaimableVouchers)
             }
             JobRequest::PowStatus => {
-                node_ffi::pow_status(node.as_ref().unwrap()).map(JobPayload::PowStatus)
+                node::pow_status(node.as_ref().unwrap()).map(JobPayload::PowStatus)
             }
             JobRequest::PowRewards => {
-                node_ffi::pow_claimable_rewards(node.as_ref().unwrap()).map(JobPayload::PowRewards)
+                node::pow_claimable_rewards(node.as_ref().unwrap()).map(JobPayload::PowRewards)
             }
             JobRequest::BlendRequirements => {
-                node_ffi::blend_requirements(node.as_ref().unwrap())
-                    .map(JobPayload::BlendRequirements)
+                node::blend_requirements(node.as_ref().unwrap()).map(JobPayload::BlendRequirements)
             }
             JobRequest::BlendRewards => {
-                node_ffi::blend_rewards(node.as_ref().unwrap()).map(JobPayload::BlendRewards)
+                node::blend_rewards(node.as_ref().unwrap()).map(JobPayload::BlendRewards)
             }
             JobRequest::BlendStatus => {
-                node_ffi::blend_status(node.as_ref().unwrap()).map(JobPayload::BlendStatus)
+                node::blend_status(node.as_ref().unwrap()).map(JobPayload::BlendStatus)
             }
-            JobRequest::Block { header_id, max_big } => {
-                let r = node_ffi::get_block(node.as_ref().unwrap(), &header_id, max_big);
+            JobRequest::Block { header_id } => {
+                let r = node::get_block(node.as_ref().unwrap(), &header_id);
                 #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("block", s);
+                if let Ok(ref b) = r {
+                    self.capture_json("block", || serde_json::to_string(b));
                 }
-                r.map(JobPayload::Text)
+                r.map(|b| JobPayload::Block(Box::new(b)))
             }
-            JobRequest::Transaction { tx_hash, max_big } => {
-                let r = node_ffi::get_transaction(node.as_ref().unwrap(), &tx_hash, max_big);
+            JobRequest::Transaction { tx_hash } => {
+                let r = node::get_transaction(node.as_ref().unwrap(), &tx_hash);
                 #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("transaction", s);
+                if let Ok(ref tx) = r {
+                    self.capture_json("transaction", || serde_json::to_string(tx));
                 }
-                r.map(JobPayload::Text)
+                r.map(|tx| JobPayload::Transaction(Box::new(tx)))
             }
-            JobRequest::Blocks {
-                from_slot,
-                to_slot,
-                max_big,
-            } => {
-                let r = node_ffi::get_blocks(node.as_ref().unwrap(), from_slot, to_slot, max_big);
+            JobRequest::Blocks { from_slot, to_slot } => {
+                let r = node::get_blocks(node.as_ref().unwrap(), from_slot, to_slot);
                 #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("blocks", s);
+                if let Ok(ref bs) = r {
+                    self.capture_json("blocks", || serde_json::to_string(bs));
                 }
-                r.map(JobPayload::Text)
+                r.map(JobPayload::Blocks)
             }
-            JobRequest::BlockEvents { header_id, max_big } => {
-                let r = node_ffi::get_block_events(node.as_ref().unwrap(), &header_id, max_big);
+            JobRequest::BlockEvents { header_id } => {
+                let r = node::get_block_events(node.as_ref().unwrap(), &header_id);
                 #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("block_events", s);
+                if let Ok(ref evs) = r {
+                    self.capture_json("block_events", || serde_json::to_string(evs));
                 }
-                r.map(JobPayload::Text)
+                r.map(JobPayload::BlockEvents)
             }
-            JobRequest::ChannelState {
-                channel_id,
-                max_big,
-            } => {
-                let r = node_ffi::get_channel_state(node.as_ref().unwrap(), &channel_id, max_big);
+            JobRequest::ChannelState { channel_id } => {
+                let r = node::get_channel_state(node.as_ref().unwrap(), &channel_id);
                 #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("channel_state", s);
+                if let Ok(ref ch) = r {
+                    self.capture_json("channel_state", || serde_json::to_string(ch));
                 }
-                r.map(JobPayload::Text)
+                r.map(|ch| JobPayload::ChannelState(Box::new(ch)))
             }
-            JobRequest::BlendInfo { max_big } => {
-                let r = node_ffi::blend_info(node.as_ref().unwrap(), max_big);
+            JobRequest::BlendInfo => {
+                let r = node::blend_info(node.as_ref().unwrap());
                 #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("blend_info", s);
+                if let Ok(ref bi) = r {
+                    self.capture_json("blend_info", || serde_json::to_string(bi));
                 }
-                r.map(JobPayload::Text)
+                r.map(JobPayload::BlendInfo)
             }
             JobRequest::Transfer {
                 tip,
@@ -986,7 +995,7 @@ impl Engine {
                 funding_pks,
                 recipient_pk,
                 amount,
-            } => node_ffi::transfer_funds(
+            } => node::transfer_funds(
                 node.as_ref().unwrap(),
                 tip.as_ref(),
                 &change_pk,
@@ -1001,7 +1010,7 @@ impl Engine {
                 funding_pk,
                 amount,
                 metadata,
-            } => node_ffi::channel_deposit(
+            } => node::channel_deposit(
                 node.as_ref().unwrap(),
                 tip.as_ref(),
                 &channel_id,
@@ -1018,7 +1027,7 @@ impl Engine {
                 change_pk,
                 funding_pks,
                 max_tx_fee,
-            } => node_ffi::channel_deposit_with_notes(
+            } => node::channel_deposit_with_notes(
                 node.as_ref().unwrap(),
                 tip.as_ref(),
                 &channel_id,
@@ -1029,32 +1038,33 @@ impl Engine {
                 max_tx_fee,
             )
             .map(JobPayload::Hash),
-            JobRequest::WalletFund {
-                request_json,
-                max_big,
-            } => {
-                let r = node_ffi::wallet_fund_tx(node.as_ref().unwrap(), &request_json, max_big);
-                #[cfg(feature = "test-hooks")]
-                if let Ok(ref s) = r {
-                    self.capture_text("wallet_fund", s);
+            JobRequest::WalletFund { request } => match convert::to_fund_request(&request) {
+                Ok(core_req) => {
+                    let r = node::wallet_fund_tx(node.as_ref().unwrap(), core_req);
+                    #[cfg(feature = "test-hooks")]
+                    if let Ok(ref resp) = r {
+                        self.capture_json("wallet_fund", || serde_json::to_string(resp));
+                    }
+                    r.map(|resp| JobPayload::FundedTx(Box::new(resp)))
                 }
-                r.map(JobPayload::Text)
-            }
-            JobRequest::SubmitTx { tx_json } => {
-                node_ffi::submit_signed_transaction(node.as_ref().unwrap(), &tx_json)
-                    .map(JobPayload::Hash)
-            }
+                Err(msg) => Err(LibError::new(STATUS_VALIDATION_ERROR, msg)),
+            },
+            JobRequest::SubmitTx { transaction } => match convert::to_core_transaction(&transaction) {
+                Ok(core_tx) => node::submit_signed_transaction(node.as_ref().unwrap(), core_tx)
+                    .map(JobPayload::Hash),
+                Err(msg) => Err(LibError::new(STATUS_VALIDATION_ERROR, msg)),
+            },
             JobRequest::LeaderClaim => {
-                node_ffi::leader_claim(node.as_ref().unwrap()).map(JobPayload::Hash)
+                node::leader_claim(node.as_ref().unwrap()).map(JobPayload::Hash)
             }
             JobRequest::PowClaim { claim_address } => {
-                node_ffi::pow_claim(node.as_ref().unwrap(), claim_address.as_ref())
+                node::pow_claim(node.as_ref().unwrap(), claim_address.as_ref())
                     .map(JobPayload::Hash)
             }
             JobRequest::BlendJoin {
                 locator,
                 service_note_id,
-            } => node_ffi::blend_join_as_core_node(
+            } => node::blend_join_as_core_node(
                 node.as_ref().unwrap(),
                 &locator,
                 service_note_id.as_ref(),
@@ -1079,12 +1089,12 @@ impl Engine {
                         };
                     }
                 }
-                node_ffi::blend_withdraw(node.as_ref().unwrap()).map(
-                    |(tx_hash, unlocks_at_epoch)| JobPayload::Withdrawn {
+                node::blend_withdraw(node.as_ref().unwrap()).map(|(tx_hash, unlocks_at_epoch)| {
+                    JobPayload::Withdrawn {
                         tx_hash,
                         unlocks_at_epoch,
-                    },
-                )
+                    }
+                })
             }
             JobRequest::WriteDurable { path, data } => match sys::write_durable(&path, &data) {
                 Ok(()) => Ok(JobPayload::Unit),
@@ -1210,14 +1220,14 @@ impl Engine {
 
         // 4. Invoke library on copy (discarding library error text).
         if let Some(ref pk) = placed {
-            if let Err(code) = node_ffi::add_key_in_file(tmp_str, key_type, &pk.hex, title) {
+            if let Err(code) = node::add_key_in_file(tmp_str, key_type, &pk.hex, title) {
                 let _ = std::fs::remove_file(&tmp);
                 out.code = code;
                 out.message = format!("the library refused the key method (code {code})");
                 return out;
             }
         } else {
-            match node_ffi::generate_key_in_file(tmp_str, key_type, title) {
+            match node::generate_key_in_file(tmp_str, key_type, title) {
                 Ok(id) => out.made_id = id,
                 Err(code) => {
                     let _ = std::fs::remove_file(&tmp);
@@ -1360,7 +1370,7 @@ impl Engine {
         // Shut down the inner node on this non-tokio thread.
         if let Some(arc_node) = node_arc {
             if let Ok(handle) = Arc::try_unwrap(arc_node) {
-                if let Err(e) = node_ffi::shutdown_node(handle) {
+                if let Err(e) = node::shutdown_node(handle) {
                     report.shutdown_code = e.code;
                     report.shutdown_message = e.message;
                 }
@@ -1376,7 +1386,7 @@ impl Engine {
         }
 
         // Uninstall global stream sink now that the node is stopped.
-        node_ffi::install_stream_sink(None);
+        node::install_stream_sink(None);
 
         #[cfg(feature = "test-hooks")]
         let (state_dir, last_job, last_copy): (Option<PathBuf>, u64, u64);

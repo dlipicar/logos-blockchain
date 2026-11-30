@@ -14,12 +14,37 @@ default = []
 test-hooks = []
 
 [dependencies]
+futures = { workspace = true }
 hex = { workspace = true, features = ["alloc"] }
+lb-api-service = { workspace = true }
+lb-blend-proofs = { workspace = true }
+lb-blend-service = { workspace = true }
+lb-chain-broadcast-service = { workspace = true }
+lb-chain-leader-service = { workspace = true }
+lb-chain-service = { workspace = true }
+lb-core = { workspace = true }
+lb-cryptarchia-engine = { workspace = true }
+lb-groth16 = { workspace = true }
+lb-http-api-common = { workspace = true }
+lb-key-management-system-keys = { workspace = true }
+lb-ledger = { workspace = true }
+lb-libp2p = { workspace = true }
+lb-network-service = { workspace = true }
+lb-node = { workspace = true }
+lb-pow-service = { workspace = true }
+lb-sdp-service = { workspace = true }
+lb-time-service = { workspace = true }
+lb-tracing-service = { workspace = true }
+lb-utils = { workspace = true }
+lb-version = { workspace = true }
+lb-wallet-service = { workspace = true }
 libc = "0.2"
-logos-blockchain-c = { path = "../../c-bindings" }
 logos-sdk = { git = "https://github.com/dlipicar/logos-sdk-rust.git", rev = "2aee503bf96616e1951522b7d112a6b79d02af93" }
+multiaddr = { workspace = true }
+overwatch = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.10"
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 zeroize = { workspace = true }
 
 [lints]

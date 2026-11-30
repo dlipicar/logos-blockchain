@@ -424,7 +424,6 @@ let
         set -euo pipefail
         ${lib.getExe' logosRustLint "logos-rust-lint"} \
           ${src}/logos_module/rust/src \
-          --allow-file node_ffi.rs \
           --allow-file sys.rs 2>&1 | tee $out
       '';
 

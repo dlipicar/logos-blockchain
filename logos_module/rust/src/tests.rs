@@ -9,20 +9,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use ::logos_sdk::typed::BoundedText;
 
 use crate::blake3::Blake3Hasher;
+use crate::convert::{
+    self, BlocksPager, BlocksWindow, WindowEntry, WindowRefusal, BLOCKS_BUDGET,
+};
 use crate::deployment;
 use crate::generated::blockchain_module_types::blockchain as bt;
 use crate::generated::blockchain_module_types::configuration::blockchain_config as cfg;
-use crate::json_map::{
-    self, BlocksPager, BlocksWindow, WindowEntry, WindowRefusal, BLOCKS_BUDGET,
-};
 use crate::keys;
 use crate::keystore;
 use crate::libenv;
-use crate::ljson;
 use crate::module;
+use crate::node::{CoreBlendInfo, CoreBlockEvents, CoreBlockUnverified};
 use crate::participation;
 use crate::spends::{
-    self, Lookup, SpendBook, SpendOutcome, SpendRecord, SpendState, INSUFFICIENT_FUNDS,
+    self, Lookup, SpendBook, SpendOutcome, SpendState, INSUFFICIENT_FUNDS,
 };
 use crate::sys;
 use crate::userconfig;
@@ -404,11 +404,11 @@ fn spends_book_incremental_cbor_eviction_and_source_pin() {
             INSUFFICIENT_FUNDS[0]
         );
     }
-    let c_wallet = repo_root().join("c-bindings/src/api/wallet.rs");
-    if let Ok(text) = fs::read_to_string(&c_wallet) {
+    let node_rs = manifest_dir().join("src/node.rs");
+    if let Ok(text) = fs::read_to_string(&node_rs) {
         assert!(
             text.contains(INSUFFICIENT_FUNDS[1]),
-            "c-bindings/src/api/wallet.rs no longer contains {:?}",
+            "src/node.rs no longer contains {:?}",
             INSUFFICIENT_FUNDS[1]
         );
     }
@@ -470,93 +470,85 @@ fn spends_book_incremental_cbor_eviction_and_source_pin() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// --- Strict JSON parser & golden JSON files ------------------------------------------
+// --- Direct core->contract conversions & golden fixtures -----------------------------
 
 #[test]
-fn ljson_strict_parsing() {
-    assert_eq!(
-        ljson::parse_strict("18446744073709551615")
-            .unwrap()
-            .as_u64("n")
-            .unwrap(),
-        u64::MAX
-    );
-    assert!(ljson::parse_strict("18446744073709551616").unwrap().as_u64("n").is_err());
-    assert!(ljson::parse_strict("{\"a\":1,\"a\":2}").is_err());
-    assert!(ljson::parse_strict("1.5").unwrap().as_u64("n").is_err());
-    assert_eq!(
-        ljson::parse_strict("[1,2,3]")
-            .unwrap()
-            .as_byte_array("b", Some(3))
-            .unwrap(),
-        vec![1u8, 2, 3]
-    );
-    let deep = format!("{}{}", "[".repeat(70), "]".repeat(70));
-    assert!(ljson::parse_strict(&deep).is_err());
-}
-
-#[test]
-fn golden_json_files_parse_cleanly() {
+fn golden_fixtures_convert_cleanly() {
     let gdir = golden_dir();
     if !gdir.is_dir() {
         return;
     }
     let read = |name: &str| fs::read_to_string(gdir.join(name)).expect(name);
 
-    let pb = json_map::read_processed_block(&read("processed_block.json")).unwrap();
-    let prog = pb.progress.unwrap();
-    let nb = pb.new_block.unwrap();
+    let blk: CoreBlockUnverified = serde_json::from_str(&read("block.json")).unwrap();
+    let mapped_blk = convert::block_of(&blk).unwrap();
+    assert_eq!(mapped_blk.block.header.slot, u64::from(blk.header().slot()));
+
+    let processed = lb_api_service::http::mantle::BlockWithChainState {
+        block: blk.clone(),
+        tip: blk.header().id(),
+        tip_slot: blk.header().slot(),
+        lib: blk.header().parent(),
+        lib_slot: blk.header().slot(),
+    };
+    let (prog, nb) = convert::map_processed_block(&processed);
     assert_eq!(nb.header_id, prog.header_id);
     assert_eq!(nb.parent_id, prog.parent_id);
     assert_eq!(nb.slot, prog.slot);
 
-    let lib_ev = json_map::read_lib_block(&read("lib_event.json")).unwrap();
+    let lib_raw: lb_chain_broadcast_service::BlockInfo =
+        serde_json::from_str(&read("lib_event.json")).unwrap();
+    let lib_ev = convert::map_lib_block(&lib_raw);
     assert_ne!(lib_ev.header_id.0, [0u8; 32]);
 
     let fd_text = read("fork_digest.json");
-    let fd = json_map::fork_digest_of(&fd_text).unwrap();
-    assert_eq!(json_map::digest_hex(&fd.fork_digest), fd_text.trim());
-    assert!(json_map::fork_digest_of("abcd").is_err());
+    let fd_bytes: [u8; 32] = hex::decode(fd_text.trim()).unwrap().try_into().unwrap();
+    assert_eq!(convert::digest_hex(&fd_bytes), fd_text.trim());
 
     let om_text = read("open_metrics.json");
-    let om = json_map::open_metrics_of(om_text.clone()).unwrap();
+    let om = convert::open_metrics_of(om_text.clone()).unwrap();
     assert_eq!(om.text, om_text);
 
-    let bi = json_map::blend_info_of(&read("blend_info.json")).unwrap();
+    let bi_raw: CoreBlendInfo = serde_json::from_str(&read("blend_info.json")).unwrap();
+    let bi = convert::blend_info_of(Some(&bi_raw)).unwrap();
     assert!(!bi.node_id.0.as_str().is_empty());
-    let null_bi = json_map::blend_info_of("null");
+    let null_bi = convert::blend_info_of(None);
     assert!(null_bi.is_err());
     assert_eq!(null_bi.unwrap_err().code.as_deref(), Some("library-error"));
 
-    let _be = json_map::block_events_of(&read("block_events.json")).unwrap();
-    let _blk = json_map::block_of(&read("block.json")).unwrap();
-    let win = json_map::blocks_window_of(&read("blocks.json")).unwrap();
+    let be_raw: CoreBlockEvents = serde_json::from_str(&read("block_events.json")).unwrap();
+    let _be = convert::block_events_of(&be_raw).unwrap();
+
+    let blks_raw: Vec<CoreBlockUnverified> = serde_json::from_str(&read("blocks.json")).unwrap();
+    let win = convert::blocks_window_of(&blks_raw).unwrap();
     assert!(!win.entries.is_empty());
 }
 
 #[test]
 fn transaction_round_trip_and_blocks_pager() {
+    // BN254 Fr modulus starts with 0x30644e72... in big-endian, so little-endian byte 31 < 0x30
+    // guarantees canonical field elements for NoteId and ZkPublicKey.
     let tx = bt::TransactionData {
         fork_digest: [0x11u8; 32],
         ops: vec![bt::SignedOp {
             op: bt::Op::BlockchainTransferOp(bt::TransferOp {
-                inputs: vec![bt::NoteId([0x22u8; 32])],
+                inputs: vec![bt::NoteId([0x11u8; 32])],
                 outputs: vec![bt::Note {
-                    public_key: bt::Key([0x33u8; 32]),
+                    public_key: bt::Key([0x22u8; 32]),
                     value: u64::MAX,
                 }],
             }),
             proof: bt::OpProof::BlockchainZkProof(bt::ZkProof {
                 signature: bt::Groth16Proof {
-                    pi_a: [0x44u8; 32],
-                    pi_b: [0x55u8; 64],
-                    pi_c: [0x66u8; 32],
+                    pi_a: [0x14u8; 32],
+                    pi_b: [0x15u8; 64],
+                    pi_c: [0x16u8; 32],
                 },
             }),
         }],
     };
-    let rendered = json_map::render_transaction(&tx);
-    let parsed = json_map::transaction_of(&rendered).unwrap().transaction;
+    let core_tx = convert::to_core_transaction(&tx).unwrap();
+    let parsed = convert::transaction_of(&core_tx).unwrap().transaction;
     assert_eq!(parsed, tx);
 
     // BlocksPager: basic window, budget cut, halving on too-large.
@@ -588,7 +580,7 @@ fn transaction_round_trip_and_blocks_pager() {
     };
     pager.feed(Ok(BlocksWindow {
         entries: vec![e1, e2],
-        json_len: 100,
+        total_bytes: 100,
     }));
     assert!(!pager.pending());
     assert_eq!(pager.unmapped.len(), 1);
