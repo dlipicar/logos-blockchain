@@ -10,7 +10,7 @@ import logos_sdk_common/codegen/common_types
 export nimrt, common_types
 
 const
-  primaryDocument = "; The blockchain module\'s configuration (logos-core-nim\'s\x0A; tier5-plans/stepN-3-plan.md \xC2\xA73.3; DECISIONS G422; widened once by\x0A; stepN-5-plan.md \xC2\xA74.6, G474). A new value takes effect at the module\'s next\x0A; start. The bounds in the comments are checked at start: the schema language\x0A; maps no integer range outside its prelude. Every field G474 added is\x0A; optional, and `runtime_threads` is gone (the library\'s stock start has no\x0A; worker count; draft 3d, [IMPL]), so a value of the first schema without\x0A; `runtime_threads` is a value of this one.\x0A\x0Ablockchain_config.root = {\x0A  ; The chain: the library\'s own deployment, or a deployment file (YAML:\x0A  ; genesis and chain parameters) in the filesystem of the module\'s\x0A  ; realization.\x0A  deployment: \"built-in\" / blockchain_config.deployment_file,\x0A  network: blockchain_config.network,\x0A  blend: blockchain_config.blend,\x0A  time: blockchain_config.time,\x0A  ? cryptarchia: blockchain_config.cryptarchia,\x0A  ? log: blockchain_config.log,\x0A  ? pow: blockchain_config.pow,\x0A}\x0A\x0Ablockchain_config.deployment_file = {\x0A  file: blockchain_config.path,\x0A  ; The file\'s SHA-256, as sha256sum gives it. With `sha256` set, the file\x0A  ; must be self-contained: no include, directive, verbatim tag, escaped tag,\x0A  ; BOM or NUL, and at most 4 MiB. A file whose digest differs is refused,\x0A  ; and the node reads the module\'s copy of the bytes checked (DECISIONS\x0A  ; G441).\x0A  ? sha256: bstr .size 32,\x0A}\x0A\x0A; An absolute path.\x0Ablockchain_config.path = tstr .size (1..4096)\x0A\x0Ablockchain_config.network = {\x0A  ; An IP literal: the address the node listens on (127.0.0.1 in tests).\x0A  listen_host: tstr .size (1..64),\x0A  ; 1 to 65535\x0A  port: uint16,\x0A  ; Multiaddrs of the peers to dial at start, at most 64 (checked at start:\x0A  ; the schema language takes no occurrence bounds, DECISIONS G10).\x0A  ? initial_peers: [* tstr .size (1..256)],\x0A  ; A multiaddr other nodes reach this one at.\x0A  ? external_address: tstr .size (1..256),\x0A  nat: \"static\" / \"traversal\",\x0A}\x0A\x0Ablockchain_config.blend = {\x0A  ; 1 to 65535 (the library refuses 0)\x0A  port: uint16,\x0A}\x0A\x0A; The node\'s time source: an NTP server, asked at start and every\x0A; `update_interval`. Offline and test value: 127.0.0.1:9, an IP literal, so no\x0A; resolver is asked and nothing answers.\x0Ablockchain_config.time = {\x0A  ; host:port\x0A  ntp_server: tstr .size (1..255),\x0A  ; seconds, 1 to 86400; absent: the library\'s default (15 s).\x0A  ? update_interval: uint32,\x0A}\x0A\x0Ablockchain_config.cryptarchia = {\x0A  ; seconds, 0 to 86400; absent: the library\'s default (1 h).\x0A  prolonged_bootstrap_period: uint32,\x0A}\x0A\x0Ablockchain_config.log = {\x0A  level: \"error\" / \"warn\" / \"info\" / \"debug\" / \"trace\",\x0A  ? filter: tstr .size (1..512),\x0A}\x0A\x0A; Proof of work (G474; Q3 (a)): applied at start, so turning mining on or off\x0A; is a new value and a restart. The claim targets stay the keystore\'s PoW\x0A; claim key, as the library sets it, at the library\'s threshold.\x0Ablockchain_config.pow = {\x0A  ; Mine from the start. Absent: false, as the library starts. A start told\x0A  ; to mine that cannot fails.\x0A  ? mining: bool,\x0A  ; ticket-search threads, 1 to 64; absent: 1, the library\'s default\x0A  ? max_threads: uint16,\x0A  ; ticket searches in flight per block, 1 to 64; absent: 1\x0A  ? max_tickets_per_block: uint16,\x0A  ; Pay the keystore\'s PoW claim key unattended. Absent: true, the library\'s\x0A  ; default. False: auto-claim is never armed.\x0A  ? auto_claim: bool,\x0A  ; seconds between claim attempts, 1 to 86400; absent: 10, the library\'s\x0A  ? claim_tick_seconds: uint32,\x0A}\x0A"
+  primaryDocument = "; The blockchain module\'s configuration (logos-core-nim\'s\x0A; tier5-plans/stepN-3-plan.md \xC2\xA73.3; DECISIONS G422; widened once by\x0A; stepN-5-plan.md \xC2\xA74.6, G474). A new value takes effect at the module\'s next\x0A; start. The bounds in the comments are checked at start: the schema language\x0A; maps no integer range outside its prelude. Every field G474 added is\x0A; optional, and `runtime_threads` is gone (the library\'s stock start has no\x0A; worker count; draft 3d, [IMPL]), so a value of the first schema without\x0A; `runtime_threads` is a value of this one.\x0A\x0Ablockchain_config.root = {\x0A  ; The chain: the library\'s own deployment, or a deployment file (YAML:\x0A  ; genesis and chain parameters) in the filesystem of the module\'s\x0A  ; realization.\x0A  deployment: \"built-in\" / blockchain_config.deployment_file,\x0A  network: blockchain_config.network,\x0A  blend: blockchain_config.blend,\x0A  time: blockchain_config.time,\x0A  ? cryptarchia: blockchain_config.cryptarchia,\x0A  ? log: blockchain_config.log,\x0A  ? pow: blockchain_config.pow,\x0A  ? metrics: blockchain_config.metrics,\x0A}\x0A\x0Ablockchain_config.deployment_file = {\x0A  file: blockchain_config.path,\x0A  ; The file\'s SHA-256, as sha256sum gives it. With `sha256` set, the file\x0A  ; must be self-contained: no include, directive, verbatim tag, escaped tag,\x0A  ; BOM or NUL, and at most 4 MiB. A file whose digest differs is refused,\x0A  ; and the node reads the module\'s copy of the bytes checked (DECISIONS\x0A  ; G441).\x0A  ? sha256: bstr .size 32,\x0A}\x0A\x0A; An absolute path.\x0Ablockchain_config.path = tstr .size (1..4096)\x0A\x0Ablockchain_config.network = {\x0A  ; An IP literal: the address the node listens on (127.0.0.1 in tests).\x0A  listen_host: tstr .size (1..64),\x0A  ; 1 to 65535\x0A  port: uint16,\x0A  ; Multiaddrs of the peers to dial at start, at most 64 (checked at start:\x0A  ; the schema language takes no occurrence bounds, DECISIONS G10).\x0A  ? initial_peers: [* tstr .size (1..256)],\x0A  ; A multiaddr other nodes reach this one at.\x0A  ? external_address: tstr .size (1..256),\x0A  nat: \"static\" / \"traversal\",\x0A}\x0A\x0Ablockchain_config.blend = {\x0A  ; 1 to 65535 (the library refuses 0)\x0A  port: uint16,\x0A}\x0A\x0A; The node\'s time source: an NTP server, asked at start and every\x0A; `update_interval`. Offline and test value: 127.0.0.1:9, an IP literal, so no\x0A; resolver is asked and nothing answers.\x0Ablockchain_config.time = {\x0A  ; host:port\x0A  ntp_server: tstr .size (1..255),\x0A  ; seconds, 1 to 86400; absent: the library\'s default (15 s).\x0A  ? update_interval: uint32,\x0A}\x0A\x0Ablockchain_config.cryptarchia = {\x0A  ; seconds, 0 to 86400; absent: the library\'s default (1 h).\x0A  prolonged_bootstrap_period: uint32,\x0A}\x0A\x0Ablockchain_config.log = {\x0A  level: \"error\" / \"warn\" / \"info\" / \"debug\" / \"trace\",\x0A  ? filter: tstr .size (1..512),\x0A}\x0A\x0A; Proof of work (G474; Q3 (a)): applied at start, so turning mining on or off\x0A; is a new value and a restart. The claim targets stay the keystore\'s PoW\x0A; claim key, as the library sets it, at the library\'s threshold.\x0Ablockchain_config.pow = {\x0A  ; Mine from the start. Absent: false, as the library starts. A start told\x0A  ; to mine that cannot fails.\x0A  ? mining: bool,\x0A  ; ticket-search threads, 1 to 64; absent: 1, the library\'s default\x0A  ? max_threads: uint16,\x0A  ; ticket searches in flight per block, 1 to 64; absent: 1\x0A  ? max_tickets_per_block: uint16,\x0A  ; Pay the keystore\'s PoW claim key unattended. Absent: true, the library\'s\x0A  ; default. False: auto-claim is never armed.\x0A  ? auto_claim: bool,\x0A  ; seconds between claim attempts, 1 to 86400; absent: 10, the library\'s\x0A  ? claim_tick_seconds: uint32,\x0A}\x0A\x0A; OpenMetrics collection (Testnet v0.4). Absent or true keeps OpenMetrics\x0A; collection enabled (matching v0.4.0); false disables it.\x0Ablockchain_config.metrics = {\x0A  ? open_metrics: bool,\x0A}\x0A"
   interfaceDocuments: array[0, string] = []
   supportingDocuments: array[0, string] = []
 
@@ -56,6 +56,9 @@ type
     filter*: Opt[string]
     level*: BlockchainConfigLogLevelChoice
 
+  BlockchainConfigMetrics* = object
+    open_metrics*: Opt[bool]
+
   BlockchainConfigNetworkNatChoiceKind* {.pure.} = enum
     Static
     Traversal
@@ -99,6 +102,7 @@ type
     cryptarchia*: Opt[BlockchainConfigCryptarchia]
     deployment*: BlockchainConfigRootDeploymentChoice
     log*: Opt[BlockchainConfigLog]
+    metrics*: Opt[BlockchainConfigMetrics]
     network*: BlockchainConfigNetwork
     pow*: Opt[BlockchainConfigPow]
     time*: BlockchainConfigTime
@@ -127,6 +131,10 @@ proc stepEncBlockchainConfigLogLevelChoice*(w: var EncWork, src: pointer, dst: p
 proc stepDecBlockchainConfigLogLevelChoice*(w: var DecWork, v: CborValue, dst: pointer)
 proc stepEncBlockchainConfigLog*(w: var EncWork, src: pointer, dst: ptr CborValue)
 proc stepDecBlockchainConfigLog*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainConfigMetrics): CborValue
+proc fromChecked*(T: type BlockchainConfigMetrics, v: CborValue): BlockchainConfigMetrics
+proc stepEncBlockchainConfigMetrics*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainConfigMetrics*(w: var DecWork, v: CborValue, dst: pointer)
 proc toCbor*(x: BlockchainConfigNetwork): CborValue
 proc fromChecked*(T: type BlockchainConfigNetwork, v: CborValue): BlockchainConfigNetwork
 proc toCbor*(x: BlockchainConfigNetworkNatChoice): CborValue
@@ -301,6 +309,34 @@ proc fromChecked*(T: type BlockchainConfigLog, v: CborValue): BlockchainConfigLo
   runDec(stepDecBlockchainConfigLog, v, addr r)
   r
 
+proc stepEncBlockchainConfigMetrics*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainConfigMetrics](src)
+  var n = 0
+  if x.open_metrics.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.open_metrics.isSome:
+    node.entries[k].key = cbor("open_metrics")
+    node.entries[k].value = cbor(x.open_metrics.get)
+    inc k
+
+proc stepDecBlockchainConfigMetrics*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainConfigMetrics](dst)
+  r[] = BlockchainConfigMetrics()
+  let f4 = v.lookup("open_metrics")
+  if f4.isSome:
+    r.open_metrics = Opt.some(asBool(f4.get))
+
+proc toCbor*(x: BlockchainConfigMetrics): CborValue =
+  runEnc(stepEncBlockchainConfigMetrics, addr x)
+
+proc fromChecked*(T: type BlockchainConfigMetrics, v: CborValue): BlockchainConfigMetrics =
+  var r: BlockchainConfigMetrics
+  runDec(stepDecBlockchainConfigMetrics, v, addr r)
+  r
+
 proc stepEncBlockchainConfigNetworkNatChoice*(w: var EncWork, src: pointer, dst: ptr CborValue) =
   let x {.used.} = cast[ptr BlockchainConfigNetworkNatChoice](src)
   case x.kind
@@ -343,10 +379,10 @@ proc stepEncBlockchainConfigNetwork*(w: var EncWork, src: pointer, dst: ptr Cbor
     inc k
   if x.initial_peers.isSome:
     node.entries[k].key = cbor("initial_peers")
-    let a5 = newCborArray(x.initial_peers.get.len)
-    node.entries[k].value = a5
-    for i6 in 0 ..< x.initial_peers.get.len:
-      a5.items[i6] = cbor(x.initial_peers.get[i6])
+    let a6 = newCborArray(x.initial_peers.get.len)
+    node.entries[k].value = a6
+    for i7 in 0 ..< x.initial_peers.get.len:
+      a6.items[i7] = cbor(x.initial_peers.get[i7])
     inc k
   node.entries[k].key = cbor("listen_host")
   node.entries[k].value = cbor(x.listen_host)
@@ -361,18 +397,18 @@ proc stepEncBlockchainConfigNetwork*(w: var EncWork, src: pointer, dst: ptr Cbor
 proc stepDecBlockchainConfigNetwork*(w: var DecWork, v: CborValue, dst: pointer) =
   let r = cast[ptr BlockchainConfigNetwork](dst)
   r[] = BlockchainConfigNetwork()
-  let f4 = v.lookup("external_address")
-  if f4.isSome:
-    r.external_address = Opt.some(f4.get.text)
-  let f7 = v.lookup("initial_peers")
-  if f7.isSome:
+  let f5 = v.lookup("external_address")
+  if f5.isSome:
+    r.external_address = Opt.some(f5.get.text)
+  let f8 = v.lookup("initial_peers")
+  if f8.isSome:
     r.initial_peers = Opt.some(default(seq[string]))
-    r.initial_peers.get.setLen(f7.get.items.len)
-    for i8 in 0 ..< f7.get.items.len:
-      r.initial_peers.get[i8] = f7.get.items[i8].text
+    r.initial_peers.get.setLen(f8.get.items.len)
+    for i9 in 0 ..< f8.get.items.len:
+      r.initial_peers.get[i9] = f8.get.items[i9].text
   r.listen_host = v.lookup("listen_host").get.text
-  let f9 = v.lookup("nat").get
-  w.later(stepDecBlockchainConfigNetworkNatChoice, f9, addr r.nat)
+  let f10 = v.lookup("nat").get
+  w.later(stepDecBlockchainConfigNetworkNatChoice, f10, addr r.nat)
   r.port = uint16(v.lookup("port").get.uint)
 
 proc toCbor*(x: BlockchainConfigNetwork): CborValue =
@@ -429,21 +465,21 @@ proc stepEncBlockchainConfigPow*(w: var EncWork, src: pointer, dst: ptr CborValu
 proc stepDecBlockchainConfigPow*(w: var DecWork, v: CborValue, dst: pointer) =
   let r = cast[ptr BlockchainConfigPow](dst)
   r[] = BlockchainConfigPow()
-  let f10 = v.lookup("auto_claim")
-  if f10.isSome:
-    r.auto_claim = Opt.some(asBool(f10.get))
-  let f11 = v.lookup("claim_tick_seconds")
+  let f11 = v.lookup("auto_claim")
   if f11.isSome:
-    r.claim_tick_seconds = Opt.some(uint32(f11.get.uint))
-  let f12 = v.lookup("max_threads")
+    r.auto_claim = Opt.some(asBool(f11.get))
+  let f12 = v.lookup("claim_tick_seconds")
   if f12.isSome:
-    r.max_threads = Opt.some(uint16(f12.get.uint))
-  let f13 = v.lookup("max_tickets_per_block")
+    r.claim_tick_seconds = Opt.some(uint32(f12.get.uint))
+  let f13 = v.lookup("max_threads")
   if f13.isSome:
-    r.max_tickets_per_block = Opt.some(uint16(f13.get.uint))
-  let f14 = v.lookup("mining")
+    r.max_threads = Opt.some(uint16(f13.get.uint))
+  let f14 = v.lookup("max_tickets_per_block")
   if f14.isSome:
-    r.mining = Opt.some(asBool(f14.get))
+    r.max_tickets_per_block = Opt.some(uint16(f14.get.uint))
+  let f15 = v.lookup("mining")
+  if f15.isSome:
+    r.mining = Opt.some(asBool(f15.get))
 
 proc toCbor*(x: BlockchainConfigPow): CborValue =
   runEnc(stepEncBlockchainConfigPow, addr x)
@@ -487,6 +523,8 @@ proc stepEncBlockchainConfigRoot*(w: var EncWork, src: pointer, dst: ptr CborVal
     inc n
   if x.log.isSome:
     inc n
+  if x.metrics.isSome:
+    inc n
   if x.pow.isSome:
     inc n
   let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
@@ -506,6 +544,10 @@ proc stepEncBlockchainConfigRoot*(w: var EncWork, src: pointer, dst: ptr CborVal
     node.entries[k].key = cbor("log")
     w.later(stepEncBlockchainConfigLog, addr x.log.get, addr node.entries[k].value)
     inc k
+  if x.metrics.isSome:
+    node.entries[k].key = cbor("metrics")
+    w.later(stepEncBlockchainConfigMetrics, addr x.metrics.get, addr node.entries[k].value)
+    inc k
   node.entries[k].key = cbor("network")
   w.later(stepEncBlockchainConfigNetwork, addr x.network, addr node.entries[k].value)
   inc k
@@ -520,26 +562,30 @@ proc stepEncBlockchainConfigRoot*(w: var EncWork, src: pointer, dst: ptr CborVal
 proc stepDecBlockchainConfigRoot*(w: var DecWork, v: CborValue, dst: pointer) =
   let r = cast[ptr BlockchainConfigRoot](dst)
   r[] = BlockchainConfigRoot()
-  let f15 = v.lookup("blend").get
-  w.later(stepDecBlockchainConfigBlend, f15, addr r.blend)
-  let f16 = v.lookup("cryptarchia")
-  if f16.isSome:
+  let f16 = v.lookup("blend").get
+  w.later(stepDecBlockchainConfigBlend, f16, addr r.blend)
+  let f17 = v.lookup("cryptarchia")
+  if f17.isSome:
     r.cryptarchia = Opt.some(default(BlockchainConfigCryptarchia))
-    w.later(stepDecBlockchainConfigCryptarchia, f16.get, addr r.cryptarchia.get)
-  let f17 = v.lookup("deployment").get
-  w.later(stepDecBlockchainConfigRootDeploymentChoice, f17, addr r.deployment)
-  let f18 = v.lookup("log")
-  if f18.isSome:
+    w.later(stepDecBlockchainConfigCryptarchia, f17.get, addr r.cryptarchia.get)
+  let f18 = v.lookup("deployment").get
+  w.later(stepDecBlockchainConfigRootDeploymentChoice, f18, addr r.deployment)
+  let f19 = v.lookup("log")
+  if f19.isSome:
     r.log = Opt.some(default(BlockchainConfigLog))
-    w.later(stepDecBlockchainConfigLog, f18.get, addr r.log.get)
-  let f19 = v.lookup("network").get
-  w.later(stepDecBlockchainConfigNetwork, f19, addr r.network)
-  let f20 = v.lookup("pow")
+    w.later(stepDecBlockchainConfigLog, f19.get, addr r.log.get)
+  let f20 = v.lookup("metrics")
   if f20.isSome:
+    r.metrics = Opt.some(default(BlockchainConfigMetrics))
+    w.later(stepDecBlockchainConfigMetrics, f20.get, addr r.metrics.get)
+  let f21 = v.lookup("network").get
+  w.later(stepDecBlockchainConfigNetwork, f21, addr r.network)
+  let f22 = v.lookup("pow")
+  if f22.isSome:
     r.pow = Opt.some(default(BlockchainConfigPow))
-    w.later(stepDecBlockchainConfigPow, f20.get, addr r.pow.get)
-  let f21 = v.lookup("time").get
-  w.later(stepDecBlockchainConfigTime, f21, addr r.time)
+    w.later(stepDecBlockchainConfigPow, f22.get, addr r.pow.get)
+  let f23 = v.lookup("time").get
+  w.later(stepDecBlockchainConfigTime, f23, addr r.time)
 
 proc toCbor*(x: BlockchainConfigRoot): CborValue =
   runEnc(stepEncBlockchainConfigRoot, addr x)
@@ -569,9 +615,9 @@ proc stepDecBlockchainConfigTime*(w: var DecWork, v: CborValue, dst: pointer) =
   let r = cast[ptr BlockchainConfigTime](dst)
   r[] = BlockchainConfigTime()
   r.ntp_server = v.lookup("ntp_server").get.text
-  let f22 = v.lookup("update_interval")
-  if f22.isSome:
-    r.update_interval = Opt.some(uint32(f22.get.uint))
+  let f24 = v.lookup("update_interval")
+  if f24.isSome:
+    r.update_interval = Opt.some(uint32(f24.get.uint))
 
 proc toCbor*(x: BlockchainConfigTime): CborValue =
   runEnc(stepEncBlockchainConfigTime, addr x)
@@ -635,6 +681,20 @@ proc encode*(x: BlockchainConfigLog): Result[seq[byte], string] =
 proc decode*(T: type BlockchainConfigLog, data: openArray[byte]): Result[BlockchainConfigLog, string] =
   ## One deterministic-CBOR `blockchain_config.log` value.
   let v = ?generatedSchema().decodeChecked("blockchain_config.log", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainConfigMetrics, v: CborValue): Result[BlockchainConfigMetrics, string] =
+  ## A value checked against `blockchain_config.metrics`.
+  ?generatedSchema().check("blockchain_config.metrics", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainConfigMetrics): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_config.metrics`.
+  generatedSchema().encodeChecked("blockchain_config.metrics", toCbor(x))
+
+proc decode*(T: type BlockchainConfigMetrics, data: openArray[byte]): Result[BlockchainConfigMetrics, string] =
+  ## One deterministic-CBOR `blockchain_config.metrics` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_config.metrics", data)
   ok(fromChecked(T, v))
 
 proc fromCbor*(T: type BlockchainConfigNetwork, v: CborValue): Result[BlockchainConfigNetwork, string] =

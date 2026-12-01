@@ -83,8 +83,18 @@ else:
     ctlExe = logosctlProgram()
     hostExe = moduleHostProgram()
     lib = buildModule()
+    metricsSourceText = readFile(
+      getEnv("LCN_SDK_COMMON") / "logos_sdk_common" / "contracts" /
+        "lcn_metrics_source.cddl"
+    )
+    metricsSourceRoot = @(
+      acceptContractSet(metricsSourceText)
+      .expect("lcn_metrics_source").primary.root
+    )
     contractRoot = @(
-      acceptContractSet(readFile(moduleDir / "blockchain_module.cddl"))
+      acceptContractSet(
+        readFile(moduleDir / "blockchain_module.cddl"), [metricsSourceText]
+      )
       .expect("the blockchain_module contract set").primary.root
     ) ## recomputed from the contract's text (pins as data)
     v1Root = @(
@@ -236,7 +246,9 @@ else:
     )
 
   proc providerAccess(
-      instance: string, actions: seq[LcnApAction], roots = @[contractRoot, v1Root]
+      instance: string,
+      actions: seq[LcnApAction],
+      roots = @[contractRoot, v1Root, metricsSourceRoot],
   ): LcnApRule =
     ## `actions` on each of `roots`: v2's and v1's, which v2 extends. The
     ## Runtime describes a provider only if every one of its contracts may be
@@ -284,7 +296,11 @@ else:
     let file = moduleDir / "policy-classes.json"
     let doc = parseJson(readFile(file))
     let text = readFile(moduleDir / doc["contracts"][version].getStr)
-    let schema: SchemaModel = buildSchema(text, pinnedContext()).expect(version)
+    let schema: SchemaModel =
+      if version == "v2":
+        acceptContractSet(text, [metricsSourceText]).expect(version).primary.model
+      else:
+        buildSchema(text, pinnedContext()).expect(version)
     var methods, events: seq[LcnApDecl]
     for e in doc["classes"].items:
       if e["class"].getStr != class or e["contract"].getStr != version:
@@ -346,6 +362,9 @@ else:
           @[A.Establish_route, A.Renew_route, A.Subscribe_event],
           LcnApAccess(subscribe_events: Opt.some(events)),
         )
+    result.add providerAccess(
+      instance, @[LcnApAction(kind: LcnApActionKind.Discover)], @[metricsSourceRoot]
+    )
 
   proc daemonConfig(
       c: Case, ambient: bool, hostEnv: bool, classes: seq[string] = @[]
@@ -369,6 +388,7 @@ else:
           instance: Hosted,
           module: moduleName,
           primary_contract: Opt.some(SchemaCommitment(schema_root: contractRoot)),
+          implements: Opt.some(@[SchemaCommitment(schema_root: metricsSourceRoot)]),
           extends: Opt.some(@[SchemaCommitment(schema_root: v1Root)]),
           implementation: LcnAppImplementation(
             kind: LcnAppImplementationKind.Process_hosted_dynamic,
@@ -597,7 +617,10 @@ else:
       check hosts.len == 1
       if hosts.len == 1:
         check posix.kill(Pid(hosts[0]), SIGINT) == 0
-      check c.settlesAt("error", ms = 60_000 * Slow)
+      let settledErr = c.settlesAt("error", ms = 60_000 * Slow)
+      if not settledErr:
+        checkpoint("logosd stderr on failure:\n" & d.errText)
+      check settledErr
       let failed = c.entry()
       checkpoint("in error: " & $failed)
       check failed{"failure"}.getStr == "reported-by-module"

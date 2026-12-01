@@ -241,7 +241,7 @@ let
         lockFile = "${logosCore}/nimble.lock";
         hashesFile = "${logosCore}/nix/nimble-deps.json";
         overrides = {
-          logos_sdk_common = logosSdkCommon;
+          logos_sdk_common = { outPath = logosSdkCommon.outPath; };
           logos_sdk = logosSdk;
         };
       };
@@ -283,6 +283,7 @@ let
             gen_check="$TMPDIR/gen-check"
             mkdir -p "$gen_check"
             ${lib.getExe lcnCommon} describe \
+              --interface:${logosSdkCommon}/logos_sdk_common/contracts/lcn_metrics_source.cddl \
               --configuration:logos_module/blockchain_config.cddl \
               --configuration-root:blockchain_config.root \
               --extends:logos_module/contracts/v1.cddl \

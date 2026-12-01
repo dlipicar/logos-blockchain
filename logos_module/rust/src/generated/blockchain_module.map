@@ -35,7 +35,9 @@
     logos_blockchain_module_CALL_blockchain_Participation_data;
     logos_blockchain_module_CALL_blockchain_Pow_claim;
     logos_blockchain_module_CALL_blockchain_Pow_claimable_rewards;
+    logos_blockchain_module_CALL_blockchain_Pow_start_mining;
     logos_blockchain_module_CALL_blockchain_Pow_status;
+    logos_blockchain_module_CALL_blockchain_Pow_stop_mining;
     logos_blockchain_module_CALL_blockchain_Spend_status;
     logos_blockchain_module_CALL_blockchain_Submit_signed_transaction;
     logos_blockchain_module_CALL_blockchain_Time_info;
@@ -43,6 +45,8 @@
     logos_blockchain_module_CALL_blockchain_Transfer_funds;
     logos_blockchain_module_CALL_blockchain_Wallet_fund_tx;
     logos_blockchain_module_CALL_blockchain_Wallet_notes;
+    logos_blockchain_module_CALL_lcn_NS_metrics_source_Collect_metrics;
+    logos_blockchain_module_CALL_lcn_NS_metrics_source_Collect_open_metrics_text;
     logos_blockchain_module_MODULE_async_api;
   local: *;
 };

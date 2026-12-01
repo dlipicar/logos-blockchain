@@ -18,6 +18,7 @@ blockchain_config.root = {
   ? cryptarchia: blockchain_config.cryptarchia,
   ? log: blockchain_config.log,
   ? pow: blockchain_config.pow,
+  ? metrics: blockchain_config.metrics,
 }
 
 blockchain_config.deployment_file = {
@@ -87,4 +88,10 @@ blockchain_config.pow = {
   ? auto_claim: bool,
   ; seconds between claim attempts, 1 to 86400; absent: 10, the library's
   ? claim_tick_seconds: uint32,
+}
+
+; OpenMetrics collection (Testnet v0.4). Absent or true keeps OpenMetrics
+; collection enabled (matching v0.4.0); false disables it.
+blockchain_config.metrics = {
+  ? open_metrics: bool,
 }

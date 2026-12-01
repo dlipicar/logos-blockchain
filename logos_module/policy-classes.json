@@ -80,6 +80,8 @@
         "blockchain.channel_deposit_with_notes",
         "blockchain.leader_claim",
         "blockchain.pow_claim",
+        "blockchain.pow_start_mining",
+        "blockchain.pow_stop_mining",
         "blockchain.spend_status",
         "blockchain.submit_signed_transaction",
         "blockchain.transfer_funds",

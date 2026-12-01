@@ -808,6 +808,15 @@ pub fn pow_start_mining(node: &NodeHandle) -> LibResult<()> {
     })
 }
 
+pub fn pow_stop_mining(node: &NodeHandle) -> LibResult<()> {
+    let rt = node.runtime_handle()?;
+    rt.block_on(async {
+        api_pow::stop_mining::<PoWService, RuntimeServiceId>(node.overwatch_handle())
+            .await
+            .map_err(|e| LibError::new(STATUS_RELAY_ERROR, format!("Failed to stop PoW mining: {e}")))
+    })
+}
+
 pub fn get_fork_digest(node: &NodeHandle) -> LibResult<[u8; 32]> {
     let rt = node.runtime_handle()?;
     let fd = rt.block_on(node.fork_digest_in_force())?;

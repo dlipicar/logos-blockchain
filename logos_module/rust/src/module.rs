@@ -39,6 +39,7 @@ use crate::engine::{
 use crate::generated::blockchain_module_provider::ConfinedProvider;
 use crate::generated::blockchain_module_types::blockchain as bt;
 use crate::generated::blockchain_module_types::configuration::blockchain_config as cfg;
+use crate::generated::blockchain_module_types::lcn::metrics_source as mt;
 use crate::keys::{self, KEY_IMPORT_NAME};
 use crate::keystore::{self, GENERATED_CONFIG, KEYSTORE_NAME, PROVER_LOG_BOUND, PROVER_LOG_NAME};
 use crate::libenv;
@@ -88,7 +89,7 @@ const CODE_KEY_NOT_LOADED: &str = "key-not-loaded";
 const CODE_KEYSTORE_FAILED: &str = "keystore-write-failed";
 const CODE_KEYSTORE_NOT_SYNCED: &str = "keystore-not-synced";
 
-const MAX_METRICS: usize = 256 * 1024;
+const MAX_METRICS: usize = 1024 * 1024;
 const MAX_LOCATOR: usize = 512;
 const MAX_FUNDING_KEYS: usize = 32;
 const MAX_METADATA: usize = 1024;
@@ -489,6 +490,8 @@ macro_rules! paste_unavail {
     (LeaderAgedNotesResponse, $c:expr, $r:expr) => { bt::LeaderAgedNotesResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
     (ClaimableVouchersResponse, $c:expr, $r:expr) => { bt::ClaimableVouchersResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
     (PowStatusResponse, $c:expr, $r:expr) => { bt::PowStatusResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
+    (PowStartMiningResponse, $c:expr, $r:expr) => { bt::PowStartMiningResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
+    (PowStopMiningResponse, $c:expr, $r:expr) => { bt::PowStopMiningResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
     (PowClaimableRewardsResponse, $c:expr, $r:expr) => { bt::PowClaimableRewardsResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
     (BlendRequirementsResponse, $c:expr, $r:expr) => { bt::BlendRequirementsResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
     (BlendRewardsResponse, $c:expr, $r:expr) => { bt::BlendRewardsResponse_Unavailable { code: code_val($c), reason: reason_val($r) } };
@@ -2527,7 +2530,7 @@ impl ConfinedProvider for BlockchainModule {
         // 4. Render & write private user configuration + pinned deployment copy.
         let mut rendered = userconfig::render(&config, sd_str, &version);
         #[cfg(feature = "test-hooks")]
-        if st.metrics_off {
+        if st.metrics_off && !rendered.yaml.contains("open_metrics:") {
             rendered.yaml = rendered.yaml.replacen(
                 "\ntracing:\n",
                 "\ntracing:\n  metrics:\n    open_metrics:\n      enabled: false\n",
@@ -3211,6 +3214,89 @@ impl ConfinedProvider for BlockchainModule {
         })
     }
 
+    fn collect_metrics(
+        self: Rc<Self>,
+        _inv: Invocation,
+        _request: mt::CollectMetricsRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<mt::CollectMetricsResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            Ok(mt::CollectMetricsResponse::MapFailure(
+                mt::CollectMetricsResponse_MapFailure {
+                    failure: mt::Failure {
+                        code: mt::Failure_Code::Unavailable,
+                        detail: BoundedText::<1, 256>::new("use collect_open_metrics_text").ok(),
+                    },
+                },
+            ))
+        })
+    }
+
+    fn collect_open_metrics_text(
+        self: Rc<Self>,
+        inv: Invocation,
+        _request: mt::CollectOpenMetricsTextRequest,
+    ) -> Pin<
+        Box<dyn Future<Output = Result<mt::CollectOpenMetricsTextResponse, Failure>> + 'static>,
+    > {
+        ensure_current(&self);
+        Box::pin(async move {
+            let max_big = self.state.borrow().metrics_bound.min(MAX_METRICS);
+            let fail = |code: mt::Failure_Code, detail: &str| {
+                let clipped = clip(detail, 256);
+                mt::CollectOpenMetricsTextResponse::MapFailure(
+                    mt::CollectOpenMetricsTextResponse_MapFailure {
+                        failure: mt::Failure {
+                            code,
+                            detail: if clipped.is_empty() {
+                                None
+                            } else {
+                                BoundedText::<1, 256>::new(clipped).ok()
+                            },
+                        },
+                    },
+                )
+            };
+            match self
+                .serve_read(
+                    &inv,
+                    WorkerClass::Short,
+                    JobRequest::OpenMetrics { max_big },
+                    NotFoundAs::MetricsOff,
+                    "",
+                    |p| match p {
+                        JobPayload::Text(t) => Ok(t),
+                        _ => Err(ReadError::unmapped("unexpected payload")),
+                    },
+                )
+                .await?
+            {
+                Taken::Ok(t) => match BoundedText::<0, 1048576>::new(t) {
+                    Ok(text) => Ok(mt::CollectOpenMetricsTextResponse::MapText(
+                        mt::CollectOpenMetricsTextResponse_MapText { text },
+                    )),
+                    Err(_) => Ok(fail(
+                        mt::Failure_Code::TooLarge,
+                        "openmetrics payload exceeds 1 MiB",
+                    )),
+                },
+                Taken::Refused { code, reason } => {
+                    let mapped = match code.as_str() {
+                        CODE_METRICS_OFF => mt::Failure_Code::MetricsOff,
+                        CODE_TOO_LARGE => mt::Failure_Code::TooLarge,
+                        CODE_NODE_STOPPED | CODE_BUSY => mt::Failure_Code::Unavailable,
+                        _ => mt::Failure_Code::Failed,
+                    };
+                    Ok(fail(mapped, &reason))
+                }
+                Taken::NotFound => Ok(fail(
+                    mt::Failure_Code::Failed,
+                    "the library refused the call",
+                )),
+            }
+        })
+    }
+
     fn open_metrics(
         self: Rc<Self>,
         inv: Invocation,
@@ -3369,6 +3455,74 @@ impl ConfinedProvider for BlockchainModule {
                 }
                 Taken::NotFound => Ok(unavail!(
                     ClaimableVouchersResponse,
+                    CODE_LIBRARY_ERROR,
+                    "the library refused the call"
+                )),
+            }
+        })
+    }
+
+    fn pow_start_mining(
+        self: Rc<Self>,
+        inv: Invocation,
+        _request: bt::PowStartMiningRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<bt::PowStartMiningResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            match self
+                .serve_read(
+                    &inv,
+                    WorkerClass::Short,
+                    JobRequest::PowStartMining,
+                    NotFoundAs::Refused,
+                    "",
+                    |p| match p {
+                        JobPayload::Unit => Ok(bt::PowStartMiningResponse_Ok {}),
+                        _ => Err(ReadError::unmapped("unexpected payload")),
+                    },
+                )
+                .await?
+            {
+                Taken::Ok(v) => Ok(bt::PowStartMiningResponse::Ok(v)),
+                Taken::Refused { code, reason } => {
+                    Ok(unavail!(PowStartMiningResponse, &code, &reason))
+                }
+                Taken::NotFound => Ok(unavail!(
+                    PowStartMiningResponse,
+                    CODE_LIBRARY_ERROR,
+                    "the library refused the call"
+                )),
+            }
+        })
+    }
+
+    fn pow_stop_mining(
+        self: Rc<Self>,
+        inv: Invocation,
+        _request: bt::PowStopMiningRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<bt::PowStopMiningResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            match self
+                .serve_read(
+                    &inv,
+                    WorkerClass::Short,
+                    JobRequest::PowStopMining,
+                    NotFoundAs::Refused,
+                    "",
+                    |p| match p {
+                        JobPayload::Unit => Ok(bt::PowStopMiningResponse_Ok {}),
+                        _ => Err(ReadError::unmapped("unexpected payload")),
+                    },
+                )
+                .await?
+            {
+                Taken::Ok(v) => Ok(bt::PowStopMiningResponse::Ok(v)),
+                Taken::Refused { code, reason } => {
+                    Ok(unavail!(PowStopMiningResponse, &code, &reason))
+                }
+                Taken::NotFound => Ok(unavail!(
+                    PowStopMiningResponse,
                     CODE_LIBRARY_ERROR,
                     "the library refused the call"
                 )),

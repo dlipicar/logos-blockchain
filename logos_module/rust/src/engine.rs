@@ -62,6 +62,7 @@ pub enum JobRequest {
     SubscribeBlocks,
     SubscribeLib,
     PowStartMining,
+    PowStopMining,
     ForkDigest,
     TimeInfo,
     DeploymentInfo {
@@ -878,6 +879,9 @@ impl Engine {
             }
             JobRequest::PowStartMining => {
                 node::pow_start_mining(node.as_ref().unwrap()).map(|()| JobPayload::Unit)
+            }
+            JobRequest::PowStopMining => {
+                node::pow_stop_mining(node.as_ref().unwrap()).map(|()| JobPayload::Unit)
             }
             JobRequest::ForkDigest => {
                 let r = node::get_fork_digest(node.as_ref().unwrap());

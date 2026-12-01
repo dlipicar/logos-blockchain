@@ -359,6 +359,13 @@ pub fn render(c: &cfg::Root, state_dir: &str, version: &str) -> Rendered {
     }
 
     push_line(&mut y, 0, "tracing:");
+    if let Some(m) = &c.metrics {
+        if m.open_metrics == Some(false) {
+            push_line(&mut y, 2, "metrics:");
+            push_line(&mut y, 4, "open_metrics:");
+            push_line(&mut y, 6, "enabled: false");
+        }
+    }
     push_line(&mut y, 2, "logger:");
     push_line(&mut y, 4, "file: null");
     push_line(&mut y, 4, "loki: null");

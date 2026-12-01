@@ -119,6 +119,24 @@ suite "T13 devnet":
     )
     check om.kind == BlockchainOpenMetricsResponseKind.Ok
     check om.arm_Ok.text.endsWith("# EOF\n") and "time_current_slot" in om.arm_Ok.text
+
+    # lcn.metrics_source: collect_open_metrics_text & collect_metrics.
+    let com = inst.typed(
+      "collect_open_metrics_text",
+      LcnNSMetricsSourceCollectOpenMetricsTextRequest(),
+      LcnNSMetricsSourceCollectOpenMetricsTextResponse,
+    )
+    check com.kind == LcnNSMetricsSourceCollectOpenMetricsTextResponseKind.Map_text
+    check com.arm_Map_text.text.endsWith("# EOF\n") and
+      "time_current_slot" in com.arm_Map_text.text
+    let cm = inst.typed(
+      "collect_metrics",
+      LcnNSMetricsSourceCollectMetricsRequest(),
+      LcnNSMetricsSourceCollectMetricsResponse,
+    )
+    check cm.kind == LcnNSMetricsSourceCollectMetricsResponseKind.Map_failure
+    check cm.arm_Map_failure.failure.code.kind ==
+      LcnNSMetricsSourceFailureCodeChoiceKind.Unavailable
     let ka = inst.typed(
       "known_addresses",
       BlockchainKnownAddressesRequest(),
@@ -225,6 +243,27 @@ suite "T13 devnet":
       "pow_status", BlockchainPowStatusRequest(), BlockchainPowStatusResponse
     )
     check ps.kind == BlockchainPowStatusResponseKind.Ok
+    # Testnet v0.4: pow_start_mining / pow_stop_mining RPCs.
+    let pStart = inst.typed(
+      "pow_start_mining",
+      BlockchainPowStartMiningRequest(),
+      BlockchainPowStartMiningResponse,
+    )
+    check pStart.kind == BlockchainPowStartMiningResponseKind.Ok
+    let psOn = inst.typed(
+      "pow_status", BlockchainPowStatusRequest(), BlockchainPowStatusResponse
+    )
+    check psOn.kind == BlockchainPowStatusResponseKind.Ok
+    let pStop = inst.typed(
+      "pow_stop_mining",
+      BlockchainPowStopMiningRequest(),
+      BlockchainPowStopMiningResponse,
+    )
+    check pStop.kind == BlockchainPowStopMiningResponseKind.Ok
+    let psOff = inst.typed(
+      "pow_status", BlockchainPowStatusRequest(), BlockchainPowStatusResponse
+    )
+    check psOff.kind == BlockchainPowStatusResponseKind.Ok
     let pr = inst.typed(
       "pow_claimable_rewards",
       BlockchainPowClaimableRewardsRequest(),
@@ -390,6 +429,19 @@ suite "T13 devnet":
       check om.kind == BlockchainOpenMetricsResponseKind.Unavailable
       if om.kind == BlockchainOpenMetricsResponseKind.Unavailable:
         check om.arm_Unavailable.code == code
+      let com = inst.typed(
+        "collect_open_metrics_text",
+        LcnNSMetricsSourceCollectOpenMetricsTextRequest(),
+        LcnNSMetricsSourceCollectOpenMetricsTextResponse,
+      )
+      check com.kind == LcnNSMetricsSourceCollectOpenMetricsTextResponseKind.Map_failure
+      if com.kind == LcnNSMetricsSourceCollectOpenMetricsTextResponseKind.Map_failure:
+        if code == "too-large":
+          check com.arm_Map_failure.failure.code.kind ==
+            LcnNSMetricsSourceFailureCodeChoiceKind.Too_large
+        else:
+          check com.arm_Map_failure.failure.code.kind ==
+            LcnNSMetricsSourceFailureCodeChoiceKind.Metrics_off
       discard inst.stop()
 
   test "[IMPL] deployment_info follows the fork digest: an era change gives new names, an unchanged digest leaves the keystore alone":

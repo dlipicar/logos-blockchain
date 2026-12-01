@@ -30,8 +30,13 @@ const
 let
   v1 = readFile(v1File)
   v2 = readFile(v2File)
+  metricsSource =
+    readFile(getEnv("LCN_SDK_COMMON") / "logos_sdk_common" / "contracts" / "lcn_metrics_source.cddl")
+  metricsSet = acceptContractSet(metricsSource).expect("lcn_metrics_source")
+  metricsRoot = metricsSet.primary.root
+  v2Set = acceptContractSet(v2, [metricsSource]).expect("v2")
   s1 = buildSchema(v1, pinnedContext()).expect("v1")
-  s2 = buildSchema(v2, pinnedContext()).expect("v2")
+  s2 = v2Set.primary.model
 
 func methods(s: SchemaModel): seq[string] =
   for d in s.declarations:
@@ -55,13 +60,18 @@ proc names(n: JsonNode): seq[string] =
 suite "T12 contract v2":
   test "both roots from the text; v2 extends v1":
     check schemaRoot(s1) != schemaRoot(s2)
-    let b = acceptBinding("blockchain_module", Opt.some(v2), extends = [v1])
+    let b = acceptBinding(
+      "blockchain_module", Opt.some(v2), interfaces = [metricsSource], extends = [v1]
+    )
     check b.isOk
     if b.isOk:
       check b.get.primary.get.root == schemaRoot(s2)
-      check matchesContracts(b.get, Opt.some(schemaRoot(s2)), [], [schemaRoot(s1)])
+      check matchesContracts(
+        b.get, Opt.some(schemaRoot(s2)), [metricsRoot], [schemaRoot(s1)]
+      )
     echo "v1 root ", schemaRoot(s1).toHex
     echo "v2 root ", schemaRoot(s2).toHex
+    echo "lcn.metrics_source root ", metricsRoot.toHex
 
   test "every v1 declaration is in v2, with its kind, name and body":
     check s1.declarations.len > 0
@@ -144,15 +154,14 @@ suite "T12 policy classes":
       buildSchema(readFile(base / doc["contracts"]["v1"].getStr), pinnedContext())
         .expect("v1")
     )
-    let r2 = schemaRoot(
-      buildSchema(readFile(base / doc["contracts"]["v2"].getStr), pinnedContext())
-        .expect("v2")
-    )
-    let b = acceptBinding("blockchain_module", Opt.some(v2), extends = [v1]).expect(
-        "the binding"
-      )
+    let r2 =
+      acceptContractSet(readFile(base / doc["contracts"]["v2"].getStr), [metricsSource])
+        .expect("v2").primary.root
+    let b = acceptBinding(
+      "blockchain_module", Opt.some(v2), interfaces = [metricsSource], extends = [v1]
+    ).expect("the binding")
     check b.primary.get.root == r2
-    check matchesContracts(b, Opt.some(r2), [], [r1])
+    check matchesContracts(b, Opt.some(r2), [metricsRoot], [r1])
 
   test "every method and event of each contract in exactly one class":
     for (version, schema) in [("v1", s1), ("v2", s2)]:

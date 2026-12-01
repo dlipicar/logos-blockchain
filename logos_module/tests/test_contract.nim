@@ -36,6 +36,12 @@ const
     "blockchain_module_module.rs",
   ]
 
+proc metricsSourceFile(): string =
+  let root = getEnv("LCN_SDK_COMMON")
+  doAssert root.len > 0, "LCN_SDK_COMMON is not set"
+  result = root / "logos_sdk_common" / "contracts" / "lcn_metrics_source.cddl"
+  doAssert fileExists(result), "no lcn_metrics_source.cddl at " & result
+
 proc bytesAfter(text, marker: string): seq[byte] =
   ## The byte array written after `marker`.
   let at = text.find(marker)
@@ -80,11 +86,13 @@ suite "T2 contract":
   test "lcn-gen and logos-sdk-gen write the generated files as committed":
     let outDir = getTempDir() / ("lbm-contract-" & $getCurrentProcessId())
     removeDir(outDir)
+    let metricsFile = metricsSourceFile()
     let (log, code) = run(
       [
         "kit",
         "--confined",
         "--async-api",
+        "--interface:" & metricsFile,
         "--configuration:" & configFile,
         "--configuration-root:blockchain_config.root",
         "--out:" & outDir,
@@ -108,6 +116,7 @@ suite "T2 contract":
           @[
             lcnCommon,
             "describe",
+            "--interface:" & metricsFile,
             "--configuration:" & configFile,
             "--configuration-root:blockchain_config.root",
             "--extends:" & v1File,
@@ -140,10 +149,11 @@ suite "T2 contract":
     check root.isSome
     check bytes(schemaRoot(config)) == rustTypes.bytesAfter("schema_root:")
     check bytes(declarationRoot(config, root.get)) == rustTypes.bytesAfter("subtree_root:")
-    let b = acceptBinding("blockchain_module", Opt.some(v2), extends = [v1]).expect(
-        "the binding"
-      )
-    let contract = buildSchema(v2, pinnedContext()).expect("the contract")
+    let metricsSource = readFile(metricsSourceFile())
+    let b = acceptBinding(
+      "blockchain_module", Opt.some(v2), interfaces = [metricsSource], extends = [v1]
+    ).expect("the binding")
+    let contract = b.primary.get.model
     let first = buildSchema(v1, pinnedContext()).expect("v1")
     check b.primary.get.root == schemaRoot(contract)
     check callSurfaceDescriptor(b).expect("a descriptor") ==

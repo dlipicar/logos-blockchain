@@ -59,6 +59,7 @@ fn minimal_config() -> cfg::Root {
         cryptarchia: None,
         deployment: cfg::Root_Deployment::Arm1,
         log: None,
+        metrics: None,
         network: cfg::Network {
             external_address: Some(
                 BoundedText::<1, 256>::new("/ip4/127.0.0.1/udp/3000/quic-v1").unwrap(),
@@ -587,4 +588,23 @@ fn transaction_round_trip_and_blocks_pager() {
     let ans = pager.answer();
     assert_eq!(ans.blocks.len(), 1);
     assert_eq!(ans.next_slot, Some(3));
+}
+
+#[test]
+fn userconfig_metrics_open_metrics_flag() {
+    let mut c = minimal_config();
+    let default_yaml = userconfig::render(&c, "/state", "0.4.0").yaml;
+    assert!(!default_yaml.contains("open_metrics:"));
+
+    c.metrics = Some(cfg::Metrics {
+        open_metrics: Some(true),
+    });
+    let on_yaml = userconfig::render(&c, "/state", "0.4.0").yaml;
+    assert!(!on_yaml.contains("open_metrics:"));
+
+    c.metrics = Some(cfg::Metrics {
+        open_metrics: Some(false),
+    });
+    let off_yaml = userconfig::render(&c, "/state", "0.4.0").yaml;
+    assert!(off_yaml.contains("metrics:\n    open_metrics:\n      enabled: false\n"));
 }

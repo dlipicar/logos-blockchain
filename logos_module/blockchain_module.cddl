@@ -1,5 +1,8 @@
 ; -- metadata --
 _module = "blockchain_module"
+_implements = [
+  h'3ada1c27f23d15cce47a06364185cf528b5131f94025a5ba4e66434b4b381cd3',
+]
 
 ; The blockchain module's contract, v2 (logos-core-nim's
 ; tier5-plans/stepN-5-plan.md §4.1; DECISIONS G469), extending v1
@@ -1229,6 +1232,28 @@ blockchain.add_placed_key_response = {
   ; for "zk", the wallet address
   public_key: blockchain.key,
   applies: "next-start",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; PoW mining control (Testnet v0.4). Starts or stops PoW ticket mining on the
+; running node.
+blockchain.pow_start_mining_request = {}
+
+blockchain.pow_start_mining_response = {
+  status: "ok",
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.pow_stop_mining_request = {}
+
+blockchain.pow_stop_mining_response = {
+  status: "ok",
 } / {
   status: "unavailable",
   code: blockchain.code,
