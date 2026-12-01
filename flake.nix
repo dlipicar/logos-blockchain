@@ -25,23 +25,23 @@
     # (logos_module/nix/blockchain-module.nix; logos-core-nim's
     # tier5-plans/stepN-3-plan.md §4.1; stepSDK-plan §7.3 Offer 2).
     # Local validation overrides them with checkouts (--override-input).
-    logos-sdk-common.url = "github:dlipicar/logos-sdk-common/f99f545d8ac485f69cb35db4285f9a51cb19c073";
+    logos-sdk-common.url = "github:logos-co/logos-sdk-common/f99f545d8ac485f69cb35db4285f9a51cb19c073";
     logos-sdk-nim = {
-      url = "github:dlipicar/logos-sdk-nim/43d30bd58f3ae9f546167b0ef36a54f9cec466e3";
+      url = "github:logos-co/logos-sdk-nim/bd6c67f7a2ca3abf1c07b9e3be0fbad65a466ed7";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
     };
     logos-core-nim = {
-      url = "github:dlipicar/logos-core-nim/8971c2fc287b0c11ae4bac4d1d295d5413569be4";
+      url = "github:logos-co/logos-core-nim/a7060d1bd98f87bedf5c58b0581e021935e74f38";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
     };
     logosd-nim = {
-      url = "github:dlipicar/logosd-nim/fc07f992beaea7165f63acf08ea38e99461424b7";
+      url = "github:logos-co/logosd-nim/c9ca7dea3b033b6367b4639a83eba98e7a9fad58";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
     };
     logos-sdk-rust = {
-      url = "github:dlipicar/logos-sdk-rust/2aee503bf96616e1951522b7d112a6b79d02af93";
+      url = "github:logos-co/logos-sdk-rust/09c315293aa2624ddb0eedbcdd898627f0aea271";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
       inputs.logosd-nim.follows = "logosd-nim";
