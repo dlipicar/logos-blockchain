@@ -318,8 +318,8 @@ fn map_op_ref(op: OpRef<'_>, what: &str) -> Result<t::Op, String> {
             }))
         }
         OpRef::SDPWithdraw(o) => Ok(t::Op::BlockchainSdpWithdrawOp(t::SdpWithdrawOp {
-            declaration_id: t::Hash(o.declaration_id.0),
-            nonce: pack_nonce(o.nonce),
+            declaration_id: t::Hash(o.declaration_id().0),
+            nonce: pack_nonce(o.nonce()),
         })),
         OpRef::SDPActive(o) => Ok(t::Op::BlockchainSdpActiveOp(t::SdpActiveOp {
             activity: map_activity(&o.metadata),
@@ -384,8 +384,11 @@ pub fn map_transaction(
             proof: map_proof_ref(proof),
         });
     }
+    let fork_digest = tx
+        .fork_digest()
+        .ok_or_else(|| "transaction carries no fork_digest".to_owned())?;
     Ok(t::TransactionData {
-        fork_digest: <[u8; 32]>::from(tx.fork_digest()),
+        fork_digest: <[u8; 32]>::from(fork_digest),
         ops,
     })
 }
@@ -458,8 +461,12 @@ pub fn funded_of(resp: &WalletFundResponseBody) -> Result<t::WalletFundTxRespons
         .transfer_proof
         .as_ref()
         .map(|p| map_proof_ref(p.by_ref()));
+    let fork_digest = resp
+        .funded_tx
+        .fork_digest()
+        .ok_or_else(|| ReadError::unmapped("funded_tx carries no fork_digest"))?;
     Ok(t::WalletFundTxResponse_Ok {
-        fork_digest: <[u8; 32]>::from(resp.funded_tx.fork_digest()),
+        fork_digest: <[u8; 32]>::from(fork_digest),
         ops,
         tip: t::HeaderId(resp.tip.into()),
         transfer_proof,
@@ -776,10 +783,10 @@ pub fn to_core_op(op: &t::Op) -> Result<CoreOp, String> {
                 service_note_id: parse_note_id(&o.service_note_id, "sdp_declare.service_note_id")?,
             }))
         }
-        t::Op::BlockchainSdpWithdrawOp(o) => Ok(CoreOp::SDPWithdraw(SDPWithdrawOp {
-            declaration_id: DeclarationId(o.declaration_id.0),
-            nonce: Nonce::from(o.nonce),
-        })),
+        t::Op::BlockchainSdpWithdrawOp(o) => Ok(CoreOp::SDPWithdraw(SDPWithdrawOp::new(
+            DeclarationId(o.declaration_id.0),
+            Nonce::from(o.nonce),
+        ))),
         t::Op::BlockchainSdpActiveOp(o) => {
             let a = &o.activity;
             let mut poq_bytes = [0u8; PROOF_OF_QUOTA_SIZE];

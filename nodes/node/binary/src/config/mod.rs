@@ -5,7 +5,7 @@ use std::{
 
 use clap::{Parser, ValueEnum, builder::OsStr};
 use color_eyre::eyre::{Result, bail, eyre};
-use lb_core::sdp::ProviderId;
+use lb_core::sdp::{ProviderId, ServiceType};
 use lb_groth16::fr_from_bytes;
 use lb_http_api_common::settings::{CorsOrigin, HostName};
 use lb_key_management_system_service::{
@@ -13,6 +13,7 @@ use lb_key_management_system_service::{
     keys::{Key, UnsecuredZkKey, ZkPublicKey},
 };
 use lb_libp2p::{Multiaddr, ed25519::SecretKey};
+use lb_sdp_service::ProviderIdentity;
 use lb_tracing::{
     filter::envfilter::{default_envfilter_config, parse_filter_directives},
     logging::local::{LogFormat, TextKind},
@@ -279,6 +280,19 @@ impl UserConfig {
         Ok(ProviderId(secret_key.public_key()))
     }
 
+    /// Who the node is as a Blend provider, from the keys it holds: `None` if
+    /// it does not hold both.
+    #[must_use]
+    pub fn blend_provider_identity(&self) -> Option<ProviderIdentity> {
+        let provider_id = self.blend_provider_id().ok()?;
+        let (_, zk_id) = self.blend_zk_key().ok()?;
+        Some(ProviderIdentity {
+            service_type: ServiceType::BlendNetwork,
+            provider_id,
+            zk_id,
+        })
+    }
+
     pub fn blend_zk_key(&self) -> Result<(String, ZkPublicKey), String> {
         let key_id = &self.blend.core.zk.secret_key_kms_id;
         let Some(key) = self.kms.backend.keys.get(key_id) else {
@@ -489,6 +503,11 @@ pub struct StateArgs {
 pub struct DeploymentArgs {
     #[clap(long = "deployment", env = "DEPLOYMENT")]
     pub custom_deployment_path: Option<PathBuf>,
+    /// Follow the testnet release 0.3.1 started. This is what a node does
+    /// without a custom deployment, so the flag changes nothing; it is kept
+    /// for the commands that already pass it.
+    #[clap(long = "testnet", conflicts_with = "custom_deployment_path")]
+    pub testnet: bool,
 }
 
 pub fn update_tracing(tracing: &mut TracingConfig, tracing_args: LogArgs) -> Result<()> {

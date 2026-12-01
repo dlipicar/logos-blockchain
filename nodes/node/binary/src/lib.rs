@@ -8,7 +8,10 @@ pub mod panic;
 use color_eyre::eyre::{Result, eyre};
 use lb_core::mantle::{
     ledger::verification_mode::StandardMode,
-    transactions::states::{Preverified, Unverified},
+    transactions::{
+        TxEra,
+        states::{Preverified, Unverified},
+    },
 };
 pub use lb_core::{
     header::HeaderId,
@@ -145,12 +148,19 @@ pub fn run_node_from_config(
 
     let eras = config.deployment.era_schedule();
 
+    report_unused_state(&config.user);
+    // Read before the user settings are consumed piecewise below.
+    let own_blend_provider = config.user.blend_provider_identity();
     let storage_config = StorageConfig {
         user: config.user.storage,
     }
     .into_rocks_backend_settings(&config.user.state);
 
     let recovery_data = load_recovery_data(storage_config.clone())?;
+
+    // Before any block is decoded: the slots of the legacy era, whose
+    // transactions are in the legacy layout.
+    TxEra::set_first_master_slot(config.deployment.first_master_slot());
 
     // Before any service starts: a deployment that changed an era the node has
     // already executed must not run on the state the node left.
@@ -188,7 +198,7 @@ pub fn run_node_from_config(
     let network_service_config = NetworkConfig {
         user: config.user.network,
     }
-    .into_network_service_settings(config.deployment.genesis_id(), eras);
+    .into_network_service_settings(&config.deployment.chain_scope(), eras);
 
     let wallet_config = WalletConfig {
         user: config.user.wallet,
@@ -203,7 +213,7 @@ pub fn run_node_from_config(
     let sdp_config = SdpConfig {
         user: config.user.sdp,
     }
-    .into_sdp_service_settings(recovery_data.clone());
+    .into_sdp_service_settings(own_blend_provider, recovery_data.clone());
 
     let pow_config = PoWConfig {
         user: config.user.pow,
@@ -218,7 +228,10 @@ pub fn run_node_from_config(
     let api_config = ApiConfig {
         user: config.user.api,
         chain_id,
-        fork_digests: eras.iter().map(|era| era.parameters.fork_digest).collect(),
+        fork_digests: eras
+            .iter()
+            .map(|era| era.parameters.tx_fork_digest())
+            .collect(),
     };
 
     let http_config = api_config.backend_settings();
@@ -250,6 +263,25 @@ pub fn run_node_from_config(
     )
     .map_err(|e| eyre!("Error encountered: {}", e))?;
     Ok(app)
+}
+
+/// Tells of the DBs earlier releases left under the state folder. This build
+/// does not read them: it syncs again into the DB of its own state version.
+/// They are left in place, for a node going back to the release it was on.
+fn report_unused_state(config: &UserConfig) {
+    for earlier_db in config
+        .storage
+        .backend
+        .earlier_db_paths(&config.state.base_folder)
+    {
+        if earlier_db.exists() {
+            eprintln!(
+                "The state at {} was written by an earlier release and is not used; it can be \
+                 removed.",
+                earlier_db.display()
+            );
+        }
+    }
 }
 
 pub async fn get_services_to_start(

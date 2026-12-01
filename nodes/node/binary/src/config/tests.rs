@@ -34,7 +34,7 @@ use crate::{
         },
         storage::{
             ServiceConfig as StorageServiceConfig,
-            serde::{Config as StorageConfig, RocksDbSettings},
+            serde::{Config as StorageConfig, RocksDbSettings, STATE_VERSION},
         },
         tracing::serde::{
             console::{Layer as ConsoleLayer, TokioConfig},
@@ -279,7 +279,7 @@ fn service_settings_receive_recovery_data() {
     let sdp_service_settings = SdpServiceConfig {
         user: user_config.sdp.clone(),
     }
-    .into_sdp_service_settings(recovery_data);
+    .into_sdp_service_settings(None, recovery_data);
     assert_eq!(
         sdp_service_settings
             .recovery_data
@@ -292,10 +292,9 @@ fn service_settings_receive_recovery_data() {
         user: user_config.storage.clone(),
     }
     .into_rocks_backend_settings(&user_config.state);
-    assert!(
-        storage_service_settings
-            .db_path
-            .starts_with(Path::new(STATE_PATH).join("db"))
+    assert_eq!(
+        storage_service_settings.db_path,
+        Path::new(STATE_PATH).join(format!("db-v{STATE_VERSION}"))
     );
 }
 

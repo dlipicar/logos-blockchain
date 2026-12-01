@@ -12,7 +12,7 @@ import results
 
 const
   includeLine = "  0: !include era/schedule/0.yaml"
-  eraTag = "!V1"
+  eraTag = "!V2"
   header =
     "# The library's nodes/node/standalone-deployment-config.yaml with\n" &
     "# era/schedule/0.yaml inlined under eras: 0 (logos_module/fixtures/flatten.nim,\n" &

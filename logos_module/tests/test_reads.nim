@@ -430,13 +430,13 @@ suite "T13 devnet":
     check t0.arm_Ok.eras.len == 1 and t0.arm_Ok.eras[0].slots_per_epoch == 12
     let next = t0.arm_Ok.current_epoch + 6 # 72 s ahead: past the second start
     let lines = short.splitLines
-    let era = lines.find("  0: !V1")
+    let era = lines.find("  0: !V2")
     let genesis = lines.find("genesis_block:")
     doAssert era >= 0 and genesis > era
     writeFile(
       deployment,
       (
-        lines[0 .. era] & lines[era + 1 ..< genesis] & @["  " & $next & ": !V1"] &
+        lines[0 .. era] & lines[era + 1 ..< genesis] & @["  " & $next & ": !V2"] &
         lines[era + 1 ..< genesis] & lines[genesis .. ^1]
       ).join("\n"),
     )

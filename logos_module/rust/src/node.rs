@@ -177,14 +177,7 @@ impl NodeHandle {
         Ok(self.runtime.handle())
     }
 
-    fn fork_digest(&self, era: Era) -> Option<ForkDigest> {
-        self.deployment
-            .era_schedule()
-            .get(era)
-            .map(|entry| entry.parameters.fork_digest)
-    }
-
-    async fn fork_digest_in_force(&self) -> LibResult<ForkDigest> {
+    async fn current_era(&self) -> LibResult<Era> {
         let relay = self
             .overwatch_handle
             .relay::<TimeService>()
@@ -195,16 +188,38 @@ impl NodeHandle {
             .send(TimeServiceMessage::CurrentSlot { sender })
             .await
             .map_err(|e| LibError::new(STATUS_CHANNEL_SEND_ERROR, format!("Failed to send current slot request: {e}")))?;
-        let era = receiver
+        Ok(receiver
             .await
             .map_err(|e| LibError::new(STATUS_CHANNEL_RECV_ERROR, format!("Failed to receive current slot response: {e}")))?
-            .era;
-        self.fork_digest(era).ok_or_else(|| {
-            LibError::new(
-                STATUS_CONFIG_ERROR,
-                format!("The deployment has no era {}", era.into_inner()),
-            )
-        })
+            .era)
+    }
+
+    async fn fork_digest_in_force(&self) -> LibResult<ForkDigest> {
+        let era = self.current_era().await?;
+        self.deployment
+            .era_schedule()
+            .get(era)
+            .map(|entry| entry.parameters.fork_digest)
+            .ok_or_else(|| {
+                LibError::new(
+                    STATUS_CONFIG_ERROR,
+                    format!("The deployment has no era {}", era.into_inner()),
+                )
+            })
+    }
+
+    async fn tx_fork_digest_in_force(&self) -> LibResult<Option<ForkDigest>> {
+        let era = self.current_era().await?;
+        self.deployment
+            .era_schedule()
+            .get(era)
+            .map(|entry| entry.parameters.tx_fork_digest())
+            .ok_or_else(|| {
+                LibError::new(
+                    STATUS_CONFIG_ERROR,
+                    format!("The deployment has no era {}", era.into_inner()),
+                )
+            })
     }
 
     fn shutdown(self) -> LibResult<()> {
@@ -852,7 +867,7 @@ pub fn get_deployment_info(
     catch_panic(|| {
         let run_config = resolve_run_config(config_path, deployment_path)?;
         let d = &run_config.deployment;
-        let chain = ProtocolScope::Chain(d.genesis_id());
+        let chain = d.chain_scope();
         let fork = ProtocolScope::Fork(d.fork_digest_in_force());
         Ok(DeploymentInfoData {
             chain_id: d.chain_id().into_inner(),
@@ -1500,7 +1515,7 @@ pub fn channel_deposit(
             metadata: meta,
         };
         let tx = Ops::new(
-            node.fork_digest_in_force().await?,
+            node.tx_fork_digest_in_force().await?,
             [Op::Transfer(transfer), Op::ChannelDeposit(deposit)],
         );
         let tx_hash = tx.hash();
@@ -1646,7 +1661,7 @@ pub fn wallet_fund_tx(
             .map(|utxo| utxo.note.pk)
             .collect();
         let funded_tx = funded_tx_builder
-            .build(node.fork_digest_in_force().await?)
+            .build(node.tx_fork_digest_in_force().await?)
             .map_err(|e| LibError::new(STATUS_DYN_ERROR, format!("Failed to build funded tx: {e}")))?;
         let transfer_proof = if funding_note_pks.is_empty() {
             None
