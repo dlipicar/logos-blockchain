@@ -1,10 +1,11 @@
 ## What every node a suite starts is configured with (stepN-3-plan.md §6): the
-## swarm, blend and the library's HTTP API on 127.0.0.1, static NAT with a
-## loopback external address and the offline time server. Static NAT keeps the library's traversal off:
-## no gateway lookup, no autonat, and no PCP, NAT-PMP or UPnP mapping, so
-## nothing can reach the LAN's router. `lbtest.start` refuses any other
-## configuration before the node starts and checks the file the module wrote
-## after it; test_units checks that these refuse traversal.
+## swarm, blend and the address of the library's HTTP API (which the module does
+## not start) on 127.0.0.1, static NAT with a loopback external address and the
+## offline time server. Static NAT keeps the library's traversal off: no gateway
+## lookup, no autonat, and no PCP, NAT-PMP or UPnP mapping, so nothing can reach
+## the LAN's router. `lbtest.start` refuses any other configuration before the
+## node starts and checks the file the module wrote after it; test_units checks
+## that these refuse traversal.
 
 import std/strutils
 import results

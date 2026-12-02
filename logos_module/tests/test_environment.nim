@@ -3,7 +3,7 @@
 ## through clap (libenv.nim), and `_init` refuses each of them, empty or not,
 ## naming it, before any library call (I133). With other variables set to
 ## wrong values (the circuits directory, `HOME` pointing nowhere), the node
-## binds the configured network port and not the HTTP API's, gives blend the
+## binds the configured network port and no TCP port, gives blend the
 ## configured address (blend binds only with two members, test_ports), keeps
 ## its state in the state directory and logs at the configured level. v2:
 ## `participation_data` under the same environment, typed, its private
@@ -107,11 +107,8 @@ suite "T4 environment":
     # the configuration the library was given.
     check ("listening_address: \"/ip4/127.0.0.1/udp/" & $blendPort & "/quic-v1\"") in
       readFile(dir / "run" / "user_config.yaml")
-    # The library's HTTP API (the owner's (b)): one TCP listener, on loopback,
-    # on a port the system picked, never the library's default 8080.
-    let api = tcpListeners(bound)
-    check api.len == 1
-    check api.allIt(it.address == "127.0.0.1" and it.port != 8080 and it.port > 0)
+    # The library's HTTP API is not started (the owner's O5): no TCP listener.
+    check tcpListeners(bound).len == 0
     # participation_data: typed, from the module's own configuration and keys,
     # and its private directory removed.
     check participation.kind == BlockchainParticipationDataResponseKind.Ok

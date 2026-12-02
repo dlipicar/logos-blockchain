@@ -652,9 +652,13 @@ pub fn start_lb_node(config_path: &str, deployment_path: Option<&str>) -> LibRes
         let app_handle = app.handle().clone();
 
         runtime.block_on(async {
-            let services_to_start = get_services_to_start(&app).await.map_err(|e| {
+            let mut services_to_start = get_services_to_start(&app).await.map_err(|e| {
                 LibError::new(STATUS_INIT_ERROR, format!("Could not get services to start: {e}"))
             })?;
+            // The library's HTTP API is left out: it has no authentication and
+            // passes neither the Runtime nor the policy (the owner's O5; G474 as
+            // amended 2026-12-02). No service relays to it.
+            services_to_start.retain(|id| *id != RuntimeServiceId::Http);
             app_handle
                 .start_service_sequence(services_to_start)
                 .await

@@ -664,8 +664,8 @@ proc sockets*(): seq[Sock] =
       )
 
 func tcpListeners*(socks: seq[Sock]): seq[Sock] =
-  ## The TCP listeners among `socks`: the library's HTTP API is the node's one
-  ## (the owner's (b) of 2026-11-22, `userconfig.apiListenAddress`).
+  ## The TCP listeners among `socks`. The node has none: the module does not
+  ## start the library's HTTP API (the owner's O5, `node::start_lb_node`).
   for s in socks:
     if s.proto == "tcp" and s.listening:
       result.add s

@@ -14,7 +14,9 @@ pub const MAX_BOOTSTRAP_PERIOD: u32 = 86_400;
 pub const MAX_POW_THREADS: u16 = 64;
 pub const MAX_POW_TICKETS: u16 = 64;
 pub const MAX_CLAIM_TICK: u32 = 86_400;
-/// [IMPL] the library's HTTP API: loopback, OS-assigned port.
+/// [IMPL] the library's HTTP API is never started (`node::start_lb_node`, the
+/// owner's O5). The library still reads its address, so it names loopback and
+/// an OS-assigned port, not the library's default.
 pub const API_LISTEN_ADDRESS: &str = "127.0.0.1:0";
 
 #[derive(Clone, Debug)]

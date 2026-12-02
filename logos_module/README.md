@@ -173,7 +173,7 @@ own repository unchanged (§3.1).
     channel signer.
   - **`pow_claim`** with `pow.auto_claim` false must name `claim_address`:
     the library then has no claim target of its own.
-  - **The library's limits at e0d79cc25.** Wrapped as they are (the owner's
+  - **The library's limits at 0.4.0.** Wrapped as they are (the owner's
     rule for module libraries) and kept in the contract (G479: what is
     specified but not yet delivered stays; what cannot be specified yet, like
     `remove_key`, is left out). Each sentence here, and its comment at the
@@ -181,8 +181,10 @@ own repository unchanged (§3.1).
     T18 and T19 assert them as tripwires that name what to change.
     - **`blend_join_as_core_node`** locks the note it stakes, and with this
       library the module cannot withdraw the declaration it made (next
-      item). Withdraw it with the node's own `POST /sdp/withdrawal` on the
-      library's HTTP API (below). On the standalone deployment Blend starts
+      item). **Nothing else can either**: the library's HTTP API, whose
+      `POST /sdp/withdrawal` was the way out, is not started (below). Do not
+      join before the bump that fixes ISSUES.md 217, unless the stake may stay
+      locked until then. On the standalone deployment Blend starts
       only once two declarations made after the start are active (the era's
       `minimum_network_size` is 2): its genesis time is fixed months back, so
       the genesis declaration has lapsed by the first block and its node
@@ -437,61 +439,26 @@ own repository unchanged (§3.1).
   never unload the library and must end with `_exit` after the release,
   running no exit handlers beside those threads. logos-core-nim's Module Host
   does both. Run the module `hosted_dynamic`: in an embedder's own process
-  (`direct_dynamic`, an in-process host), the library's signal handling, its
-  HTTP API and any fault of the library all belong to the embedder, and under
-  an embedder with an ordinary SIGINT handler the library's handler replaces
-  it (below). The module does not check its placement at `_init`: the
-  strategy is the deployment's choice, the kit's `ModuleInit` and the package
-  manifest carry none, and no Runtime Control answer that would tell it is
-  guaranteed during initialization (NP-14 is open). So this is a documented
-  requirement, not a refusal; N-6a's node profile sets `hosted_dynamic`.
-- **The HTTP API** (the owner's (b) of 2026-11-22). The module starts the
-  node with the library's stock `start_lb_node`, which starts every service,
-  the library's HTTP API among them. [IMPL] The module renders its address
-  as `127.0.0.1:0`: loopback, on a port the system picks at each start, and
-  the module's configuration has no setting for it. `cors_origins` and
-  `allowed_hosts` keep the library's defaults (none). The API has no
-  authentication; the library's own words (`browser_access.rs`) are that
-  "whoever reaches it controls the node". So any local process of any user,
-  other modules' hosts included, that finds the port can spend from the
-  node's wallet, sign any payload (`sign_tx_ed25519`, `sign_tx_zk`), claim,
-  post SDP declarations, add transactions, start and stop PoW mining and
-  auto-claim, change the log filter and dial peers. None of that passes the
-  Runtime, the policy classes or the Capability Authority. Web pages are
-  refused by the API's `Origin` and `Host` checks, which always admit an IP
-  literal and `localhost` for `Host`. No setting turns the API off
-  (ISSUES.md 215 asks the library for one, and for an authenticated or
-  Unix-socket option). Run the node only on a machine where every local user
-  is trusted. The 53 routes, from
-  the library's route table (`nodes/node/binary/src/api/routes.rs`), beside
-  the API's own documentation (`/swagger-ui`, `/api-docs/openapi.json`):
-  - Reads (33): `GET` `/version`, `/chain/id`, `/chain/fork`,
-    `/cryptarchia/info`, `/time/info`, `/cryptarchia/headers`,
-    `/cryptarchia/lib-stream`, `/cryptarchia/events/blocks/stream`,
-    `/cryptarchia/blocks_range`, `/cryptarchia/blocks`,
-    `/cryptarchia/blocks/{id}`, `/cryptarchia/blocks/{id}/events`,
-    `/cryptarchia/transaction/{id}`, `/network/info`, `/blend/info`,
-    `/blend/transactions/pending`, `/blend/rewards`, `/blend/status`,
-    `/mempool/view`, `/channel/{id}`, `/mantle/metrics`,
-    `/mantle/sdp/declarations`, `/mantle/sdp/snapshot`,
-    `/mantle/sdp/finalized/declaration/{declaration_id}`,
-    `/mantle/sdp/finalized/declarations/{service_type}`,
-    `/mantle/gas-prices`, `/mantle/limits`, `/pow/status`,
-    `/pow/rewards/claimable`, `/leader/claim/vouchers`,
-    `/leader/aged-notes`, `/wallet/{public_key}/balance`; and `POST`
-    `/mantle/status` (the mempool status of transactions).
-  - Spending and signing (14), all `POST`:
-    `/wallet/transactions/transfer-funds`, `/wallet/fund`,
-    `/wallet/sign/ed25519`, `/wallet/sign/zk`, `/channel/deposit`,
-    `/leader/claim`, `/pow/claim`, `/sdp/declaration`, `/sdp/activity`,
-    `/sdp/withdrawal`, `/sdp/set-declaration-id`, `/blend/join`,
-    `/mempool/add/tx`, `/blend/transactions/disperse`.
-  - Node control (6): `POST` `/network/dial_peer`; `PUT`
-    `/pow/mining/start`, `/pow/mining/stop`, `/pow/auto-claim/start`,
-    `/pow/auto-claim/stop` and `/admin/tracing/filter`.
-  None manages keys: the library has no key endpoint.
-- **Signals** (the owner's (b); G340's exception). The stock start runs the
-  library's `SystemSig` service: async-ctrlc's handler takes the process's
+  (`direct_dynamic`, an in-process host), the library's signal handling
+  and any fault of the library all belong to the embedder, and under an
+  embedder with an ordinary SIGINT handler the library's handler replaces it
+  (below). The module does not check its placement at `_init`: the strategy is
+  the deployment's choice, the kit's `ModuleInit` and the package manifest
+  carry none, and no Runtime Control answer that would tell it is guaranteed
+  during initialization (NP-14 is open). So this is a documented requirement,
+  not a refusal; N-6a's node profile sets `hosted_dynamic`.
+- **No HTTP API** (the owner's O5 of 2026-12-02, in place of the (b) of
+  2026-11-22). The module starts the library's services itself
+  (`rust/src/node.rs`, `start_lb_node`), from the list `lb_node`'s
+  `get_services_to_start` gives, and leaves the HTTP API's out. That API has no
+  authentication and passes neither the Runtime, the policy classes nor the
+  Capability Authority, and no setting of the library turns it off (ISSUES.md
+  215). No other service uses it. The node has no TCP listener (T4, T11). The
+  library still reads the API's address, so the rendered user configuration
+  names `127.0.0.1:0` [IMPL]; nothing binds it. What only the API offered is not
+  available, such as the Blend withdrawal (above).
+- **Signals** (the owner's (b); G340's exception). The start runs the library's
+  `SystemSig` service: async-ctrlc's handler takes the process's
   SIGINT (SIGINT only: the library builds it without SIGTERM) at the first
   node's start and keeps it for the life of the process, `_destroy` included.
   A SIGINT to the Module Host then shuts the library down, and the module
