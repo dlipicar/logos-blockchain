@@ -182,7 +182,7 @@ own repository unchanged (§3.1).
     - **`blend_join_as_core_node`** locks the note it stakes, and with this
       library the module cannot withdraw the declaration it made (next
       item). **Nothing else can either**: the library's HTTP API, whose
-      `POST /sdp/withdrawal` was the way out, is not started (below). Do not
+      `POST /sdp/withdrawal` was the way out, is never started (below). Do not
       join before the bump that fixes ISSUES.md 217, unless the stake may stay
       locked until then. On the standalone deployment Blend starts
       only once two declarations made after the start are active (the era's
@@ -479,8 +479,11 @@ own repository unchanged (§3.1).
   Capability Authority, and no setting of the library turns it off (ISSUES.md
   215). No other service uses it. The node has no TCP listener (T4, T11). The
   library still reads the API's address, so the rendered user configuration
-  names `127.0.0.1:0` [IMPL]; nothing binds it. What only the API offered is not
-  available, such as the Blend withdrawal (above).
+  names `127.0.0.1:0` [IMPL]; nothing binds it. There is no switch: no
+  configuration member, environment variable or call starts it. What only the
+  API offered is not available, the Blend withdrawal (above) included: the owner
+  confirmed this on 2026-12-02, knowing that a stake stays locked until
+  ISSUES.md 217 is fixed.
 - **Signals** (the owner's (b); G340's exception). The start runs the library's
   `SystemSig` service: async-ctrlc's handler takes the process's
   SIGINT (SIGINT only: the library builds it without SIGTERM) at the first
