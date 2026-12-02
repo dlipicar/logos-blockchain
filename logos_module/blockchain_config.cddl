@@ -1,11 +1,16 @@
-; The blockchain module's configuration (logos-core-nim's
-; tier5-plans/stepN-3-plan.md §3.3; DECISIONS G422; widened once by
-; stepN-5-plan.md §4.6, G474). A new value takes effect at the module's next
-; start. The bounds in the comments are checked at start: the schema language
-; maps no integer range outside its prelude. Every field G474 added is
-; optional, and `runtime_threads` is gone (the library's stock start has no
+; The blockchain module's configuration, schema v3 (logos-core-nim's
+; tier5-plans/stepN-3-plan.md §3.3; DECISIONS G422; widened by
+; stepN-5-plan.md §4.6, G474, as v2, and by `metrics`, G469 as amended
+; 2026-12-02, as v3). v2 is kept as a record, contracts/config-v2.cddl: every
+; v2 value is a v3 value, but a schema has no extension, so a value an
+; instance retained under v2's commitment is not eligible for startup
+; (CONFIGURATION l.145) and the instance needs an explicit complete
+; replacement (README, "Configuration"). A new value takes effect at the
+; module's next start. The bounds in the comments are checked at start: the
+; schema language maps no integer range outside its prelude. Every field G474
+; added is optional, and `runtime_threads` is gone (the library's start has no
 ; worker count; draft 3d, [IMPL]), so a value of the first schema without
-; `runtime_threads` is a value of this one.
+; `runtime_threads` is a value of v2 and of this one.
 
 blockchain_config.root = {
   ; The chain: the library's own deployment, or a deployment file (YAML:
@@ -72,8 +77,10 @@ blockchain_config.log = {
   ? filter: tstr .size (1..512),
 }
 
-; Proof of work (G474; Q3 (a)): applied at start, so turning mining on or off
-; is a new value and a restart. The claim targets stay the keystore's PoW
+; Proof of work (G474; Q3 (a)): applied at start, so what a start does is
+; changed by a new value and a restart. Contract v3's `pow_start_mining` and
+; `pow_stop_mining` toggle the running node only, until its next start, and
+; change nothing here. The claim targets stay the keystore's PoW
 ; claim key, as the library sets it, at the library's threshold.
 blockchain_config.pow = {
   ; Mine from the start. Absent: false, as the library starts. A start told

@@ -7,7 +7,8 @@
 ## by its `--timeout`, scaled for a loaded host.
 ##
 ## - `module start`, `module wait`, `call … cryptarchia_info`,
-##   `subscribe … chain_progress --count 3` and `describe`;
+##   `subscribe … chain_progress --count 3` and `describe`, and the same read
+##   through the views of v1 and v2, which v3 extends;
 ## - without host-ambient the start is refused `NOT_AUTHORISED`;
 ## - T8's failure path ends in `error`, and the orchestrator's restart policy
 ##   brings the instance back `ready`: SIGINT to the Module Host, which the
@@ -32,6 +33,7 @@
 
 import std/[json, monotimes, os, posix, strutils, times]
 import unittest2
+import logos_sdk_common/base/hex
 import logos_sdk_common/crypto/blake3
 import logos_sdk_common/iface/accept
 import logos_sdk_common/contracts/rc_types
@@ -87,10 +89,8 @@ else:
       getEnv("LCN_SDK_COMMON") / "logos_sdk_common" / "contracts" /
         "lcn_metrics_source.cddl"
     )
-    metricsSourceRoot = @(
-      acceptContractSet(metricsSourceText)
-      .expect("lcn_metrics_source").primary.root
-    )
+    metricsSourceRoot =
+      @(acceptContractSet(metricsSourceText).expect("lcn_metrics_source").primary.root)
     contractRoot = @(
       acceptContractSet(
         readFile(moduleDir / "blockchain_module.cddl"), [metricsSourceText]
@@ -100,7 +100,11 @@ else:
     v1Root = @(
       acceptContractSet(readFile(moduleDir / "contracts" / "v1.cddl"))
       .expect("contract v1").primary.root
-    ) ## [G469, G393] v2 extends v1, so the record names v1 under `extends`
+    )
+    v2Root = @(
+      acceptContractSet(readFile(moduleDir / "contracts" / "v2.cddl"))
+      .expect("contract v2").primary.root
+    ) ## [G469, G393] v3 extends v1 and v2, so the record names both under `extends`
     keystore = devnetKeystore(loadModule(lib).firstKeystore())
       ## the devnet keystore, from a keystore the library generated in this
       ## process (T6): the node then holds the standalone deployment's stake
@@ -248,12 +252,12 @@ else:
   proc providerAccess(
       instance: string,
       actions: seq[LcnApAction],
-      roots = @[contractRoot, v1Root, metricsSourceRoot],
+      roots = @[contractRoot, v2Root, v1Root, metricsSourceRoot],
   ): LcnApRule =
-    ## `actions` on each of `roots`: v2's and v1's, which v2 extends. The
-    ## Runtime describes a provider only if every one of its contracts may be
-    ## discovered (RUNTIME l.428), and a v1 name sits in the same policy class
-    ## under both roots (README, "Policy classes").
+    ## `actions` on each of `roots`: v3's, and v2's and v1's, which v3 extends.
+    ## The Runtime describes a provider only if every one of its contracts may
+    ## be discovered (RUNTIME l.428), and a name sits in the same policy class
+    ## under every root (README, "Policy classes").
     var scopes: seq[LcnApScope]
     for root in roots:
       scopes.add LcnApScope(
@@ -297,7 +301,7 @@ else:
     let doc = parseJson(readFile(file))
     let text = readFile(moduleDir / doc["contracts"][version].getStr)
     let schema: SchemaModel =
-      if version == "v2":
+      if version == "v3":
         acceptContractSet(text, [metricsSourceText]).expect(version).primary.model
       else:
         buildSchema(text, pinnedContext()).expect(version)
@@ -334,7 +338,7 @@ else:
       result = providerAccess(instance, acts, @[root])
       result.arm_lcn_Ap_allow.scopes[0].arm_lcn_Ap_provider_access.access = Opt.some(a)
 
-    for (version, root) in [("v2", contractRoot), ("v1", v1Root)]:
+    for (version, root) in [("v3", contractRoot), ("v2", v2Root), ("v1", v1Root)]:
       var methods, events: seq[LcnApDecl]
       for cls in classes:
         let (m, e) = classRoots(cls, version)
@@ -389,7 +393,12 @@ else:
           module: moduleName,
           primary_contract: Opt.some(SchemaCommitment(schema_root: contractRoot)),
           implements: Opt.some(@[SchemaCommitment(schema_root: metricsSourceRoot)]),
-          extends: Opt.some(@[SchemaCommitment(schema_root: v1Root)]),
+          extends: Opt.some(
+            @[
+              SchemaCommitment(schema_root: v1Root),
+              SchemaCommitment(schema_root: v2Root),
+            ]
+          ),
           implementation: LcnAppImplementation(
             kind: LcnAppImplementationKind.Process_hosted_dynamic,
             arm_Process_hosted_dynamic: LcnAppImplementationARProcessHostedDynamicMap(
@@ -596,6 +605,18 @@ else:
       check described.code == 0
       for name in ["cryptarchia_info", "node_info", "network_info", "chain_progress"]:
         check name in described.stdout
+      # [G469] v1 and v2 stay exact contract views of the provider: a call and
+      # the description through each, with that contract's methods only.
+      check "pow_start_mining" in described.stdout
+      for root in [v1Root, v2Root]:
+        let view = toHex(root)
+        check view in described.stdout
+        let older = c.ctl("call", moduleName, "cryptarchia_info", "--contract", view)
+        check older.code == 0 and older.parsed{"result", "status"}.getStr == "ok"
+        let seen = c.ctl("describe", moduleName, "--contract", view)
+        check seen.code == 0
+        check "cryptarchia_info" in seen.stdout
+        check "pow_start_mining" notin seen.stdout
       # The module's standard error reaches logosd's log (G146): its one line
       # about the configured bootstrap period.
       check LoweredLine in d.errText

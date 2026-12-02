@@ -18,7 +18,8 @@ own repository unchanged (§3.1).
   arm is `unavailable` with a `code` and the module's own `reason`: v1 sends
   `node-stopped` and `library-error`, and `busy` when the module's job table
   is full. A consumer treats any other code as unavailable too.
-- **Contract v2** (`blockchain_module.cddl`, G469), extending v1: the
+- **Contract v2** (`contracts/v2.cddl`, frozen at the commit
+  `contracts/v2.freeze` names; G469), extending v1: the
   library's reads, typed (Q5 (a)), and the events `new_block_event` and
   `lib_event`. Its codes add `unmapped`, `too-large`, `metrics-off`,
   `not-declared` (`blend_rewards` on a node with no Blend declaration,
@@ -39,6 +40,17 @@ own repository unchanged (§3.1).
   nothing names the blocks a `blocks` page returns or the transactions inside
   a block (ISSUES.md 214). The block's signature is given. The
   processed-blocks stream, which the events come from, has the ids and hashes.
+- **Contract v3** (`blockchain_module.cddl`; G469 as amended 2026-12-02, the
+  owner's O1), extending v2 and v1: every declaration of v2 with its kind, name
+  and body, the two mining toggles (Proof of work, below), and
+  `lcn.metrics_source` under `_implements` (Metrics, below). The descriptor
+  names v1's and v2's roots under `extends` (INTERFACE l.1693-1711), so the
+  module provides all three: a consumer, a route or a policy rule that names
+  v1's or v2's root keeps its exact view. What this document says v2 does not
+  have, v3 does not have either. `contracts/roots` records each published
+  text's root; T21 recomputes them, so a declaration changed in place fails.
+  The next change of a declaration freezes this text as `contracts/v3.cddl` and
+  makes v4.
 - **`deployment_info`** asks the library's `get_deployment_info` with the
   module's user configuration and the deployment the node started from: the
   module's checked copy with `deployment.sha256`, the file named without it
@@ -348,36 +360,52 @@ own repository unchanged (§3.1).
   The classes: `chain-read` (the chain, blocks, transactions, time,
   deployment, channels, and the events), `node-status` (network, metrics, PoW
   and Blend status, Blend's view of the network), `wallet-read` (addresses,
-  balances, notes, vouchers, rewards, `participation_data`), `spend` and
-  `keys` (`generate_key`, `add_placed_key`). Every class is local by
-  default; the file can only forbid, with `"remote": "never"` (spend and
-  keys), and the generator refuses to grant a never-remote class to a
-  subject that names a Runtime. Paths in `contracts` are relative to the
-  file; the generator reads
-  it from the installed package, at the paths its manifest declares. A
-  contract's root is `schemaRoot(buildSchema(text, pinnedContext()))` over the
-  document's bytes, the procedure `lcn-gen` uses for the kit, and a name's is
+  balances, notes, vouchers, rewards, `participation_data`), `spend`,
+  `keys` (`generate_key`, `add_placed_key`) and, in v3 only, `pow-mining`
+  (`pow_start_mining`, `pow_stop_mining`; the owner's O4): a subject that may
+  turn mining on and off need not hold `spend`. Every class is local by
+  default; the file can only forbid, with `"remote": "never"` (spend, keys
+  and, [IMPL], pow-mining), and the generator refuses to grant a never-remote
+  class to a subject that names a Runtime. Paths in `contracts` are relative
+  to the file; the generator reads it from the installed package, at the paths
+  its manifest declares. A contract's root is `schemaRoot(buildSchema(text,
+  pinnedContext()))` over the document's bytes, the procedure `lcn-gen` uses
+  for the kit (v3 names an interface under `_implements`, so its schema is
+  built with that document, as `acceptContractSet` does), and a name's is
   `declarationRoot` of the declaration that schema finds by it (the kit
-  carries the documents, not a root constant, so T12 compares against the
+  carries the documents, not a root constant, so T21 compares against the
   binding the Runtime accepts); the generator sorts what it writes by those
   roots, so the order of names here carries no meaning (they are ascending for
   stable diffs). Parsing is closed: an unknown key, field or repeated pair of
-  class and contract is refused. A v1 name sits in the same class under both
-  roots. Once N-6a pins a class name, the class may gain names, a name never
-  moves to a class more subjects hold, and a class's meaning never widens: a
-  different grouping takes a new name.
-- **Configuration** (`blockchain_config.cddl`, G422). A new value takes effect
-  at the next start. `time.ntp_server` names the time server; `127.0.0.1:9` is
-  the offline value: an IP literal, so no resolver is asked and nothing
-  answers, and the node keeps its slot timer on the local clock with one
-  warning each `update_interval`. `cryptarchia.prolonged_bootstrap_period`
-  absent means the library's hour, during which a fresh node reports
-  `bootstrapping` and does not lead; a value set is logged once at start.
-  `network.listen_host` takes IPv4 literals only (the library's limit). The
-  node runs one tokio worker per CPU, as the stock start builds its runtime;
-  the configuration has no worker count (draft 3d, [IMPL]). An operator who
-  needs fewer lists `TOKIO_WORKER_THREADS` in `module_host_env` (not one of
-  the library's names, so `_init` allows it).
+  class and contract is refused. A name sits in the same class under every
+  root that has it. `lcn.metrics_source`'s methods are in no class here: they
+  are granted on that interface's own root. Once N-6a pins a class name, the
+  class may gain names, a name never moves to a class more subjects hold, and
+  a class's meaning never widens: a different grouping takes a new name.
+- **Configuration** (`blockchain_config.cddl`, schema v3; G422, G474). A new
+  value takes effect at the next start. `time.ntp_server` names the time
+  server; `127.0.0.1:9` is the offline value: an IP literal, so no resolver is
+  asked and nothing answers, and the node keeps its slot timer on the local
+  clock with one warning each `update_interval`.
+  `cryptarchia.prolonged_bootstrap_period` absent means the library's hour,
+  during which a fresh node reports `bootstrapping` and does not lead; a value
+  set is logged once at start. `network.listen_host` takes IPv4 literals only
+  (the library's limit). The node runs one tokio worker per CPU, as the
+  library's own start builds its runtime; the configuration has no worker
+  count (draft 3d, [IMPL]). An operator who needs fewer lists
+  `TOKIO_WORKER_THREADS` in `module_host_env` (not one of the library's names,
+  so `_init` allows it).
+- **Configuration v3 and an existing instance.** v3 adds `metrics`, optional.
+  `contracts/config-v2.cddl` keeps v2 as a record (`contracts/config-v2.freeze`
+  names its commit, `contracts/roots` its root). Every v2 value is a v3 value,
+  but a configuration schema has no extension: the value an instance retained
+  under v2's schema commitment is not eligible for startup under v3's
+  (CONFIGURATION l.145-146), and nothing converts it. An instance that moves to
+  this build needs its complete value supplied again under the new schema, and
+  its record the new contract roots (Under logosd, below). Under logosd, read
+  the old value first (`logosctl config get`), then supply it with the
+  declaration of this `blockchain_config.cddl`, as `provisioned_configuration`.
+  The state directory stays as it is: keys, chain state and spend records.
 - **The deployment file** (G441). With `deployment.sha256` (the file's
   SHA-256, as `sha256sum` gives it), `_init` reads the file once, at most
   4 MiB, and refuses it unless it is self-contained: no `!include`, directive
@@ -540,9 +568,10 @@ T9 builds this one):
 
 - `modules`: the instance with `implementation` `process_hosted_dynamic`
   (the library as its artifact, with its BLAKE3-256 hash), `primary_contract`
-  the root of `blockchain_module.cddl`, `extends` the root of
-  `contracts/v1.cddl` (v2 extends v1, and the Runtime compares the sets, G393:
-  without it the start ends `initialization-failed`, "the extended contracts
+  the root of `blockchain_module.cddl` (v3), `extends` the roots of
+  `contracts/v1.cddl` and `contracts/v2.cddl`, `implements` the root of
+  `lcn.metrics_source` (the Runtime compares the sets, G393: with one missing
+  the start ends `initialization-failed`, such as "the extended contracts
   differ from the expected ones"), `configuration` the declaration of
   `blockchain_config.cddl` (root `blockchain_config.root`, no default),
   `provisioned_configuration` the value, and a `state_assignment`: the state
@@ -555,10 +584,11 @@ T9 builds this one):
   `NOT_AUTHORISED` (`authority-denied`, G110);
 - for `logosctl call`, `subscribe` and `describe`: a rule granting `lcn_call`
   `provider-access` (discover, establish-route, renew-route, call,
-  subscribe-event) on v2's root and on v1's (the Runtime describes a provider
-  only if every one of its contracts may be discovered, RUNTIME l.428; without
-  v1's every call is `NOT_AUTHORISED`), and one granting the instance its own
-  `publish-event` on v2's root;
+  subscribe-event) on each of these roots: v3's, v2's, v1's and
+  `lcn.metrics_source`'s (the Runtime describes a provider only if every one of
+  its contracts may be discovered, RUNTIME l.428; with one missing every call
+  is `NOT_AUTHORISED`), and one granting the instance its own `publish-event`
+  on v3's root;
 - `runtime.module_host_env`, when set, names none of the library's variables
   (I133: the start would be refused, naming it);
 - `runtime.module_host`, and a session directory short enough for the
@@ -574,8 +604,9 @@ T9 builds this one):
 The module is a native Rust crate (`logos_module/rust/`, package
 `logos-blockchain-module`) built against `logos-sdk-rust` and the workspace's
 blockchain node crates. Generated bindings live in `rust/src/generated/`
-(produced from `blockchain_module.cddl`, `contracts/v1.cddl`, and
-`blockchain_config.cddl` via `lcn-common describe` + `logos-sdk-gen render
+(produced from `blockchain_module.cddl`, `contracts/v1.cddl`,
+`contracts/v2.cddl`, `blockchain_config.cddl` and `logos-sdk-common`'s
+`lcn_metrics_source.cddl` via `lcn-common describe` + `logos-sdk-gen render
 --async-api`) and are checked for freshness during the Nix release build.
 
 - **Nix release package:** `nix build .#blockchain-module` builds the release
@@ -601,7 +632,7 @@ Run all checks via Nix from the repository root:
 nix flake check
 ```
 
-This runs 25 checks (`logos_module/nix/blockchain-module.nix`):
+This runs 26 checks (`logos_module/nix/blockchain-module.nix`):
 - `blockchain-module-cargo-tests`: Rust unit tests (`rust/src/tests.rs`,
   including BLAKE3 vectors, `libenv` source pin, `SpendBook`, golden fixtures,
   and `BlocksPager`);
@@ -611,7 +642,7 @@ This runs 25 checks (`logos_module/nix/blockchain-module.nix`):
   (export list, dynamic deps, glibc floor, placement);
 - `blockchain-module-conform`: `lcn-conform check` against the release cdylib;
 - `logos-blockchain-c-cargo-tests` and `logos-blockchain-utils-lcn-tests`;
-- `blockchain-module-<suite>-orc`: all 19 by-path Nim integration, contract,
+- `blockchain-module-<suite>-orc`: all 20 by-path Nim integration, contract,
   and hosted suites under `tests/` driven against the native Rust cdylib.
 
 To run a single Nim suite outside Nix (with `LBM_ARTIFACT`, `LBM_TEST_ARTIFACT`,
@@ -655,12 +686,13 @@ nim c -r --hints:off --mm:orc tests/<suite>.nim
 - The suites: T1 `test_artifact`, T2 `test_contract`, T3 `test_signals`, T4
   `test_environment`, T5 `test_lifecycle` (with the ten-cycle thread plateau),
   T6 `test_devnet`, T7 `test_threads`, T8 `test_failure`, T9 `test_hosted`,
-  T11 `test_ports`, T12 `test_contract_v2` (v2 against v1, the freeze, the
-  policy classes), T13 `test_reads` (live reads, paging, `open_metrics` bounds,
+  T11 `test_ports`, T12 `test_contract_v2` (v2 against v1, both
+  freezes), T13 `test_reads` (live reads, paging, `open_metrics` bounds,
   `deployment_info` era change), T14 `test_events_v2`, T15 `test_spending`, T16
   `test_long_calls`, T17 `test_keys`, T18 `test_two_nodes`, T19 `test_channels`,
-  T20 `test_prover_log`, and Cargo's `blockchain-module-cargo-tests`
-  (`rust/src/tests.rs`).
+  T20 `test_prover_log`, T21 `test_contract_v3` (v3 against v2 and v1, the
+  recorded roots, configuration v3 against v2, the policy classes), and
+  Cargo's `blockchain-module-cargo-tests` (`rust/src/tests.rs`).
 - T15, T16, T18 and T19 run on the short-epoch deployment
   (`tests/support/spending.nim`, `shortEpochDeployment`): the flat
   standalone one with 12-slot epochs and a block every two slots or so,
