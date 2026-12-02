@@ -2,9 +2,11 @@
 ## cancellation, and destroy with a job running, the spec's way (INTERFACE
 ## l.1955, l.2114-2115; spike F11). A test hook makes `network_info` slow
 ## (`network_slow_ms`, in the glue before the library's call); the counters
-## are the glue's own, written at destroy by the test-hook build.
+## are the glue's own, written at destroy by the test-hook build. `panic_job`
+## makes a job panic on its worker: the call is answered, the worker goes on and
+## destroy returns (G4 of the review of 2026-12-02).
 
-import std/[os, strutils, sysrand, times, typedthreads]
+import std/[os, posix, strutils, sysrand, times, typedthreads]
 import unittest2
 import generated/blockchain_module_types
 import support/[fakeinvocation, lbtest, spending]
@@ -41,6 +43,14 @@ proc arm(i: int, inst: Instance, bare: string) =
 proc invoke(i: int, inst: Instance, bare: string): ptr FakeInvocation =
   result = prepareFake(i, bare, diag("{}"))
   submit(inst.module.asyncApi, inst.ctx, result)
+
+proc mustSettle(fi: ptr FakeInvocation, what: string) =
+  ## `fi` settles, or the process ends here: with a call that never ends,
+  ## `destroy` waits for it for ever.
+  if not fi.settledIn(30_000):
+    echo what, " was never answered"
+    flushFile(stdout)
+    exitnow(1)
 
 proc endedCancelled(fi: ptr FakeInvocation): bool =
   fi.settledIn(10_000) and fi.status.isErr and fi.status.error.code == ecCancelled
@@ -163,3 +173,59 @@ suite "T7 threads":
     check report.counter("abandoned") <= 1 # the watchdog's tick, if one was in flight
     check report.counter("jobs_made") == report.counter("jobs_freed")
     check spendReport(dir).callTimes("blend_withdraw").len == 1
+
+  test "[G4] a job that panics is answered library-error; its worker goes on and destroy returns":
+    let dir = module.devnetStateDir("threads-panic")
+    writeFile(dir / "lcn-test-hooks", "panic_job=network\n")
+    var inst = module.start(dir, testConfig()).expect("a start")
+    # One after the other, more than there are short workers (4): a worker that
+    # ended with its job would leave the fifth call queued.
+    const panics = 6
+    for i in 0 ..< panics:
+      let fi = invoke(10 + i, inst, "network_info")
+      fi.mustSettle("network_info " & $i)
+      check fi.exactlyOnce
+      check fi.status.isOk
+      let r = BlockchainNetworkInfoResponse.decode(fi.responseOf)
+      check r.isOk
+      if r.isOk:
+        check r.get.kind == BlockchainNetworkInfoResponseKind.Unavailable
+        if r.get.kind == BlockchainNetworkInfoResponseKind.Unavailable:
+          check r.get.arm_Unavailable.code == "library-error"
+      clearFake(fi)
+    # The other calls still answer, the node still runs.
+    check inst.cryptarchia().kind == BlockchainCryptarchiaInfoResponseKind.Ok
+    discard inst.stop()
+    let report = readReport(dir)
+    echo "glue: ", report
+    check report.counter("jobs_made") == report.counter("jobs_freed")
+    check report.counter("abandoned") <= 1 # the watchdog's tick, if one was in flight
+
+  test "[G4] a spend whose job panics is answered and recorded, and destroy returns":
+    let dir = module.devnetStateDir("threads-panic-long")
+    writeFile(dir / "lcn-test-hooks", "panic_job=long\n")
+    var inst = module.start(dir, testConfig()).expect("a start")
+    let id = urandom(16)
+    # Two: the long worker is one, and takes the second after the first's panic.
+    for i, req in [id, urandom(16)]:
+      let fi = prepareFake(
+        20 + i,
+        "blend_withdraw",
+        encode(BlockchainBlendWithdrawRequest(request_id: req)).expect("a request"),
+      )
+      submit(inst.module.asyncApi, inst.ctx, fi)
+      fi.mustSettle("blend_withdraw " & $i)
+      check fi.exactlyOnce
+      check fi.status.isOk
+      let r = BlockchainBlendWithdrawResponse.decode(fi.responseOf)
+      check r.isOk
+      if r.isOk:
+        check r.get.kind == BlockchainBlendWithdrawResponseKind.Unavailable
+        if r.get.kind == BlockchainBlendWithdrawResponseKind.Unavailable:
+          check r.get.arm_Unavailable.code == "library-error"
+      clearFake(fi)
+    check inst.statusKind(id) == BlockchainSpendStatusResponseKind.Failed
+    discard inst.stop()
+    let report = readReport(dir)
+    echo "glue: ", report
+    check report.counter("jobs_made") == report.counter("jobs_freed")

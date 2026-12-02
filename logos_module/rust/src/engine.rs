@@ -5,6 +5,7 @@
 //! POSIX durability calls go through [`crate::sys`].
 
 use std::collections::VecDeque;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -23,8 +24,8 @@ use crate::node::{
     CoreSignedTxUnverified, CryptarchiaInfoData, DeploymentInfoData, LBG_IO_ERROR,
     LBG_KEY_MALFORMED, LBG_KEY_MISSING, LBG_KEY_NOT_SYNCED, LBG_KEY_TITLE_EXISTS, LBG_KEY_UNSAFE,
     LBG_NO_NODE, LBG_TRUNCATED, LeaderAgedNotesData, LibError, LibResult, NetworkInfoData,
-    NodeHandle, PowRewardsData, PowStatusData, STATUS_OK, STATUS_VALIDATION_ERROR, StreamEvent,
-    TimeInfoData, WalletNotesData,
+    NodeHandle, PowRewardsData, PowStatusData, STATUS_OK, STATUS_RUNTIME_ERROR,
+    STATUS_VALIDATION_ERROR, StreamEvent, TimeInfoData, WalletNotesData,
 };
 use crate::sys::{self, PlacedKeyError};
 
@@ -318,6 +319,9 @@ struct EventCopy {
 pub struct TestHookConfig {
     pub network_slow_ms: u32,
     pub long_slow_ms: u32,
+    /// `network_info`'s job, or every long job, panics on its worker (T7).
+    pub panic_network: bool,
+    pub panic_long: bool,
     pub key_pause_ms: u32,
     pub key_dir_fail: i32,
     pub withdraw_stub: Option<([u8; 32], u32)>,
@@ -742,7 +746,20 @@ impl Engine {
                 (id, req, node)
             };
 
-            let outcome = self.execute_job(class, req, node);
+            // A panic in a job must not end its worker: the call would stay
+            // unanswered, and `destroy` would wait for `running` for ever. The
+            // unwind drops the job's `node`, so the node still shuts down. The
+            // panic hook has written the text to standard error; it is not
+            // kept, since it could quote what the job held.
+            let outcome =
+                panic::catch_unwind(AssertUnwindSafe(|| self.execute_job(class, req, node)))
+                    .unwrap_or_else(|_| JobOutcome {
+                        result: Err(LibError::new(
+                            STATUS_RUNTIME_ERROR,
+                            "the call panicked (the text is on standard error)",
+                        )),
+                        call_ms: 0.0,
+                    });
 
             let post_fn = {
                 let mut g = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -788,15 +805,14 @@ impl Engine {
 
         #[cfg(feature = "test-hooks")]
         if class == WorkerClass::Long {
-            let slow = self
-                .state
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .hooks
-                .long_slow_ms;
+            let (slow, panics) = {
+                let g = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                (g.hooks.long_slow_ms, g.hooks.panic_long)
+            };
             if slow > 0 {
                 thread::sleep(Duration::from_millis(u64::from(slow)));
             }
+            assert!(!panics, "test hook: panic_job=long");
         }
         #[cfg(not(feature = "test-hooks"))]
         let _ = class;
@@ -826,15 +842,14 @@ impl Engine {
             JobRequest::Network => {
                 #[cfg(feature = "test-hooks")]
                 {
-                    let slow = self
-                        .state
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .hooks
-                        .network_slow_ms;
+                    let (slow, panics) = {
+                        let g = self.state.lock().unwrap_or_else(|e| e.into_inner());
+                        (g.hooks.network_slow_ms, g.hooks.panic_network)
+                    };
                     if slow > 0 {
                         thread::sleep(Duration::from_millis(u64::from(slow)));
                     }
+                    assert!(!panics, "test hook: panic_job=network");
                 }
                 node::get_network_info(node.as_ref().unwrap()).map(JobPayload::Network)
             }

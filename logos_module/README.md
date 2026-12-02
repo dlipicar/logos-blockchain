@@ -734,6 +734,9 @@ and the node crates have no hook of ours. The module reads
 - `swap_deployment=<path>`: with `deployment.sha256` set, that file's bytes
   replace `deployment.file` after the check and the copy, before the library
   starts (T5);
+- `panic_job=network`, `=long`: `network_info`'s job, or every long job,
+  panics on its worker: the call is answered `library-error`, the worker goes
+  on and `_destroy` returns (T7);
 - `prover_log_bound=<n>`: the prover log's bound in bytes (T20);
 - `fail_start_mining=1`: the configured mining start fails (T4);
 - `capture_dir=<path>`: the glue writes the library's text of each JSON read

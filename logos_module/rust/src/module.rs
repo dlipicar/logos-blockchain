@@ -1363,6 +1363,11 @@ impl NodeState {
                         self.engine.configure_hooks(|h| h.long_slow_ms = n);
                     }
                 }
+                "panic_job" => self.engine.configure_hooks(|h| match v {
+                    "network" => h.panic_network = true,
+                    "long" => h.panic_long = true,
+                    _ => {}
+                }),
                 "key_pause_ms" => {
                     if let Ok(n) = v.parse::<u32>() {
                         self.engine.configure_hooks(|h| h.key_pause_ms = n);
