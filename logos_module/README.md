@@ -408,6 +408,13 @@ own repository unchanged (§3.1).
   the old value first (`logosctl config get`), then supply it with the
   declaration of this `blockchain_config.cddl`, as `provisioned_configuration`.
   The state directory stays as it is: keys, chain state and spend records.
+- **Metrics** (`metrics.open_metrics`). Absent or true, the library collects
+  its OpenMetrics, as it does by default at 0.4.0, and the module serves them
+  by `open_metrics` (the text whole, up to 256 KiB) and by the interface
+  `lcn.metrics_source` (v3), which an `openmetrics_module` collects from.
+  False turns the library's collection off, and `open_metrics` answers
+  `metrics-off`. Both give the library's own text, the recorded exception to
+  the rule that none leaves the module (G470).
 - **Proof of work** (`pow`, G474). `pow.mining` mines from the start (absent:
   false); `max_threads`, `max_tickets_per_block`, `auto_claim` and
   `claim_tick_seconds` go with it. `pow_start_mining` and `pow_stop_mining`
@@ -588,7 +595,7 @@ blockchain node crates. Generated bindings live in `rust/src/generated/`
 
 - **Nix release package:** `nix build .#blockchain-module` builds the release
   `cdylib` (`lib/liblogos_blockchain_module.{so,dylib}` with fat LTO, debuginfo
-  stripped, and the canonical 43-symbol export list enforced by
+  stripped, and the canonical 47-symbol export list enforced by
   `rust/build.rs`), plus the contract/descriptor files under
   `share/logos-blockchain-module/`.
 - **Nix test-hooks package:** `nix build .#blockchain-module-test` builds the

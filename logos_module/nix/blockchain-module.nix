@@ -275,7 +275,7 @@ let
           cargoArtifacts = depsFor "release";
           doInstallCargoArtifacts = false;
           # Keep `.symtab` so `nm` sees local `t start_lb_node` (test_artifact);
-          # `.dynsym` is strictly limited to the 43 symbols in `blockchain_module.map`.
+          # `.dynsym` is strictly limited to the 47 symbols in `blockchain_module.map`.
           CARGO_PROFILE_RELEASE_STRIP = "debuginfo";
           RUSTFLAGS = cdylibRustflags;
           passthru.tests = checks;
