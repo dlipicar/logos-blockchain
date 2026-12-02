@@ -9,8 +9,9 @@
 ## `participation_data` under the same environment, typed, its private
 ## directory gone after; `deployment_info` under it, describing the started
 ## node's chain; and `pow` (G474, Q3 (a)): `auto_claim: false` leaves
-## auto-claim unarmed from the first read, `mining: true` mines, and a failed
-## `pow_start_mining` (a test hook) fails `_init`.
+## auto-claim unarmed from the first read, `mining: true` mines, a failed
+## `pow_start_mining` (a test hook) fails `_init`, and a toggle lasts until the
+## next start (O4).
 
 import std/[os, sequtils, strutils]
 import unittest2
@@ -194,3 +195,47 @@ suite "T4 environment":
     check r.isErr
     if r.isErr:
       echo "refused: ", r.error
+
+  test "[O4] pow_start_mining and pow_stop_mining last until the next start and change no configuration":
+    proc mining(inst: Instance): bool =
+      let s = inst.typed(
+        "pow_status", BlockchainPowStatusRequest(), BlockchainPowStatusResponse
+      )
+      doAssert s.kind == BlockchainPowStatusResponseKind.Ok, "pow_status"
+      s.arm_Ok.mining
+
+    for configured in [false, true]:
+      var c = testConfig()
+      # No auto-claim, so the library never stops mining by itself.
+      c.pow = Opt.some(
+        BlockchainConfigPow(
+          mining: Opt.some(configured),
+          max_threads: Opt.some(1'u16),
+          auto_claim: Opt.some(false),
+        )
+      )
+      let dir = scratchDir("toggle-" & $configured)
+      let rendered = dir / "run" / "user_config.yaml"
+      var inst = module.start(dir, c).expect("a start")
+      let before = readFile(rendered)
+      check inst.mining == configured
+      if configured:
+        check inst.typed(
+          "pow_stop_mining",
+          BlockchainPowStopMiningRequest(),
+          BlockchainPowStopMiningResponse,
+        ).kind == BlockchainPowStopMiningResponseKind.Ok
+      else:
+        check inst.typed(
+          "pow_start_mining",
+          BlockchainPowStartMiningRequest(),
+          BlockchainPowStartMiningResponse,
+        ).kind == BlockchainPowStartMiningResponseKind.Ok
+      check inst.mining != configured
+      check readFile(rendered) == before
+      discard inst.stop()
+      # The next start takes the configuration's value again.
+      inst = module.start(dir, c).expect("a second start")
+      check readFile(rendered) == before
+      check inst.mining == configured
+      discard inst.stop()

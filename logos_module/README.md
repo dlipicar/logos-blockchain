@@ -408,6 +408,16 @@ own repository unchanged (§3.1).
   the old value first (`logosctl config get`), then supply it with the
   declaration of this `blockchain_config.cddl`, as `provisioned_configuration`.
   The state directory stays as it is: keys, chain state and spend records.
+- **Proof of work** (`pow`, G474). `pow.mining` mines from the start (absent:
+  false); `max_threads`, `max_tickets_per_block`, `auto_claim` and
+  `claim_tick_seconds` go with it. `pow_start_mining` and `pow_stop_mining`
+  (v3; the owner's O4) toggle the running node's mining. A toggle lasts until
+  the next start and does not change the configuration: each start applies
+  `pow.mining` again, a restart policy's after a crash too. `ok` says the node
+  took the toggle, also when it changes nothing. `pow_status`'s `mining` is the
+  running state, whoever changed it: the library also stops mining itself once
+  every auto-claim target holds its threshold. To change what a start does,
+  change the configuration.
 - **The deployment file** (G441). With `deployment.sha256` (the file's
   SHA-256, as `sha256sum` gives it), `_init` reads the file once, at most
   4 MiB, and refuses it unless it is self-contained: no `!include`, directive

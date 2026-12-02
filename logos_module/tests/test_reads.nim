@@ -243,7 +243,8 @@ suite "T13 devnet":
       "pow_status", BlockchainPowStatusRequest(), BlockchainPowStatusResponse
     )
     check ps.kind == BlockchainPowStatusResponseKind.Ok
-    # Testnet v0.4: pow_start_mining / pow_stop_mining RPCs.
+    # Testnet v0.4: pow_start_mining / pow_stop_mining, and `pow_status`
+    # reports the running state after each.
     let pStart = inst.typed(
       "pow_start_mining",
       BlockchainPowStartMiningRequest(),
@@ -254,6 +255,8 @@ suite "T13 devnet":
       "pow_status", BlockchainPowStatusRequest(), BlockchainPowStatusResponse
     )
     check psOn.kind == BlockchainPowStatusResponseKind.Ok
+    if psOn.kind == BlockchainPowStatusResponseKind.Ok:
+      check psOn.arm_Ok.mining
     let pStop = inst.typed(
       "pow_stop_mining",
       BlockchainPowStopMiningRequest(),
@@ -264,6 +267,8 @@ suite "T13 devnet":
       "pow_status", BlockchainPowStatusRequest(), BlockchainPowStatusResponse
     )
     check psOff.kind == BlockchainPowStatusResponseKind.Ok
+    if psOff.kind == BlockchainPowStatusResponseKind.Ok:
+      check not psOff.arm_Ok.mining
     let pr = inst.typed(
       "pow_claimable_rewards",
       BlockchainPowClaimableRewardsRequest(),
