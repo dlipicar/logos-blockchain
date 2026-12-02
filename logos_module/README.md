@@ -397,17 +397,24 @@ own repository unchanged (§3.1).
   count (draft 3d, [IMPL]). An operator who needs fewer lists
   `TOKIO_WORKER_THREADS` in `module_host_env` (not one of the library's names,
   so `_init` allows it).
-- **Configuration v3 and an existing instance.** v3 adds `metrics`, optional.
-  `contracts/config-v2.cddl` keeps v2 as a record (`contracts/config-v2.freeze`
-  names its commit, `contracts/roots` its root). Every v2 value is a v3 value,
-  but a configuration schema has no extension: the value an instance retained
-  under v2's schema commitment is not eligible for startup under v3's
-  (CONFIGURATION l.145-146), and nothing converts it. An instance that moves to
-  this build needs its complete value supplied again under the new schema, and
-  its record the new contract roots (Under logosd, below). Under logosd, read
-  the old value first (`logosctl config get`), then supply it with the
-  declaration of this `blockchain_config.cddl`, as `provisioned_configuration`.
-  The state directory stays as it is: keys, chain state and spend records.
+- **Configuration v3 and an existing instance.** v3 adds `metrics`, optional:
+  the one reason for a new version. `contracts/config-v2.cddl` keeps v2 as a
+  record (`contracts/config-v2.freeze` names its commit, `contracts/roots` its
+  root). Every v2 value is a v3 value, but a configuration schema has no
+  extension: a value retained under v2's schema commitment is not eligible for
+  startup under v3's (CONFIGURATION l.145-146), and a changed schema binding
+  makes a new instance (l.255). The binding holds the schema's text, so an edit
+  of a comment in `blockchain_config.cddl` changes it too (core's
+  `bindingDigest`). So an instance that ran an earlier contract or schema is
+  not moved in place: the Runtime refuses its changed record. **An operator
+  with a v2 instance** replaces it (core's DAEMON.md, "Replacing an instance"):
+  read its value (`logosctl config get`), stop logosd, back up `state/`, and
+  configure an instance with its own id and state assignment, this
+  `blockchain_config.cddl`'s declaration, the complete value as
+  `provisioned_configuration`, the v3 record (Under logosd, below) and a
+  `state_transfers` entry from the old instance. The keys, the chain state and
+  the spend records go with the state directory. A rule or grant that names the
+  old instance does not cover the new one.
 - **Metrics** (`metrics.open_metrics`). Absent or true, the library collects
   its OpenMetrics, as it does by default at 0.4.0, and the module serves them
   by `open_metrics` (the text whole, up to 256 KiB) and by the interface
