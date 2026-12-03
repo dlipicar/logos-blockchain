@@ -20,7 +20,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use ::logos_sdk::async_provider::{ConfinedModuleInit, ConfinedServices, Invocation};
-use ::logos_sdk::consumer::RouteSet;
+use ::logos_sdk::consumer::{PreparedCall, RouteSet};
 use ::logos_sdk::executor::spawn_local;
 use ::logos_sdk::failure::{ErrorCode, Failure};
 use ::logos_sdk::runtime_control::logos::runtime_control::{
@@ -392,6 +392,10 @@ struct NodeState {
     watchdog: Option<WatchdogHandle>,
     stopped: bool,
     routes: Option<RouteSet>,
+    /// `report_failure`'s call, kept until `_destroy`: dropping it releases it,
+    /// and releasing a submitted call that has no outcome yet cancels it
+    /// (INTERFACE §2.9.1), so the Runtime might never run the report.
+    report: Option<PreparedCall>,
     version: String,
     commit: String,
     peer_id: String,
@@ -918,6 +922,7 @@ impl NodeState {
         ) {
             Ok(prep) => {
                 prep.submit();
+                self.report = Some(prep);
             }
             Err(e) => {
                 log(&format!("report_failure was not prepared: {e:?}"));
@@ -2392,6 +2397,7 @@ impl ConfinedProvider for BlockchainModule {
             watchdog: None,
             stopped: false,
             routes: None,
+            report: None,
             version: "unknown".into(),
             commit: String::new(),
             peer_id: String::new(),
