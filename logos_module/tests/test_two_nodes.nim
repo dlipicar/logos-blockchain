@@ -303,7 +303,7 @@ suite "T18 two nodes":
     echo "node 1's sockets ",
       mine.join(","), " (its blend port ", cfg1.blend.port, ", not a member)"
 
-    # The withdrawal: the library's entry fails at e0d79cc25.
+    # The withdrawal: the library's entry fails at 0.4.0 (445493b01; ISSUES.md 217).
     let wid = rid()
     let wd = kids[0].typed2(
       "blend_withdraw",

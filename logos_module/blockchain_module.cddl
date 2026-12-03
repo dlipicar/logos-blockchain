@@ -16,8 +16,10 @@ _implements = [
 ;
 ; v1's rules hold for every method (G424): each response has the open
 ; `unavailable` arm, with `code` and the module's own `reason`, never the
-; library's text, and no request holds a path (G99). The one recorded
-; exception to the library's text is `open_metrics` (G470).
+; library's text, and no request holds a path (G99). Two recorded exceptions
+; carry the library's text: `open_metrics` (G470) and `lcn.metrics_source`'s
+; `collect_open_metrics_text` (G756). That interface's methods are in no policy
+; class: they are granted on its own root.
 ;
 ; Codes v2 adds in that arm, beside v1's "node-stopped", "library-error" and
 ; "busy": "unmapped" (the library answered something the mapping cannot
@@ -933,11 +935,11 @@ blockchain.request_id = bstr .size 16
 
 ; From `funding_public_keys` (1 to 32 of the wallet's keys), change to
 ; `change_public_key`.
-; The limit with logos-blockchain e0d79cc25 (ISSUES.md 220; this sentence goes
-; at the bump that fixes it): the fee is the tip's price exactly, with no
-; reserve, and the storage price moves at each epoch change, so a transfer
-; sent near an epoch's end can be evicted after a rise; its record stays
-; "submitted".
+; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this
+; sentence goes at the bump that fixes it): the fee is the tip's price exactly,
+; with no reserve, and the storage price can move at each epoch change, so a
+; transfer sent near an epoch's end can be evicted after a rise; its record
+; stays "submitted".
 blockchain.transfer_funds_request = {
   request_id: blockchain.request_id,
   ? tip: blockchain.header_id,
@@ -961,11 +963,11 @@ blockchain.transfer_funds_response = {
 ; took it. That is a guard, not a guarantee: a channel can change between the
 ; check and the deposit. The wallet picks the notes; `metadata` is the
 ; deposit's, at most 1024 bytes [IMPL].
-; The limit with logos-blockchain e0d79cc25 (ISSUES.md 218; this sentence goes
-; at the bump that fixes it, with the node's guard): the library's entry
-; builds a transaction no block can hold, so the node refuses every call
-; with "unsupported", before the channel check and with no record. Use
-; `channel_deposit_with_notes`.
+; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 218; this
+; sentence goes at the bump that fixes it, with the node's guard): the
+; library's entry builds a transaction no block can hold, so the node refuses
+; every call with "unsupported", before the channel check and with no record.
+; Use `channel_deposit_with_notes`.
 blockchain.channel_deposit_request = {
   request_id: blockchain.request_id,
   ? tip: blockchain.header_id,
@@ -986,8 +988,9 @@ blockchain.channel_deposit_response = {
 
 ; The same with the caller's notes (1 to 32), the fee from
 ; `funding_public_keys` up to `max_tx_fee`.
-; The limit with logos-blockchain e0d79cc25 (ISSUES.md 220; this sentence goes
-; at the bump that fixes it): as for `transfer_funds`, the fee has no reserve.
+; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this
+; sentence goes at the bump that fixes it): as for `transfer_funds`, the fee
+; has no reserve.
 blockchain.channel_deposit_with_notes_request = {
   request_id: blockchain.request_id,
   ? tip: blockchain.header_id,
@@ -1042,14 +1045,15 @@ blockchain.pow_claim_response = {
 ; Declares the node a Blend core node at `locator`, staking
 ; `service_note_id`, or, absent, the smallest unlocked note of the node's
 ; Blend ZK key that meets the minimum stake (`blend_requirements`).
-; The limit with logos-blockchain 0.4.0 (ISSUES.md 217; this sentence goes at
-; the bump that fixes it): the join locks the note, and `blend_withdraw` fails
-; with this library. The library's HTTP API, whose `POST /sdp/withdrawal` was
-; the other way out, is not started (G474 as amended), so the module has no
-; way to withdraw a declaration made here until that bump.
-; The limit with logos-blockchain e0d79cc25 (ISSUES.md 220; this sentence goes
-; at the bump that fixes it): as for `transfer_funds`, the declaration's fee
-; has no reserve.
+; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 217; this
+; sentence goes at the bump that fixes it): the join locks the note, and
+; `blend_withdraw` fails with this library. The library's HTTP API, whose
+; `POST /sdp/withdrawal` was the other way out, is not started (G474 as
+; amended), so the module has no way to withdraw a declaration made here until
+; that bump.
+; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this
+; sentence goes at the bump that fixes it): as for `transfer_funds`, the
+; declaration's fee has no reserve.
 blockchain.blend_join_as_core_node_request = {
   request_id: blockchain.request_id,
   locator: tstr .size (1..512),
@@ -1067,11 +1071,11 @@ blockchain.blend_join_as_core_node_response = {
 
 ; Withdraws the node's Blend declaration; the stake unlocks at
 ; `unlocks_at_epoch`.
-; The limit with logos-blockchain 0.4.0 (ISSUES.md 217; this sentence goes at
-; the bump that fixes it): the call fails with this library, answering
-; "library-error". It is still a real attempt: in a rare race the library
-; posts the withdrawal and the call answers "withdrawn". There is no other way
-; out through the module (`blend_join_as_core_node`).
+; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 217; this
+; sentence goes at the bump that fixes it): the call fails with this library,
+; answering "library-error". It is still a real attempt: in a rare race the
+; library posts the withdrawal and the call answers "withdrawn". There is no
+; other way out through the module (`blend_join_as_core_node`).
 blockchain.blend_withdraw_request = {
   request_id: blockchain.request_id,
 }

@@ -41,20 +41,21 @@ blockchain_config.deployment_file = {
 blockchain_config.path = tstr .size (1..4096)
 
 blockchain_config.network = {
-  ; An IP literal: the address the node listens on (127.0.0.1 in tests).
+  ; An IPv4 literal: the address the node listens on (127.0.0.1 in tests).
   listen_host: tstr .size (1..64),
   ; 1 to 65535
   port: uint16,
   ; Multiaddrs of the peers to dial at start, at most 64 (checked at start:
   ; the schema language takes no occurrence bounds, DECISIONS G10).
   ? initial_peers: [* tstr .size (1..256)],
-  ; A multiaddr other nodes reach this one at.
+  ; A multiaddr other nodes reach this one at: required with `nat` "static",
+  ; refused with "traversal".
   ? external_address: tstr .size (1..256),
   nat: "static" / "traversal",
 }
 
 blockchain_config.blend = {
-  ; 1 to 65535 (the library refuses 0)
+  ; 1 to 65535 (the library refuses 0), and not `network.port`
   port: uint16,
 }
 
@@ -75,6 +76,9 @@ blockchain_config.cryptarchia = {
 
 blockchain_config.log = {
   level: "error" / "warn" / "info" / "debug" / "trace",
+  ; Items `target=level` separated by commas, no item empty. A target has no
+  ; space; a level is error, warn, info, debug or trace, in any case. A bare
+  ; level is the target `*`: every target no other item names.
   ? filter: tstr .size (1..512),
 }
 

@@ -205,8 +205,8 @@ suite "T15 spending":
         attempt, " is ", inst.statusKind(idP), ", in no block 45 s on: claiming again"
     check inst.statusKind(idP) == K.Included
 
-    # `blend_withdraw`: the library's entry refuses at e0d79cc25 (ISSUES.md
-    # 217), and the record says so.
+    # `blend_withdraw`: the library's entry refuses at 0.4.0 (445493b01;
+    # ISSUES.md 217), and the record says so.
     let idW = idC # the id the refused deposit left free
     let wd = inst.withdraw(idW)
     check wd.unavailableCode == "library-error"
@@ -288,7 +288,7 @@ suite "T15 spending":
     figures(dir)
 
   test "blend_withdraw's success path, from a stock result fed to the glue (G479)":
-    # The library's entry fails at e0d79cc25 (ISSUES.md 217), so the
+    # The library's entry fails at 0.4.0 (445493b01; ISSUES.md 217), so the
     # `withdrawn` arm is tested without it: the `withdraw_stub` hook gives
     # the glue a stock successful `BlendWithdrawal`, laid out as the
     # library's header has it, in place of the call.

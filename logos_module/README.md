@@ -226,7 +226,7 @@ own repository unchanged (§3.1).
       (ISSUES.md 220): `transfer_funds`, `channel_deposit_with_notes`,
       `blend_join_as_core_node` (its SDP declaration), and `wallet_fund_tx`
       without `priority_fee_percent`, pay the tip's storage price exactly.
-      The ledger moves that price at each epoch's first block, by at most an
+      The ledger can move that price at each epoch's first block, by at most an
       eighth on this deployment, rounded up, so from the genesis price of 1
       a rise doubles it. A spend priced on one epoch's tip (near its end, or
       early in the next epoch before that epoch's first block) and selected
@@ -428,8 +428,8 @@ own repository unchanged (§3.1).
   by `open_metrics` (the text whole, up to 256 KiB) and by the interface
   `lcn.metrics_source` (v3), which an `openmetrics_module` collects from.
   False turns the library's collection off, and `open_metrics` answers
-  `metrics-off`. Both give the library's own text, the recorded exception to
-  the rule that none leaves the module (G470).
+  `metrics-off`. Both give the library's own text, the two recorded exceptions
+  to the rule that none leaves the module (G470, G756).
 - **Proof of work** (`pow`, G474). `pow.mining` mines from the start (absent:
   false); `max_threads`, `max_tickets_per_block`, `auto_claim` and
   `claim_tick_seconds` go with it. `pow_start_mining` and `pow_stop_mining`
@@ -615,8 +615,10 @@ blockchain node crates. Generated bindings live in `rust/src/generated/`
 - **Nix release package:** `nix build .#blockchain-module` builds the release
   `cdylib` (`lib/liblogos_blockchain_module.{so,dylib}` with fat LTO, debuginfo
   stripped, and the canonical 47-symbol export list enforced by
-  `rust/build.rs`), plus the contract/descriptor files under
-  `share/logos-blockchain-module/`.
+  `rust/build.rs`), plus, under `share/logos-blockchain-module/`, the contract,
+  the configuration schema, the descriptor, the symbol lists,
+  `policy-classes.json` and `contracts/` (the frozen texts, their freezes and
+  the roots), from which an operator writes the module record and the rules.
 - **Nix test-hooks package:** `nix build .#blockchain-module-test` builds the
   `ci-release` `cdylib` with `--features test-hooks`, used by the integration
   suites under `tests/`.

@@ -303,10 +303,13 @@ let
             cargo build --locked --profile release -p logos-blockchain-module --lib
           '';
           installPhaseCommand = ''
-            mkdir -p $out/lib $out/share/logos-blockchain-module
+            mkdir -p $out/lib $out/share/logos-blockchain-module/contracts
             cp target/release/liblogos_blockchain_module${ext} $out/lib/
             cp logos_module/blockchain_module.cddl $out/share/logos-blockchain-module/
             cp logos_module/blockchain_config.cddl $out/share/logos-blockchain-module/
+            # What an operator writes the module record and the rules from.
+            cp ${../contracts}/* $out/share/logos-blockchain-module/contracts/
+            cp ${../policy-classes.json} $out/share/logos-blockchain-module/policy-classes.json
             cp logos_module/rust/src/generated/blockchain_module.lcnbd $out/share/logos-blockchain-module/
             cp logos_module/rust/src/generated/blockchain_module.map $out/share/logos-blockchain-module/
             cp logos_module/rust/src/generated/blockchain_module.exports $out/share/logos-blockchain-module/
