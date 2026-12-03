@@ -1135,10 +1135,10 @@ impl NodeState {
                             self.mark_seen(i);
                         }
                     }
-                    // `failed` says that nothing was spent, and a panic may have come
-                    // after the post. `interrupted` says what is known: the outcome
-                    // is not, so look at the chain.
-                    Err(e) if out.panicked => {
+                    // `failed` says that nothing was spent, and a panic or a lost
+                    // reply may have come after the post. `interrupted` says what is
+                    // known: the outcome is not, so look at the chain.
+                    Err(e) if out.panicked || spends::reply_lost(&e.message) => {
                         log(&format!(
                             "a spend's outcome is unknown, it is recorded `interrupted` ({}): {}",
                             e.code, e.message

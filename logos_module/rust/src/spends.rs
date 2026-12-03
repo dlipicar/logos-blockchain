@@ -35,6 +35,37 @@ pub fn refused_for_funds(message: &str) -> bool {
     INSUFFICIENT_FUNDS.iter().any(|t| message.contains(t))
 }
 
+/// [IMPL] The texts of a reply that was lost: a service of the node took the
+/// spend's request and ended before it answered, as all do when one of them
+/// panics. The transaction may be posted by then, so the spend is recorded
+/// `interrupted`, not `failed`.
+///
+/// Some of them also come from a request made before the post. The record then
+/// says less than is true, which costs a look at the chain; the other way round
+/// costs a second payment. A text that the library changes falls back to
+/// `failed`, so the unit tests hold each one to its source.
+pub const REPLY_LOST: &[&str] = &[
+    // services/api/src/http/mempool.rs, `add_tx`: the transfer and the deposits
+    "Failed to add tx",
+    // services/chain/chain-leader/src/api.rs and services/pow/src/api.rs, `claim`
+    // ("while receiving Claim response"); services/blend/src/api.rs, `publish`,
+    // inside the PoW service ("while receiving Blend")
+    "while receiving",
+    // tokio's `RecvError`, passed on by services/chain/chain-leader/src/mempool/adapter.rs,
+    // services/api/src/http/blend.rs (`join_as_core`) and services/sdp/src/api.rs
+    "channel closed",
+    // services/sdp/src/mempool.rs, `MempoolAdapterError::ChannelRecv`: a
+    // declaration or a withdrawal, inside the SDP service
+    "Channel receive error",
+    // node.rs, `make_sdp_request`: `blend_withdraw`. Its status does not tell it
+    // apart: `current_era` gives STATUS_CHANNEL_RECV_ERROR before a deposit's post.
+    "Failed to receive from the SDP service",
+];
+
+pub fn reply_lost(message: &str) -> bool {
+    REPLY_LOST.iter().any(|t| message.contains(t))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum SpendState {

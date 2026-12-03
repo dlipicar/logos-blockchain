@@ -22,7 +22,7 @@ use crate::module;
 use crate::node::{CoreBlendInfo, CoreBlockEvents, CoreBlockUnverified};
 use crate::participation;
 use crate::spends::{
-    self, Lookup, SpendBook, SpendOutcome, SpendState, INSUFFICIENT_FUNDS,
+    self, Lookup, SpendBook, SpendOutcome, SpendState, INSUFFICIENT_FUNDS, REPLY_LOST,
 };
 use crate::sys;
 use crate::userconfig;
@@ -482,6 +482,74 @@ fn spends_book_incremental_cbor_eviction_and_source_pin() {
     assert!(spends::decode_book(&[0xFF]).is_err());
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_lost_reply_is_told_from_a_refusal() {
+    use lb_chain_leader_service::api::ApiError as LeaderError;
+    use lb_sdp_service::{api::Error as SdpError, mempool::MempoolAdapterError};
+
+    // Each text, where the library (or node.rs) gives it. "channel closed" is
+    // tokio's: the errors below carry the real one.
+    for (text, file) in [
+        (REPLY_LOST[0], "services/api/src/http/mempool.rs"),
+        (REPLY_LOST[1], "services/chain/chain-leader/src/api.rs"),
+        (REPLY_LOST[1], "services/pow/src/api.rs"),
+        (REPLY_LOST[1], "services/blend/src/api.rs"),
+        (REPLY_LOST[3], "services/sdp/src/mempool.rs"),
+        (REPLY_LOST[4], "logos_module/rust/src/node.rs"),
+    ] {
+        let source = fs::read_to_string(repo_root().join(file)).expect(file);
+        assert!(source.contains(text), "{file} no longer contains {text:?}");
+    }
+
+    let lost = || {
+        let (sender, receiver) = tokio::sync::oneshot::channel::<()>();
+        drop(sender);
+        receiver.blocking_recv().unwrap_err()
+    };
+    assert_eq!(lost().to_string(), REPLY_LOST[2]);
+    let in_sdp = MempoolAdapterError::ChannelRecv(lost()).to_string();
+    assert!(in_sdp.starts_with(REPLY_LOST[3]), "{in_sdp}");
+    let claim = LeaderError::CommsFailure(format!("{} while receiving Claim response", lost()));
+    for message in [
+        "Failed to add transaction to mempool: Failed to add tx".to_owned(),
+        format!("Failed to claim leader rewards: {claim}"),
+        format!("Chain leader service error: Mempool error: {}", lost()),
+        format!("Failed to join blend network: {}", lost()),
+        format!("Failed to join blend network: {}", SdpError::RelayReceive(lost())),
+        format!("Failed to join blend network: {in_sdp}"),
+        format!("Failed to withdraw: {in_sdp}"),
+        format!("Failed to receive from the SDP service: {}", lost()),
+    ] {
+        assert!(spends::reply_lost(&message), "{message}");
+    }
+
+    // The refusals before the post that a caller meets: each stays `failed`.
+    for message in [
+        // an unfunded wallet, and a deposit's own check
+        "Failed to transfer funds: Wallet does not have enough funds, available=0",
+        "Insufficient funds to cover deposit amount.",
+        "Unknown funding address.",
+        "tx_fee(9) exceeds max_tx_fee(1)",
+        // the mempool's own: expired, over the era's bound, another era's digest
+        "Failed to add transaction to mempool: Item can no longer be included in a block",
+        "Failed to add transaction to mempool: Item is too large: 9 bytes exceeds maximum 1 bytes",
+        "Failed to add transaction to mempool: The era in force does not accept the fork digest 00",
+        // no rewards, no declaration, no service note
+        "No PoW rewards available to claim.",
+        "Failed to claim leader rewards: Chain leader service error: Wallet API error: No claimable voucher found",
+        "The node has no live Blend declaration to withdraw.",
+        "Failed to join blend network: wallet does not hold blend ZK key 00",
+        // ISSUES.md 217, `blend_withdraw` at this library
+        "Failed to get the epoch state at slot Slot(7): Ledger error: Invalid block slot Slot(7) for parent slot Slot(7)",
+        "The node is not online yet.",
+        // `node-stopped`, given before the library is asked (`runtime_handle`, `execute_job`)
+        "The node is no longer running, most likely because one of its services panicked.",
+        "the node is not running",
+    ] {
+        assert!(!spends::reply_lost(message), "{message}");
+    }
 }
 
 // --- Direct core->contract conversions & golden fixtures -----------------------------

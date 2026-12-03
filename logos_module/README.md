@@ -123,6 +123,9 @@ own repository unchanged (§3.1).
     a processed block carried the transaction (seen while the node runs; the
     record keeps it across restarts). A caller of contract v2 gets the same
     answers: v2's frozen text names only the first of the three causes.
+    The module knows a lost answer by the library's error texts (`REPLY_LOST`
+    in `rust/src/spends.rs` [IMPL]): it happens when the node stops by itself
+    during the spend, and a text it does not know still reads `failed`.
     `submitted` is not inclusion: the mempool took the transaction. One the
     ledger refuses is evicted by the next leader, and the module cannot see
     that, so its record stays `submitted`. The `transaction` read does not
