@@ -248,6 +248,11 @@ pub struct KeyJobOutcome {
 pub struct JobOutcome {
     pub result: LibResult<JobPayload>,
     pub call_ms: f64,
+    /// True only for a job that panicked, set by the worker's catch. A spend's
+    /// outcome is then unknown: the panic may have come after the post. Neither
+    /// the status nor the text tells it, since the entries give
+    /// `STATUS_RUNTIME_ERROR` for plain refusals too.
+    pub panicked: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -759,6 +764,7 @@ impl Engine {
                             "the call panicked (the text is on standard error)",
                         )),
                         call_ms: 0.0,
+                        panicked: true,
                     });
 
             let post_fn = {
@@ -800,6 +806,7 @@ impl Engine {
             return JobOutcome {
                 result: Err(LibError::new(LBG_NO_NODE, "the node is not running")),
                 call_ms: 0.0,
+                panicked: false,
             };
         }
 
@@ -872,6 +879,7 @@ impl Engine {
                         return JobOutcome {
                             result: Ok(JobPayload::Unit),
                             call_ms: t0.elapsed().as_secs_f64() * 1e3,
+                            panicked: false,
                         };
                     }
                 }
@@ -887,6 +895,7 @@ impl Engine {
                         return JobOutcome {
                             result: Ok(JobPayload::Unit),
                             call_ms: t0.elapsed().as_secs_f64() * 1e3,
+                            panicked: false,
                         };
                     }
                 }
@@ -1105,6 +1114,7 @@ impl Engine {
                                 unlocks_at_epoch,
                             }),
                             call_ms: t0.elapsed().as_secs_f64() * 1e3,
+                            panicked: false,
                         };
                     }
                 }
@@ -1145,6 +1155,7 @@ impl Engine {
         JobOutcome {
             result: res,
             call_ms: t0.elapsed().as_secs_f64() * 1e3,
+            panicked: false,
         }
     }
 

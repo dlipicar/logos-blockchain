@@ -414,6 +414,13 @@ impl SpendBook {
         self.recs[i].enc.clear();
     }
 
+    /// The spend ended, and what became of it is not known.
+    pub fn finish_interrupted(&mut self, i: usize) {
+        self.recs[i].state = SpendState::Interrupted;
+        self.recs[i].ended_ms = now_ms();
+        self.recs[i].enc.clear();
+    }
+
     pub fn finish_done(
         &mut self,
         i: usize,

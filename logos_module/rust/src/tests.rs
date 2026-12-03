@@ -465,6 +465,19 @@ fn spends_book_incremental_cbor_eviction_and_source_pin() {
     assert!(decoded[1].included);
     assert_eq!(decoded[1].slot, 42);
 
+    // A spend that ended with its outcome unknown is written as `interrupted`, and
+    // a reload finds nothing `running` to turn.
+    let id3 = [3u8; 16];
+    reloaded.begin(id3, d2).unwrap();
+    let idx3 = reloaded.find(&id3).unwrap();
+    reloaded.finish_interrupted(idx3);
+    assert_eq!(reloaded.lookup(&id3, &d2), (Lookup::Interrupted, Some(idx3)));
+    assert_eq!(reloaded.encode_book(), reloaded.full_encode());
+    reloaded.save().unwrap();
+    let (again, cut) = SpendBook::load(&dir, 1000).unwrap();
+    assert_eq!(cut, 0);
+    assert_eq!(again.records()[idx3].state, SpendState::Interrupted);
+
     // Invalid CBOR rejected
     assert!(spends::decode_book(&[0xFF]).is_err());
 

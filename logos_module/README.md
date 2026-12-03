@@ -116,11 +116,13 @@ own repository unchanged (§3.1).
     block writes the whole table again until a write succeeds. A restart
     before that reads the spend `interrupted`: look at the chain.
   - **`spend_status`** answers `unknown` (no record), `running`,
-    `interrupted` (the process that ran it ended first: the outcome is
-    unknown, so look at the chain), `failed` with its code (nothing was
-    spent), the method's own answer (`submitted`, `declared`, `withdrawn`), or
-    `included` with the block once a processed block carried the transaction
-    (seen while the node runs; the record keeps it across restarts).
+    `interrupted` (the process that ran it ended first, the call panicked, or
+    the node's answer was lost: the outcome is unknown, so look at the chain),
+    `failed` with its code (nothing was spent), the method's own answer
+    (`submitted`, `declared`, `withdrawn`), or `included` with the block once
+    a processed block carried the transaction (seen while the node runs; the
+    record keeps it across restarts). A caller of contract v2 gets the same
+    answers: v2's frozen text names only the first of the three causes.
     `submitted` is not inclusion: the mempool took the transaction. One the
     ledger refuses is evicted by the next leader, and the module cannot see
     that, so its record stays `submitted`. The `transaction` read does not
@@ -132,9 +134,12 @@ own repository unchanged (§3.1).
     (ISSUES.md 218).
   - **Records are kept at least ten minutes** after the spend ends, 1024 at
     most [IMPL]: with the table full of younger, running or interrupted ones a
-    new spend answers `busy`. An interrupted record is never dropped. An
-    unreadable `spends.cbor` fails `_init`: the module will not spend without
-    knowing what it spent.
+    new spend answers `busy`. An interrupted record is never dropped, so each
+    one takes a place for good: a request that always panics, retried under
+    new ids, ends in `busy` for every spend until `spends.cbor` is removed with
+    the instance stopped. Its records are then gone, and an id among them can
+    spend again. An unreadable `spends.cbor` fails `_init`: the module will not
+    spend without knowing what it spent.
   - **One at a time, never abandoned.** Spends run one after another on the long
     worker (8 queued at most, counting the spends still writing their first
     record; more answer `busy`, with no record, so the id stays free), and reads
@@ -456,8 +461,9 @@ own repository unchanged (§3.1).
   call took 47–115 ms. So the stop figure is the slowest L call plus 5 s, at
   least 10 s: 10 s, v1's. The shutdown budget adds the
   slowest L call to the drain, and `shutdown_grace_ms` 20000 holds. A spend
-  cut by a kill answers `interrupted` in `spend_status`: its outcome is
-  unknown, so look at the chain.
+  cut by a kill answers `interrupted` in `spend_status`, as does one whose call
+  panicked or whose answer from the node was lost: its outcome is unknown, so
+  look at the chain.
 - **Placement** (G421): `hosted_dynamic` with placement `process` only, one
   node per process. The library's threads outlive `_destroy`, so a host must
   never unload the library and must end with `_exit` after the release,
@@ -752,8 +758,8 @@ and the node crates have no hook of ours. The module reads
   replace `deployment.file` after the check and the copy, before the library
   starts (T5);
 - `panic_job=network`, `=long`: `network_info`'s job, or every long job,
-  panics on its worker: the call is answered `library-error`, the worker goes
-  on and `_destroy` returns (T7);
+  panics on its worker: the call is answered `library-error`, a recorded spend
+  `request-interrupted`, the worker goes on and `_destroy` returns (T7);
 - `prover_log_bound=<n>`: the prover log's bound in bytes (T20);
 - `fail_start_mining=1`: the configured mining start fails (T4);
 - `capture_dir=<path>`: the glue writes the library's text of each JSON read

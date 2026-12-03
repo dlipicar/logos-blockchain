@@ -1135,6 +1135,16 @@ impl NodeState {
                             self.mark_seen(i);
                         }
                     }
+                    // `failed` says that nothing was spent, and a panic may have come
+                    // after the post. `interrupted` says what is known: the outcome
+                    // is not, so look at the chain.
+                    Err(e) if out.panicked => {
+                        log(&format!(
+                            "a spend's outcome is unknown, it is recorded `interrupted` ({}): {}",
+                            e.code, e.message
+                        ));
+                        self.book.finish_interrupted(i);
+                    }
                     Err(e) => {
                         let code = self.spend_code(job.kind, &e);
                         self.book.finish_failed(i, code);
@@ -2680,6 +2690,7 @@ impl ConfinedProvider for BlockchainModule {
                 Some(JobOutcome {
                     result: Err(LibError::new(-1, "test hook: fail_start_mining")),
                     call_ms: 0.0,
+                    panicked: false,
                 })
             } else {
                 mined

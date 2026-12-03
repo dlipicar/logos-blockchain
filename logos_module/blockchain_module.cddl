@@ -907,11 +907,13 @@ blockchain.participation_data_response = {
 ; answer (a cancel, a timeout, a transport failure) asks `spend_status`. The
 ; same id with the same request never spends twice: it answers the recorded
 ; outcome, `request-in-flight` while the spend runs, or
-; `request-interrupted` when the process that ran it ended first (look at the
-; chain). The same id with another request, or another method, answers
-; `request-id-reused`. A failed id stays failed: a retry takes a new id. An
-; outcome is kept at least ten minutes after its spend ended; an id reused
-; later than that may spend again.
+; `request-interrupted` when the process that ran it ended first, the call
+; panicked, or the node's answer was lost: the outcome is unknown (look at the
+; chain). In the last two cases it is the spend's first answer too. The same id
+; with another request, or another method, answers `request-id-reused`. A
+; failed id stays failed: a retry takes a new id. An outcome is kept at least
+; ten minutes after its spend ended; an id reused later than that may spend
+; again.
 ;
 ; Codes these methods add in the `unavailable` arm: "spend-refused" (the
 ; wallet does not hold enough spendable funds: a note a pending spend
@@ -1133,9 +1135,10 @@ blockchain.submit_signed_transaction_response = {
 
 ; What became of a spend: `unknown` with no record (never made, or evicted
 ; ten minutes after it ended), `running`, `interrupted` (the process that ran
-; it ended first: the outcome is unknown, look at the chain), `failed` with
-; nothing spent, the method's own answer (`submitted`, `withdrawn`,
-; `declared`), or `included` once a processed block carried its transaction.
+; it ended first, the call panicked, or the node's answer was lost: the outcome
+; is unknown, look at the chain), `failed` with nothing spent, the method's own
+; answer (`submitted`, `withdrawn`, `declared`), or `included` once a processed
+; block carried its transaction.
 blockchain.spend_status_request = {
   request_id: blockchain.request_id,
 }

@@ -9,7 +9,7 @@
 import std/[os, posix, strutils, sysrand, times, typedthreads]
 import unittest2
 import generated/blockchain_module_types
-import support/[fakeinvocation, lbtest, spending]
+import support/[fakeinvocation, lbtest, spendfile, spending]
 
 let module = loadModule(buildModule())
 armReportStub()
@@ -201,13 +201,14 @@ suite "T7 threads":
     check report.counter("jobs_made") == report.counter("jobs_freed")
     check report.counter("abandoned") <= 1 # the watchdog's tick, if one was in flight
 
-  test "[G4] a spend whose job panics is answered and recorded, and destroy returns":
+  test "[G4] a spend whose job panics is recorded interrupted, and destroy returns":
     let dir = module.devnetStateDir("threads-panic-long")
     writeFile(dir / "lcn-test-hooks", "panic_job=long\n")
     var inst = module.start(dir, testConfig()).expect("a start")
     let id = urandom(16)
-    # Two: the long worker is one, and takes the second after the first's panic.
-    for i, req in [id, urandom(16)]:
+    # The long worker is one, and takes the second after the first's panic. The
+    # third is the first again: its recorded answer, with no call made.
+    for i, req in [id, urandom(16), id]:
       let fi = prepareFake(
         20 + i,
         "blend_withdraw",
@@ -222,10 +223,17 @@ suite "T7 threads":
       if r.isOk:
         check r.get.kind == BlockchainBlendWithdrawResponseKind.Unavailable
         if r.get.kind == BlockchainBlendWithdrawResponseKind.Unavailable:
-          check r.get.arm_Unavailable.code == "library-error"
+          # A panic may come after the post: never `failed`, "nothing was spent".
+          check r.get.arm_Unavailable.code == "request-interrupted"
       clearFake(fi)
-    check inst.statusKind(id) == BlockchainSpendStatusResponseKind.Failed
+    check inst.statusKind(id) == BlockchainSpendStatusResponseKind.Interrupted
     discard inst.stop()
+    check spendReport(dir).callTimes("blend_withdraw").len == 2
+    let loaded = load(dir).expect("the records")
+    check loaded[1] == 0 # written as interrupted, none left `running`
+    check loaded[0].records.len == 2
+    for r in loaded[0].records:
+      check r.state == ssInterrupted
     let report = readReport(dir)
     echo "glue: ", report
     check report.counter("jobs_made") == report.counter("jobs_freed")
