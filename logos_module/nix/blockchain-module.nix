@@ -429,7 +429,11 @@ let
           pname = "blockchain-module-${suite}-orc";
           version = "0.1.0";
           inherit src;
-          nativeBuildInputs = lib.optionals pkgs.stdenv.isLinux [ pkgs.binutils ];
+          # On macOS test_lifecycle's systemDigest runs the system's `shasum`, which is perl's;
+          # a Nix build there has no /usr/bin on its PATH.
+          nativeBuildInputs =
+            lib.optionals pkgs.stdenv.isLinux [ pkgs.binutils ]
+            ++ lib.optionals pkgs.stdenv.isDarwin [ pkgs.perl ];
           buildPhase = ''
             runHook preBuild
             ${env}
