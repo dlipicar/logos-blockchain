@@ -39,7 +39,7 @@ lb-utils = { workspace = true }
 lb-version = { workspace = true }
 lb-wallet-service = { workspace = true }
 libc = "0.2"
-logos-sdk = { git = "https://github.com/logos-co/logos-sdk-rust.git", rev = "09c315293aa2624ddb0eedbcdd898627f0aea271" }
+logos-sdk = { git = "https://github.com/logos-co/logos-sdk-rust.git", rev = "3e10bbaa19e8d82def2f1690e0ab02929846467a" }
 multiaddr = { workspace = true }
 overwatch = { workspace = true }
 serde_json = { workspace = true }

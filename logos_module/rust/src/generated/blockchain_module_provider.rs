@@ -716,7 +716,7 @@ unsafe fn c_in_logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t(f__: &mut
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_Pow_claimable_rewards_response_AR_Ok_t>() };
     loop { match f__.pc {
         0 => { f__.entries.push((sdk__::cbor::Value::text("claimable_tickets"), sdk__::cbor::Value::Uint(s__.claimable_tickets))); f__.pc = 1; }
-        1 => { let n__ = sdk__::arena::counted(s__.slots_until_expiry, s__.slots_until_expiry_count)?; let mut out__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.slots_until_expiry.add(i__) }; out__.push(sdk__::cbor::Value::Uint(el__)); } f__.entries.push((sdk__::cbor::Value::text("slots_until_expiry"), sdk__::cbor::Value::Array(out__))); f__.pc = 2; }
+        1 => { let n__ = sdk__::arena::counted(s__.slots_until_expiry, s__.slots_until_expiry_count)?; let mut out__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.slots_until_expiry.add(i__) }; out__.push(sdk__::cbor::Value::Uint(el__)); } f__.entries.push((sdk__::cbor::Value::text("slots_until_expiry"), out__.finish())); f__.pc = 2; }
         2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
         _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
     } }
@@ -1307,7 +1307,7 @@ unsafe fn c_in_logos_blockchain_Blend_declaration_t(f__: &mut sdk__::convert::In
         1 => { f__.entries.push((sdk__::cbor::Value::text("first_epoch_in_snapshot"), sdk__::cbor::Value::Uint(u64::from(s__.first_epoch_in_snapshot)))); f__.pc = 2; }
         2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, (&raw const s__.id).cast(), f__.depth + 1))); }
         3 => { f__.entries.push((sdk__::cbor::Value::text("id"), inc__.take().unwrap())); f__.pc = 4; }
-        4 => { let n__ = sdk__::arena::counted(s__.locators, s__.locators_count)?; let mut out__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.locators.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("locators"), sdk__::cbor::Value::Array(out__))); f__.pc = 5; }
+        4 => { let n__ = sdk__::arena::counted(s__.locators, s__.locators_count)?; let mut out__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.locators.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("locators"), out__.finish())); f__.pc = 5; }
         5 => { f__.pc = 6; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, (&raw const s__.locked_note_id).cast(), f__.depth + 1))); }
         6 => { f__.entries.push((sdk__::cbor::Value::text("locked_note_id"), inc__.take().unwrap())); f__.pc = 7; }
         7 => { f__.pc = 8; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, (&raw const s__.provider_id).cast(), f__.depth + 1))); }
@@ -1414,7 +1414,7 @@ unsafe fn c_in_logos_blockchain_Blend_participation_t(f__: &mut sdk__::convert::
     loop { match f__.pc {
         0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, (&raw const s__.declaration_id).cast(), f__.depth + 1))); }
         1 => { f__.entries.push((sdk__::cbor::Value::text("declaration_id"), inc__.take().unwrap())); f__.pc = 2; }
-        2 => { let n__ = sdk__::arena::counted(s__.locators, s__.locators_count)?; let mut out__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.locators.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("locators"), sdk__::cbor::Value::Array(out__))); f__.pc = 3; }
+        2 => { let n__ = sdk__::arena::counted(s__.locators, s__.locators_count)?; let mut out__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.locators.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("locators"), out__.finish())); f__.pc = 3; }
         3 => { f__.pc = 4; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, (&raw const s__.provider_id).cast(), f__.depth + 1))); }
         4 => { f__.entries.push((sdk__::cbor::Value::text("provider_id"), inc__.take().unwrap())); f__.pc = 5; }
         5 => { f__.entries.push((sdk__::cbor::Value::text("service_type"), unsafe { sdk__::arena::in_text(s__.service_type)? })); f__.pc = 6; }
@@ -2887,7 +2887,7 @@ unsafe fn c_in_logos_blockchain_Sdp_declare_op_t(f__: &mut sdk__::convert::InFra
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_Sdp_declare_op_t>() };
     loop { match f__.pc {
         0 => { f__.entries.push((sdk__::cbor::Value::text("kind"), unsafe { sdk__::arena::in_text(s__.kind)? })); f__.pc = 1; }
-        1 => { let n__ = sdk__::arena::counted(s__.locators, s__.locators_count)?; let mut out__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.locators.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("locators"), sdk__::cbor::Value::Array(out__))); f__.pc = 2; }
+        1 => { let n__ = sdk__::arena::counted(s__.locators, s__.locators_count)?; let mut out__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.locators.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("locators"), out__.finish())); f__.pc = 2; }
         2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, (&raw const s__.provider_id).cast(), f__.depth + 1))); }
         3 => { f__.entries.push((sdk__::cbor::Value::text("provider_id"), inc__.take().unwrap())); f__.pc = 4; }
         4 => { f__.pc = 5; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, (&raw const s__.service_note_id).cast(), f__.depth + 1))); }
@@ -3519,7 +3519,7 @@ unsafe fn c_in_logos_blockchain_Blend_core_info_t(f__: &mut sdk__::convert::InFr
     loop { match f__.pc {
         0 => { let n__ = sdk__::arena::counted(s__.current_epoch_peers, s__.current_epoch_peers_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("current_epoch_peers"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 2; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Blend_peer_t, s__.current_epoch_peers.cast(), f__.depth + 2))); } }
         1 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.current_epoch_peers_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_Blend_peer_t, unsafe { s__.current_epoch_peers.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("current_epoch_peers"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 2; }
-        2 => { if !s__.has_old_epoch_peers { f__.pc = 3; continue; } let n__ = sdk__::arena::counted(s__.old_epoch_peers, s__.old_epoch_peers_count)?; let mut out__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.old_epoch_peers.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("old_epoch_peers"), sdk__::cbor::Value::Array(out__))); f__.pc = 3; }
+        2 => { if !s__.has_old_epoch_peers { f__.pc = 3; continue; } let n__ = sdk__::arena::counted(s__.old_epoch_peers, s__.old_epoch_peers_count)?; let mut out__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.old_epoch_peers.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("old_epoch_peers"), out__.finish())); f__.pc = 3; }
         _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
     } }
 }
@@ -5762,10 +5762,10 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_2__: *mut t__::C::logos_blockchain_Add_placed_key_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Add_placed_key_response_t>() };
                 if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("key_type"), v__));
-                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.push((sdk__::cbor::Value::text("title"), unsafe { sdk__::arena::in_text(val__)? }));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.entry("key_type", v__);
+                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.entry("title", unsafe { sdk__::arena::in_text(val__)? });
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -5800,10 +5800,10 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_3__: *mut t__::C::logos_blockchain_Balance_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_Balance_response_t>() };
                 if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("address"), v__));
-                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("address", v__);
+                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -5873,11 +5873,11 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_4__: *mut t__::C::logos_blockchain_Blend_join_as_core_node_response_t = unsafe { *params[4].cast::<*mut t__::C::logos_blockchain_Blend_join_as_core_node_response_t>() };
                 if out_4__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: t__::C::logos_tstr_size_1_512_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_512_t>() }; entries__.push((sdk__::cbor::Value::text("locator"), unsafe { sdk__::arena::in_text(val__)? }));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[3].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("service_note_id"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(3);
+                    let val__: t__::C::logos_tstr_size_1_512_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_512_t>() }; entries__.entry("locator", unsafe { sdk__::arena::in_text(val__)? });
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[3].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, ptr__.cast(), 1))? }; entries__.entry("service_note_id", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6017,9 +6017,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Blend_withdraw_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Blend_withdraw_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6054,9 +6054,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Block_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Block_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("header_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("header_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6091,9 +6091,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Block_events_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Block_events_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("header_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("header_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6128,10 +6128,10 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_2__: *mut t__::C::logos_blockchain_Blocks_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Blocks_response_t>() };
                 if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("from_slot"), sdk__::cbor::Value::Uint(val__)));
-                    let val__: u64 = unsafe { *params[1].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("to_slot"), sdk__::cbor::Value::Uint(val__)));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("from_slot", sdk__::cbor::Value::Uint(val__));
+                    let val__: u64 = unsafe { *params[1].cast::<u64>() }; entries__.entry("to_slot", sdk__::cbor::Value::Uint(val__));
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6166,14 +6166,14 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_8__: *mut t__::C::logos_blockchain_Channel_deposit_response_t = unsafe { *params[8].cast::<*mut t__::C::logos_blockchain_Channel_deposit_response_t>() };
                 if out_8__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("amount"), sdk__::cbor::Value::Uint(val__)));
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("channel_id"), v__));
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("funding_public_key"), v__));
-                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[3].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[4].cast::<usize>() }; entries__.push((sdk__::cbor::Value::text("metadata"), unsafe { sdk__::arena::in_bytes(bp__, bl__)? }));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(6);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("amount", sdk__::cbor::Value::Uint(val__));
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("funding_public_key", v__);
+                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[3].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[4].cast::<usize>() }; entries__.entry("metadata", unsafe { sdk__::arena::in_bytes(bp__, bl__)? });
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6208,16 +6208,16 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_12__: *mut t__::C::logos_blockchain_Channel_deposit_with_notes_response_t = unsafe { *params[12].cast::<*mut t__::C::logos_blockchain_Channel_deposit_with_notes_response_t>() };
                 if out_12__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("change_public_key"), v__));
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("channel_id"), v__));
-                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("funding_public_keys"), sdk__::cbor::Value::Array(xs__)));
-                    let lp__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("input_note_ids"), sdk__::cbor::Value::Array(xs__)));
-                    let val__: u64 = unsafe { *params[6].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("max_tx_fee"), sdk__::cbor::Value::Uint(val__)));
-                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.push((sdk__::cbor::Value::text("metadata"), unsafe { sdk__::arena::in_bytes(bp__, bl__)? }));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[10].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[11].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(8);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("change_public_key", v__);
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("funding_public_keys", xs__.finish());
+                    let lp__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("input_note_ids", xs__.finish());
+                    let val__: u64 = unsafe { *params[6].cast::<u64>() }; entries__.entry("max_tx_fee", sdk__::cbor::Value::Uint(val__));
+                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.entry("metadata", unsafe { sdk__::arena::in_bytes(bp__, bl__)? });
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[10].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[11].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6252,9 +6252,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Channel_state_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Channel_state_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("channel_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6289,9 +6289,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_2__: *mut t__::C::logos_blockchain_Claimable_vouchers_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Claimable_vouchers_response_t>() };
                 if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6431,10 +6431,10 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_2__: *mut t__::C::logos_blockchain_Generate_key_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Generate_key_response_t>() };
                 if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("key_type"), v__));
-                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.push((sdk__::cbor::Value::text("title"), unsafe { sdk__::arena::in_text(val__)? }));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.entry("key_type", v__);
+                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.entry("title", unsafe { sdk__::arena::in_text(val__)? });
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6504,9 +6504,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_2__: *mut t__::C::logos_blockchain_Leader_aged_notes_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Leader_aged_notes_response_t>() };
                 if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6541,9 +6541,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Leader_claim_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Leader_claim_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6718,10 +6718,10 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_3__: *mut t__::C::logos_blockchain_Pow_claim_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_Pow_claim_response_t>() };
                 if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("claim_address"), v__)); }
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("claim_address", v__); }
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6896,9 +6896,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Spend_status_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Spend_status_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -6933,9 +6933,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Submit_signed_transaction_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Submit_signed_transaction_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Transaction_data_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Transaction_data_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Transaction_data_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("transaction"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Transaction_data_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Transaction_data_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Transaction_data_t, ptr__.cast(), 1))? }; entries__.entry("transaction", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7005,9 +7005,9 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_1__: *mut t__::C::logos_blockchain_Transaction_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Transaction_response_t>() };
                 if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("hash"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("hash", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7042,14 +7042,14 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_8__: *mut t__::C::logos_blockchain_Transfer_funds_response_t = unsafe { *params[8].cast::<*mut t__::C::logos_blockchain_Transfer_funds_response_t>() };
                 if out_8__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("amount"), sdk__::cbor::Value::Uint(val__)));
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("change_public_key"), v__));
-                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("funding_public_keys"), sdk__::cbor::Value::Array(xs__)));
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("recipient_public_key"), v__));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(6);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("amount", sdk__::cbor::Value::Uint(val__));
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("change_public_key", v__);
+                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("funding_public_keys", xs__.finish());
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("recipient_public_key", v__);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7084,14 +7084,14 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_10__: *mut t__::C::logos_blockchain_Wallet_fund_tx_response_t = unsafe { *params[10].cast::<*mut t__::C::logos_blockchain_Wallet_fund_tx_response_t>() };
                 if out_10__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("change_public_key"), v__));
-                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[2].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("funding_public_keys"), sdk__::cbor::Value::Array(xs__)));
-                    let val__: u64 = unsafe { *params[3].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("max_tx_fee"), sdk__::cbor::Value::Uint(val__)));
-                    let lp__: *const t__::C::logos_blockchain_Op_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Op_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Op_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("ops"), sdk__::cbor::Value::Array(xs__)));
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[7].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("priority_fee_percent"), sdk__::cbor::Value::Uint(val__))); }
-                    let pres__ = unsafe { *params[8].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(6);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("change_public_key", v__);
+                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[2].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("funding_public_keys", xs__.finish());
+                    let val__: u64 = unsafe { *params[3].cast::<u64>() }; entries__.entry("max_tx_fee", sdk__::cbor::Value::Uint(val__));
+                    let lp__: *const t__::C::logos_blockchain_Op_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Op_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Op_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("ops", xs__.finish());
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[7].cast::<u64>() }; entries__.entry("priority_fee_percent", sdk__::cbor::Value::Uint(val__)); }
+                    let pres__ = unsafe { *params[8].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7126,10 +7126,10 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_3__: *mut t__::C::logos_blockchain_Wallet_notes_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_Wallet_notes_response_t>() };
                 if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("address"), v__));
-                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("address", v__);
+                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7507,10 +7507,10 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_2__: *mut t__::C::logos_blockchain_Add_placed_key_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Add_placed_key_response_t>() };
                 if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("key_type"), v__));
-                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.push((sdk__::cbor::Value::text("title"), unsafe { sdk__::arena::in_text(val__)? }));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.entry("key_type", v__);
+                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.entry("title", unsafe { sdk__::arena::in_text(val__)? });
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7523,6 +7523,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_2_addr__ = out_2__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::add_placed_key(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7541,6 +7542,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_2_addr__ as *mut t__::C::logos_blockchain_Add_placed_key_response_t) = loc_2__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7550,10 +7552,10 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_3__: *mut t__::C::logos_blockchain_Balance_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_Balance_response_t>() };
                 if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("address"), v__));
-                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("address", v__);
+                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7566,6 +7568,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_3_addr__ = out_3__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::balance(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7584,6 +7587,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_3_addr__ as *mut t__::C::logos_blockchain_Balance_response_t) = loc_3__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7606,6 +7610,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::blend_info(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7624,6 +7629,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Blend_info_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7633,11 +7639,11 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_4__: *mut t__::C::logos_blockchain_Blend_join_as_core_node_response_t = unsafe { *params[4].cast::<*mut t__::C::logos_blockchain_Blend_join_as_core_node_response_t>() };
                 if out_4__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: t__::C::logos_tstr_size_1_512_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_512_t>() }; entries__.push((sdk__::cbor::Value::text("locator"), unsafe { sdk__::arena::in_text(val__)? }));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[3].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("service_note_id"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(3);
+                    let val__: t__::C::logos_tstr_size_1_512_t = unsafe { *params[0].cast::<t__::C::logos_tstr_size_1_512_t>() }; entries__.entry("locator", unsafe { sdk__::arena::in_text(val__)? });
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[3].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, ptr__.cast(), 1))? }; entries__.entry("service_note_id", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7650,6 +7656,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_4_addr__ = out_4__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::blend_join_as_core_node(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7668,6 +7675,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_4_addr__ as *mut t__::C::logos_blockchain_Blend_join_as_core_node_response_t) = loc_4__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7690,6 +7698,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::blend_requirements(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7708,6 +7717,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Blend_requirements_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7730,6 +7740,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::blend_rewards(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7748,6 +7759,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Blend_rewards_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7770,6 +7782,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::blend_status(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7788,6 +7801,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Blend_status_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7797,9 +7811,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Blend_withdraw_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Blend_withdraw_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7812,6 +7826,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::blend_withdraw(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7830,6 +7845,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Blend_withdraw_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7839,9 +7855,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Block_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Block_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("header_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("header_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7854,6 +7870,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::block(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7872,6 +7889,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Block_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7881,9 +7899,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Block_events_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Block_events_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("header_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("header_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7896,6 +7914,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::block_events(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7914,6 +7933,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Block_events_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7923,10 +7943,10 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_2__: *mut t__::C::logos_blockchain_Blocks_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Blocks_response_t>() };
                 if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("from_slot"), sdk__::cbor::Value::Uint(val__)));
-                    let val__: u64 = unsafe { *params[1].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("to_slot"), sdk__::cbor::Value::Uint(val__)));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("from_slot", sdk__::cbor::Value::Uint(val__));
+                    let val__: u64 = unsafe { *params[1].cast::<u64>() }; entries__.entry("to_slot", sdk__::cbor::Value::Uint(val__));
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7939,6 +7959,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_2_addr__ = out_2__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::blocks(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7957,6 +7978,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_2_addr__ as *mut t__::C::logos_blockchain_Blocks_response_t) = loc_2__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -7966,14 +7988,14 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_8__: *mut t__::C::logos_blockchain_Channel_deposit_response_t = unsafe { *params[8].cast::<*mut t__::C::logos_blockchain_Channel_deposit_response_t>() };
                 if out_8__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("amount"), sdk__::cbor::Value::Uint(val__)));
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("channel_id"), v__));
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("funding_public_key"), v__));
-                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[3].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[4].cast::<usize>() }; entries__.push((sdk__::cbor::Value::text("metadata"), unsafe { sdk__::arena::in_bytes(bp__, bl__)? }));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(6);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("amount", sdk__::cbor::Value::Uint(val__));
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("funding_public_key", v__);
+                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[3].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[4].cast::<usize>() }; entries__.entry("metadata", unsafe { sdk__::arena::in_bytes(bp__, bl__)? });
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -7986,6 +8008,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_8_addr__ = out_8__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::channel_deposit(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8004,6 +8027,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_8_addr__ as *mut t__::C::logos_blockchain_Channel_deposit_response_t) = loc_8__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8013,16 +8037,16 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_12__: *mut t__::C::logos_blockchain_Channel_deposit_with_notes_response_t = unsafe { *params[12].cast::<*mut t__::C::logos_blockchain_Channel_deposit_with_notes_response_t>() };
                 if out_12__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("change_public_key"), v__));
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("channel_id"), v__));
-                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("funding_public_keys"), sdk__::cbor::Value::Array(xs__)));
-                    let lp__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("input_note_ids"), sdk__::cbor::Value::Array(xs__)));
-                    let val__: u64 = unsafe { *params[6].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("max_tx_fee"), sdk__::cbor::Value::Uint(val__)));
-                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.push((sdk__::cbor::Value::text("metadata"), unsafe { sdk__::arena::in_bytes(bp__, bl__)? }));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[10].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[11].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(8);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("change_public_key", v__);
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("funding_public_keys", xs__.finish());
+                    let lp__: *const t__::C::logos_blockchain_Note_id_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Note_id_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Note_id_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("input_note_ids", xs__.finish());
+                    let val__: u64 = unsafe { *params[6].cast::<u64>() }; entries__.entry("max_tx_fee", sdk__::cbor::Value::Uint(val__));
+                    let bp__: t__::C::logos_bstr_size_0_1024_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_1024_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.entry("metadata", unsafe { sdk__::arena::in_bytes(bp__, bl__)? });
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[10].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[11].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8035,6 +8059,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_12_addr__ = out_12__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::channel_deposit_with_notes(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8053,6 +8078,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_12_addr__ as *mut t__::C::logos_blockchain_Channel_deposit_with_notes_response_t) = loc_12__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8062,9 +8088,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Channel_state_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Channel_state_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("channel_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8077,6 +8103,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::channel_state(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8095,6 +8122,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Channel_state_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8104,9 +8132,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_2__: *mut t__::C::logos_blockchain_Claimable_vouchers_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Claimable_vouchers_response_t>() };
                 if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8119,6 +8147,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_2_addr__ = out_2__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::claimable_vouchers(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8137,6 +8166,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_2_addr__ as *mut t__::C::logos_blockchain_Claimable_vouchers_response_t) = loc_2__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8159,6 +8189,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::cryptarchia_info(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8177,6 +8208,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Cryptarchia_info_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8199,6 +8231,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::deployment_info(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8217,6 +8250,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Deployment_info_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8239,6 +8273,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::fork_digest(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8257,6 +8292,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Fork_digest_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8266,10 +8302,10 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_2__: *mut t__::C::logos_blockchain_Generate_key_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Generate_key_response_t>() };
                 if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("key_type"), v__));
-                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.push((sdk__::cbor::Value::text("title"), unsafe { sdk__::arena::in_text(val__)? }));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_type_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_type_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_type_t, ptr__.cast(), 1))? }; entries__.entry("key_type", v__);
+                    let val__: t__::C::logos_blockchain_Key_title_t = unsafe { *params[1].cast::<t__::C::logos_blockchain_Key_title_t>() }; entries__.entry("title", unsafe { sdk__::arena::in_text(val__)? });
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8282,6 +8318,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_2_addr__ = out_2__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::generate_key(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8300,6 +8337,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_2_addr__ as *mut t__::C::logos_blockchain_Generate_key_response_t) = loc_2__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8322,6 +8360,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::known_addresses(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8340,6 +8379,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Known_addresses_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8349,9 +8389,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_2__: *mut t__::C::logos_blockchain_Leader_aged_notes_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_Leader_aged_notes_response_t>() };
                 if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8364,6 +8404,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_2_addr__ = out_2__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::leader_aged_notes(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8382,6 +8423,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_2_addr__ as *mut t__::C::logos_blockchain_Leader_aged_notes_response_t) = loc_2__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8391,9 +8433,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Leader_claim_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Leader_claim_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8406,6 +8448,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::leader_claim(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8424,6 +8467,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Leader_claim_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8446,6 +8490,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::network_info(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8464,6 +8509,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Network_info_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8486,6 +8532,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::node_info(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8504,6 +8551,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Node_info_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8526,6 +8574,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::open_metrics(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8544,6 +8593,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Open_metrics_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8566,6 +8616,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::participation_data(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8584,6 +8635,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Participation_data_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8593,10 +8645,10 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_3__: *mut t__::C::logos_blockchain_Pow_claim_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_Pow_claim_response_t>() };
                 if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("claim_address"), v__)); }
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("claim_address", v__); }
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8609,6 +8661,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_3_addr__ = out_3__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::pow_claim(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8627,6 +8680,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_3_addr__ as *mut t__::C::logos_blockchain_Pow_claim_response_t) = loc_3__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8649,6 +8703,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::pow_claimable_rewards(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8667,6 +8722,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Pow_claimable_rewards_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8689,6 +8745,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::pow_start_mining(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8707,6 +8764,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Pow_start_mining_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8729,6 +8787,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::pow_status(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8747,6 +8806,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Pow_status_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8769,6 +8829,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::pow_stop_mining(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8787,6 +8848,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Pow_stop_mining_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8796,9 +8858,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Spend_status_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Spend_status_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8811,6 +8873,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::spend_status(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8829,6 +8892,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Spend_status_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8838,9 +8902,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Submit_signed_transaction_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Submit_signed_transaction_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Transaction_data_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Transaction_data_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Transaction_data_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("transaction"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Transaction_data_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Transaction_data_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Transaction_data_t, ptr__.cast(), 1))? }; entries__.entry("transaction", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8853,6 +8917,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::submit_signed_transaction(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8871,6 +8936,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Submit_signed_transaction_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8893,6 +8959,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::time_info(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8911,6 +8978,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_Time_info_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8920,9 +8988,9 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_1__: *mut t__::C::logos_blockchain_Transaction_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_Transaction_response_t>() };
                 if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("hash"), v__));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Hash_t, ptr__.cast(), 1))? }; entries__.entry("hash", v__);
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8935,6 +9003,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_1_addr__ = out_1__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::transaction(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8953,6 +9022,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_Transaction_response_t) = loc_1__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -8962,14 +9032,14 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_8__: *mut t__::C::logos_blockchain_Transfer_funds_response_t = unsafe { *params[8].cast::<*mut t__::C::logos_blockchain_Transfer_funds_response_t>() };
                 if out_8__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("amount"), sdk__::cbor::Value::Uint(val__)));
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("change_public_key"), v__));
-                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("funding_public_keys"), sdk__::cbor::Value::Array(xs__)));
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("recipient_public_key"), v__));
-                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("request_id"), v__));
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(6);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("amount", sdk__::cbor::Value::Uint(val__));
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("change_public_key", v__);
+                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[3].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("funding_public_keys", xs__.finish());
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("recipient_public_key", v__);
+                    let ptr__: *const t__::C::logos_blockchain_Request_id_t = unsafe { *params[5].cast::<*const t__::C::logos_blockchain_Request_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Request_id_t, ptr__.cast(), 1))? }; entries__.entry("request_id", v__);
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[7].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -8982,6 +9052,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_8_addr__ = out_8__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::transfer_funds(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -9000,6 +9071,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_8_addr__ as *mut t__::C::logos_blockchain_Transfer_funds_response_t) = loc_8__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -9009,14 +9081,14 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_10__: *mut t__::C::logos_blockchain_Wallet_fund_tx_response_t = unsafe { *params[10].cast::<*mut t__::C::logos_blockchain_Wallet_fund_tx_response_t>() };
                 if out_10__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("change_public_key"), v__));
-                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[2].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("funding_public_keys"), sdk__::cbor::Value::Array(xs__)));
-                    let val__: u64 = unsafe { *params[3].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("max_tx_fee"), sdk__::cbor::Value::Uint(val__)));
-                    let lp__: *const t__::C::logos_blockchain_Op_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Op_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Op_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.push((sdk__::cbor::Value::text("ops"), sdk__::cbor::Value::Array(xs__)));
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[7].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("priority_fee_percent"), sdk__::cbor::Value::Uint(val__))); }
-                    let pres__ = unsafe { *params[8].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(6);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("change_public_key", v__);
+                    let lp__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_Key_t>() }; let lc__: usize = unsafe { *params[2].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("funding_public_keys", xs__.finish());
+                    let val__: u64 = unsafe { *params[3].cast::<u64>() }; entries__.entry("max_tx_fee", sdk__::cbor::Value::Uint(val__));
+                    let lp__: *const t__::C::logos_blockchain_Op_t = unsafe { *params[4].cast::<*const t__::C::logos_blockchain_Op_t>() }; let lc__: usize = unsafe { *params[5].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Op_t, lp__.add(i__).cast(), 2))? }; xs__.push(v__); } entries__.entry("ops", xs__.finish());
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[7].cast::<u64>() }; entries__.entry("priority_fee_percent", sdk__::cbor::Value::Uint(val__)); }
+                    let pres__ = unsafe { *params[8].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[9].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -9029,6 +9101,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_10_addr__ = out_10__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::wallet_fund_tx(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -9047,6 +9120,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_10_addr__ as *mut t__::C::logos_blockchain_Wallet_fund_tx_response_t) = loc_10__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -9056,10 +9130,10 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_3__: *mut t__::C::logos_blockchain_Wallet_notes_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_Wallet_notes_response_t>() };
                 if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("address"), v__));
-                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.push((sdk__::cbor::Value::text("tip"), v__)); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let ptr__: *const t__::C::logos_blockchain_Key_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_Key_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Key_t, ptr__.cast(), 1))? }; entries__.entry("address", v__);
+                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_Header_id_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_Header_id_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_Header_id_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -9072,6 +9146,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_3_addr__ = out_3__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::wallet_notes(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -9090,6 +9165,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_3_addr__ as *mut t__::C::logos_blockchain_Wallet_notes_response_t) = loc_3__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -9112,6 +9188,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::collect_metrics(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -9130,6 +9207,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_lcn_NS_metrics_source_Collect_metrics_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -9152,6 +9230,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::collect_open_metrics_text(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -9170,6 +9249,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_lcn_NS_metrics_source_Collect_open_metrics_text_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
