@@ -280,6 +280,24 @@ let
           RUSTFLAGS = cdylibRustflags;
           passthru.tests = checks;
           buildPhaseCargoCommand = ''
+            # 0. The crate's logos-sdk is the flake's logos-sdk-rust. Cargo.toml names it by git
+            #    rev apart from the flake input (Cargo.lock follows Cargo.toml under --locked), and
+            #    the bindings checked below are rendered by the input's logos-sdk-gen.
+            ${
+              if logosSdkRust ? rev then
+                ''
+                  grep -qF 'logos-sdk = { git = "https://github.com/logos-co/logos-sdk-rust.git", rev = "${logosSdkRust.rev}" }' \
+                    logos_module/rust/Cargo.toml || {
+                    echo "logos_module/rust/Cargo.toml: logos-sdk is not at the flake's logos-sdk-rust ${logosSdkRust.rev}" >&2
+                    exit 1
+                  }
+                ''
+              else
+                ''
+                  echo "logos-sdk-rust has no rev (a dirty checkout): the crate's rev is not checked against it" >&2
+                ''
+            }
+
             # 1. Verify committed Rust bindings match lcn-common describe + logos-sdk-gen render.
             gen_check="$TMPDIR/gen-check"
             mkdir -p "$gen_check"
