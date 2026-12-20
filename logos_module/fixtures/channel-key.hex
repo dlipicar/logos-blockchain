@@ -1,0 +1,5 @@
+# The channel key T19 accredits (tests/test_channels.nim): the Ed25519 public
+# key of RFC 8032 §7.1, TEST 1. A published test vector, so no secret of
+# anyone's; the suite never signs with it (a new channel's configuration
+# needs no signature, its later changes do).
+d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a

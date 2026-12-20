@@ -1,0 +1,4 @@
+# Local test binaries and scratch build output.
+/build/
+/tests/test_*
+!/tests/test_*.nim

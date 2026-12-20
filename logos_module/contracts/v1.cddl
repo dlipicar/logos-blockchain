@@ -1,0 +1,78 @@
+; -- metadata --
+_module = "blockchain_module"
+
+; The blockchain module's contract, v1 (logos-core-nim's
+; tier5-plans/stepN-3-plan.md §3.2; DECISIONS G424). A Logos blockchain node
+; run as a Logos Core module: what a node needs to see of it. The rest of the
+; library's surface (wallet, keys, channels, PoW, blend, SDP) comes in a
+; contract that extends this one.
+
+blockchain.header_id = bstr .size 32
+blockchain.code = tstr .size (1..64)
+blockchain.reason = tstr .size (0..512)
+
+; Each node method's second arm, `status: "unavailable"`, is every expected
+; unavailable outcome of it (RUNTIME l.614). `code` is open: v1 sends
+; "node-stopped" (the inner node ended by itself and the module has reported
+; its failure, RUNTIME l.3654), "library-error" (a call the library refused)
+; and "busy" (the module's job table is full). A consumer treats any other
+; code as unavailable too, so later versions may send new codes without
+; changing a declaration. `reason` is the module's own short text, never the
+; library's. The arm is written out in each response, since a response's arms
+; are maps (COMMITMENT §3.1 step 5).
+
+blockchain.node_info_request = {}
+
+blockchain.node_info_response = {
+  status: "ok",
+  version: tstr .size (1..64),
+  commit: tstr .size (0..64),
+  chain_id: tstr .size (1..256),
+  peer_id: tstr .size (1..128),
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.cryptarchia_info_request = {}
+
+blockchain.cryptarchia_info_response = {
+  status: "ok",
+  ; "other" stands for any state the library adds, and for its NotStarted.
+  mode: "bootstrapping" / "online" / "other",
+  tip: blockchain.header_id,
+  lib: blockchain.header_id,
+  slot: uint64,
+  height: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+blockchain.network_info_request = {}
+
+blockchain.network_info_response = {
+  status: "ok",
+  peers: uint32,
+  connections: uint32,
+  pending_connections: uint32,
+  discovered_peers: uint32,
+} / {
+  status: "unavailable",
+  code: blockchain.code,
+  reason: blockchain.reason,
+}
+
+; One per block the node processed, in the library's order.
+blockchain.chain_progress_event = {
+  header_id: blockchain.header_id,
+  parent_id: blockchain.header_id,
+  slot: uint64,
+  transactions: uint32,
+  tip: blockchain.header_id,
+  tip_slot: uint64,
+  lib: blockchain.header_id,
+  lib_slot: uint64,
+}

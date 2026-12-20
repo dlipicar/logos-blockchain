@@ -1,0 +1,48 @@
+# TYPE consensus_block_transactions_total_total counter
+consensus_block_transactions_total_total{otel_scope_name="logos-blockchain-node"} 0
+# TYPE consensus_blocks_imported_total_total counter
+consensus_blocks_imported_total_total{otel_scope_name="logos-blockchain-node"} 32
+# TYPE consensus_current_epoch gauge
+consensus_current_epoch{otel_scope_name="logos-blockchain-node"} 2848
+# TYPE consensus_current_slot gauge
+consensus_current_slot{otel_scope_name="logos-blockchain-node"} 17093139
+# TYPE consensus_finalized_height gauge
+consensus_finalized_height{otel_scope_name="logos-blockchain-node"} 2
+# TYPE consensus_forks_count gauge
+consensus_forks_count{otel_scope_name="logos-blockchain-node"} 1
+# TYPE consensus_proposals_created_total_total counter
+consensus_proposals_created_total_total{origin="local",otel_scope_name="logos-blockchain-node"} 32
+# TYPE consensus_tip_height gauge
+consensus_tip_height{otel_scope_name="logos-blockchain-node"} 32
+# TYPE kms_execute_requests_total_total counter
+kms_execute_requests_total_total{otel_scope_name="logos-blockchain-node"} 99
+# TYPE kms_public_key_requests_total_total counter
+kms_public_key_requests_total_total{otel_scope_name="logos-blockchain-node"} 3
+# TYPE mempool_transactions_pending gauge
+mempool_transactions_pending{otel_scope_name="logos-blockchain-node"} 0
+# TYPE mempool_transactions_removed_total_total counter
+mempool_transactions_removed_total_total{otel_scope_name="logos-blockchain-node"} 0
+# TYPE storage_request_duration_seconds histogram
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="0"} 0
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="5"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="10"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="25"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="50"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="75"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="100"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="250"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="500"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="750"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="1000"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="2500"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="5000"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="7500"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="10000"} 269
+storage_request_duration_seconds_bucket{otel_scope_name="logos-blockchain-node",le="+Inf"} 269
+storage_request_duration_seconds_sum{otel_scope_name="logos-blockchain-node"} 0.007999831999999998
+storage_request_duration_seconds_count{otel_scope_name="logos-blockchain-node"} 269
+# TYPE time_current_epoch gauge
+time_current_epoch{otel_scope_name="logos-blockchain-node"} 2848
+# TYPE time_current_slot gauge
+time_current_slot{otel_scope_name="logos-blockchain-node"} 17093139
+# EOF

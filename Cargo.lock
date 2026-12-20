@@ -5184,6 +5184,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "logos-blockchain-module"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "hex",
+ "libc",
+ "logos-blockchain-api-service",
+ "logos-blockchain-blend-proofs",
+ "logos-blockchain-blend-service",
+ "logos-blockchain-chain-broadcast-service",
+ "logos-blockchain-chain-leader-service",
+ "logos-blockchain-chain-service",
+ "logos-blockchain-core",
+ "logos-blockchain-cryptarchia-engine",
+ "logos-blockchain-groth16",
+ "logos-blockchain-http-api-common",
+ "logos-blockchain-key-management-system-keys",
+ "logos-blockchain-ledger",
+ "logos-blockchain-libp2p",
+ "logos-blockchain-network-service",
+ "logos-blockchain-node",
+ "logos-blockchain-pow-service",
+ "logos-blockchain-sdp-service",
+ "logos-blockchain-time-service",
+ "logos-blockchain-tracing-service",
+ "logos-blockchain-utils",
+ "logos-blockchain-version",
+ "logos-blockchain-wallet-service",
+ "logos-sdk",
+ "multiaddr",
+ "overwatch",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
 name = "logos-blockchain-network-service"
 version = "0.4.4"
 dependencies = [
@@ -5812,6 +5850,11 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
 ]
+
+[[package]]
+name = "logos-sdk"
+version = "0.2.0"
+source = "git+https://github.com/logos-co/logos-sdk-rust.git?rev=ef620a72f06394bb8e961db572b609a9fa9bfc70#ef620a72f06394bb8e961db572b609a9fa9bfc70"
 
 [[package]]
 name = "loki-api"

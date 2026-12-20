@@ -1,0 +1,50 @@
+[package]
+name = "logos-blockchain-module"
+version = "0.1.0"
+edition = "2024"
+license = "MIT or Apache-2.0"
+description = "Logos blockchain node packaged as a native Logos Core Rust SDK module."
+
+[lib]
+name = "logos_blockchain_module"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+test-hooks = []
+
+[dependencies]
+futures = { workspace = true }
+hex = { workspace = true, features = ["alloc"] }
+lb-api-service = { workspace = true }
+lb-blend-proofs = { workspace = true }
+lb-blend-service = { workspace = true }
+lb-chain-broadcast-service = { workspace = true }
+lb-chain-leader-service = { workspace = true }
+lb-chain-service = { workspace = true }
+lb-core = { workspace = true }
+lb-cryptarchia-engine = { workspace = true }
+lb-groth16 = { workspace = true }
+lb-http-api-common = { workspace = true }
+lb-key-management-system-keys = { workspace = true }
+lb-ledger = { workspace = true }
+lb-libp2p = { workspace = true }
+lb-network-service = { workspace = true }
+lb-node = { workspace = true }
+lb-pow-service = { workspace = true }
+lb-sdp-service = { workspace = true }
+lb-time-service = { workspace = true }
+lb-tracing-service = { workspace = true }
+lb-utils = { workspace = true }
+lb-version = { workspace = true }
+lb-wallet-service = { workspace = true }
+libc = "0.2"
+logos-sdk = { git = "https://github.com/logos-co/logos-sdk-rust.git", rev = "ef620a72f06394bb8e961db572b609a9fa9bfc70" }
+multiaddr = { workspace = true }
+overwatch = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+zeroize = { workspace = true }
+
+[lints]

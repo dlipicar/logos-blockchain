@@ -60,6 +60,7 @@ members = [
   "kms/operators",
   "ledger",
   "libp2p",
+  "logos_module/rust",
   "merkle/blake2btree",
   "merkle/dynamic-merkle",
   "merkle/tree",
