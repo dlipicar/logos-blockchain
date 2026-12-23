@@ -5854,7 +5854,7 @@ dependencies = [
 [[package]]
 name = "logos-sdk"
 version = "0.2.0"
-source = "git+https://github.com/logos-co/logos-sdk-rust.git?rev=ef620a72f06394bb8e961db572b609a9fa9bfc70#ef620a72f06394bb8e961db572b609a9fa9bfc70"
+source = "git+https://github.com/logos-co/logos-sdk-rust.git?rev=d6a5ced8c780c335382b6ce19bc101d23fa656e5#d6a5ced8c780c335382b6ce19bc101d23fa656e5"
 
 [[package]]
 name = "loki-api"

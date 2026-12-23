@@ -116,13 +116,48 @@
           };
           crateName = craneLib.crateNameFromCargoToml { inherit src; };
 
+          # Source `logos-sdk` directly from the `logos-sdk-rust` flake input so
+          # `--override-input logos-sdk-rust ...` builds against the overridden
+          # SDK without fetching from GitHub (the crate's rev is still checked
+          # against `logos-sdk-rust.rev` in `blockchain-module.nix`).
+          logosSdkGitOverride =
+            ps: drv:
+            if builtins.length ps == 1 && (builtins.head ps).name == "logos-sdk" then
+              let
+                p = builtins.head ps;
+                vendoredName = "${p.name}-${p.version}";
+              in
+              pkgs.runCommand "logos-sdk-from-flake-${p.version}"
+                {
+                  nativeBuildInputs = [
+                    craneLib.craneUtils
+                    rustToolchain
+                  ];
+                }
+                ''
+                  mkdir -p "$out/${vendoredName}"
+                  cp -r ${logos-sdk-rust}/crates/logos-sdk/. "$out/${vendoredName}/"
+                  chmod -R u+w "$out/${vendoredName}"
+                  crane-resolve-workspace-inheritance "${logos-sdk-rust}/crates/logos-sdk/Cargo.toml" \
+                    > "$out/${vendoredName}/Cargo.toml"
+                  test -s "$out/${vendoredName}/Cargo.toml"
+                  echo '{"files":{}, "package":null}' > "$out/${vendoredName}/.cargo-checksum.json"
+                ''
+            else
+              drv;
+
+          cargoVendorDir = craneLib.vendorCargoDeps {
+            inherit src;
+            overrideVendorGitCheckout = logosSdkGitOverride;
+          };
+
           commonArgs = {
             pname = "logos-blockchain-c";
             cargoExtraArgs = "-p logos-blockchain-c";
             version = crateName.version;
             doCheck = false;
 
-            inherit src;
+            inherit src cargoVendorDir;
 
             buildInputs = [ pkgs.openssl ]
               ++ pkgs.lib.optionals pkgs.stdenv.isDarwin [ pkgs.libiconv ];

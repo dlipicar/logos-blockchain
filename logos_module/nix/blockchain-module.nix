@@ -124,6 +124,7 @@ let
         sed -i \
           -e 's|^\(    server: \)pool\.ntp\.org:123$|\1127.0.0.1:9|' \
           -e 's|^\(      host: \)0\.0\.0\.0$|\1127.0.0.1|' \
+          -e 's|^\(      port: \)3000$|\10|' \
           -e 's|^\(      listening_address: /ip4/\)0\.0\.0\.0/|\1127.0.0.1/|' \
           -e 's|^\(      listening_interface: \)0\.0\.0\.0$|\1127.0.0.1|' \
           -e '/^      nat:$/,/^    initial_peers:/{/^    initial_peers:/!d}' \
@@ -131,6 +132,7 @@ let
         sed -i 's|^    initial_peers:|      nat:\n        type: static\n        external_address: /ip4/127.0.0.1/udp/3000/quic-v1\n&|' $f
         grep -q '^    server: 127\.0\.0\.1:9$' $f
         grep -q '^      host: 127\.0\.0\.1$' $f
+        grep -q '^      port: 0$' $f
         grep -q '^        type: static$' $f
         if grep -n 'ntp\.org\|traversal\|0\.0\.0\.0' nodes/node/standalone-*.yaml; then
           echo "a test config names a public NTP server, NAT traversal or a wildcard" >&2
