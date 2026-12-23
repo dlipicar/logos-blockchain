@@ -4,13 +4,13 @@ _interface = "blockchain_public_send"
 ; DRAFT, not frozen: no root of this text is published yet.
 ;
 ; Handing a signed transaction to a blockchain node one does not own. Any kind
-; of operation the chain knows can be in it (the owner, 2026-12-23: "Allow more
-; kinds"); a provider may take fewer and says so with `send_terms`. The keys
-; stay with the caller: the node signs nothing, and its own wallet and keys are
-; not used. What a transaction costs and what became of it are read through
-; `blockchain_public_read` (blockchain_public_read.cddl), a contract of its own.
-; Checking a transaction costs the node far more than a read, so a provider
-; limits the callers of this contract apart from the readers.
+; of operation the chain knows can be in it; a provider may take fewer and says
+; so with `send_terms`. The keys stay with the caller: the node signs nothing,
+; and its own wallet and keys are not used. What a transaction costs and what
+; became of it are read through `blockchain_public_read`
+; (blockchain_public_read.cddl), a contract of its own. Checking a transaction
+; costs the node far more than a read, so a provider limits the callers of this
+; contract apart from the readers.
 ;
 ; The interface stands alone: it declares its own types, and any module may
 ; implement it, the blockchain module or one placed in front of a node.
@@ -19,7 +19,7 @@ _interface = "blockchain_public_send"
 ; signatures and proofs in it cover. One operation carries neither, "pow-claim":
 ; its work fixes who is paid, but anyone who sees the claim can hand it in
 ; inside another transaction, with another `tx_hash`. It can be handed in here
-; all the same (the owner, 2026-12-23: "Include them").
+; all the same.
 ;
 ; Every response has the arm `status: "unavailable"`: the node could not
 ; answer, and the same request may succeed later or at another provider. `code`
@@ -39,7 +39,9 @@ blockchain_public_send.kind = tstr .size (1..64)
 
 ; ---------------------------------------------------------------------------
 ; What this provider takes. These are its own limits, which its operator sets,
-; below the chain's. A provider can take no kind at all: `kinds` is then empty.
+; below the chain's. A provider can take no transactions at all. `kinds` is then
+; empty, exactly when `send_transaction` answers "not-offered", and the other
+; two fields mean nothing.
 
 blockchain_public_send.send_terms_request = {}
 
@@ -68,13 +70,16 @@ blockchain_public_send.send_terms_response = {
 ; would: every signature, every note and the fee.
 ;
 ; `tx_hash` covers the operations, not their signatures and proofs. The same
-; transaction means the same bytes; the same operations with other signatures
-; are checked like any other transaction.
+; transaction means the same bytes. The same operations with other signatures
+; are checked like any other transaction; when they pass while the provider
+; holds one with the same `tx_hash`, the answer is `submitted` as well, since
+; the chain takes the operations once.
 ;
-; `submitted` says the node's pool took the transaction, not that it is in a
-; block: `chain_effects` of `blockchain_public_read` shows its `tx_hash` once it
-; is. Handing in the same transaction again is safe: the chain takes it once,
-; and while the provider still holds it the answer is `submitted` again.
+; `submitted` says the provider took the transaction and passed it on to the
+; network, not that it is in a block: `chain_effects` of
+; `blockchain_public_read` shows its `tx_hash` once it is. Handing in the same
+; transaction again is safe: the chain takes it once, and while the provider
+; still holds it the answer is `submitted` again.
 ;
 ; `refused` says the provider looked at the transaction and did not pass it on;
 ; with `unavailable` it did not judge it. The codes are open here too, but the
@@ -97,7 +102,7 @@ blockchain_public_send.send_terms_response = {
 ;   "conflict"       it holds another transaction this one cannot stand beside,
 ;                    such as one that spends the same note
 ; "unknown-note", "fee-too-low", "not-valid" and "conflict" can change with the
-; next block.
+; next block, "malformed" and "wrong-fork" at a fork of the chain.
 ; After a lost answer "unknown-note" and "not-valid" can also mean that the
 ; transaction is in a block already: the caller reads `chain_effects` before it
 ; decides that it failed. A second attempt at a payment spends at least one of

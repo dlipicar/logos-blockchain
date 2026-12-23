@@ -2,8 +2,8 @@
 _module = "blockchain_module"
 _implements = [
   h'3ada1c27f23d15cce47a06364185cf528b5131f94025a5ba4e66434b4b381cd3',
-  h'719c725fddff18bbf31c9d45527a5382ca78cfe8e01a6b5fbcf6f8133e13ac67',
   h'739cd8064e6c4ff05e76f953ed1d38a4b77e6fd2f059caf98578adecc1f8e754',
+  h'ac35b7eefc0122a6e23a5eeae1a9e09d9849f1d3499665eaeb822c4ab2c9731b',
 ]
 
 ; DRAFT, not frozen: no root of this text is published yet.

@@ -120,10 +120,15 @@ blockchain_public_read.transaction_terms_response = {
 ;     block: the new branch can end at a lower slot.
 ; It then drops every block above the last one it knows to be final, and reads
 ; again from there. It knows that from an answer that links to its last block,
-; by the first new block's `parent_id` or by `tip`: its blocks at or below that
-; answer's `lib_slot` are final. The `lib_slot` of an answer that does not link
-; says nothing about the blocks it holds. A `tip` the node does not hold
-; answers `not-found`.
+; by the first new block's `parent_id` or by `tip`, and by the id: its blocks,
+; the new ones among them, are final up to the one whose `header_id` is the
+; answer's `lib`. When it holds no block with that id, the answer makes none of
+; its blocks final.
+;
+; `lib` is a block of the answer's branch, unless the `tip` asked for is a final
+; block itself. A `tip` of any other branch answers `not-found`, also when the
+; node still has its blocks, and so does one the node does not hold. The caller
+; then asks again without `tip`.
 ;
 ; The answer gives effects, not operations: a note is spent, made, locked or
 ; freed. A caller applies the operations in order, and the lists of one
@@ -235,13 +240,23 @@ blockchain_public_read.channel_view_response = {
 }
 
 ; ---------------------------------------------------------------------------
-; One signed transaction, whole, in the chain's canonical encoding of its era:
-; the bytes a block carries it in. The answer does not say whether it is in a
-; block or still waiting; `chain_effects` does. The `unavailable` arm adds the
-; code "too-large": over the provider's bound for one answer.
+; One signed transaction, whole, in the chain's canonical encoding of its era.
+;
+; With `header_id`, it is looked for in that block, and the bytes are the ones
+; the block carries. `chain_effects` gives a transaction's block beside its
+; `tx_hash`. Without it, it is looked for among the transactions that wait, and
+; in blocks only where the provider keeps an index of them: `not-found` then
+; says no more than that this provider did not find it. The signatures and
+; proofs of a waiting transaction can differ from those a block carries later,
+; since `tx_hash` does not cover them.
+;
+; The `unavailable` arm adds the code "too-large": over the provider's bound for
+; one answer.
 
 blockchain_public_read.raw_transaction_request = {
   tx_hash: blockchain_public_read.hash,
+  ; the block that carries it
+  ? header_id: blockchain_public_read.hash,
 }
 
 blockchain_public_read.raw_transaction_response = {
@@ -262,7 +277,8 @@ blockchain_public_read.raw_transaction_response = {
 ; ---------------------------------------------------------------------------
 ; One per block the node processed while it is online; none while it catches up
 ; with the network. It carries no notes: the caller asks `chain_effects` from
-; the slot after its last block.
+; the slot after its last block. Its `lib` alone makes none of the caller's
+; blocks final.
 blockchain_public_read.chain_moved_event = {
   tip: blockchain_public_read.hash,
   tip_slot: uint64,
