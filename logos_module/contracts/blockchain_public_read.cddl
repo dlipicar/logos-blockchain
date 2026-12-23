@@ -10,6 +10,11 @@ _interface = "blockchain_public_read"
 ; and picks out its own, so the node does not learn which notes belong to it.
 ; Asking for one channel or one transaction does show the node that interest.
 ;
+; The reads give what a transfer and every channel operation need. What an
+; "sdp-" operation, a "leader-claim" or a "pow-claim" must name beyond that (a
+; declaration's state, the reward tree, the epoch's nonce) is not read here
+; yet; a later version can add methods for it.
+;
 ; Handing in a transaction is a contract of its own, `blockchain_public_send`
 ; (blockchain_public_send.cddl). A provider can so offer the reads alone, and
 ; limit the two apart. The interface stands alone: it declares its own types,
@@ -52,13 +57,16 @@ blockchain_public_read.kind = tstr .size (1..64)
 ; signed transaction in the chain's canonical encoding. The fee is what the
 ; transaction takes in beyond what it gives out. Both prices move with the
 ; chain, so a wallet pays somewhat more than the least fee: a transaction whose
-; fee falls below it is in no block.
+; fee falls below it is in no block. What is paid above it is not given back:
+; it goes to the block's leader.
 
 blockchain_public_read.operation_gas = {
   kind: blockchain_public_read.kind,
   gas: uint64,
   ; true: `gas` counts once per signature the channel's threshold asks for
-  ; (`channel_view`)
+  ; (`channel_view`): `configuration_threshold` for "channel-config",
+  ; `transfer_threshold` for "channel-withdraw" and "channel-transfer". For a
+  ; channel that does not exist yet it counts 0 times.
   per_key: bool,
 }
 
@@ -73,8 +81,8 @@ blockchain_public_read.transaction_terms_response = {
   ; the block the prices were read at
   tip: blockchain_public_read.hash,
   tip_slot: uint64,
-  ; The last block that can no longer change. A block at or below this slot is
-  ; final.
+  ; The last block that can no longer change. A block of the tip's branch at
+  ; or below this slot is final.
   lib: blockchain_public_read.hash,
   lib_slot: uint64,
   ; What a transaction made now is bound to; absent when the chain's
@@ -83,6 +91,7 @@ blockchain_public_read.transaction_terms_response = {
   ? fork_digest: bstr .size 32,
   execution_gas_price: uint64,
   storage_gas_price: uint64,
+  ; A kind whose gas follows another rule than this one is left out.
   operation_gas: [* blockchain_public_read.operation_gas],
   ; the most bytes of data one operation may carry on this chain
   max_operation_data: uint64,
@@ -97,23 +106,37 @@ blockchain_public_read.transaction_terms_response = {
 ;
 ; The blocks of one branch, in slot order, from the first at or after
 ; `from_slot` up to `tip`: the block given, or, absent, the node's own tip.
+; The chain's first block is one of them. A provider never leaves a block of
+; the range out: when it lacks one, or its effects, it answers `unavailable`.
 ; An answer holds as many blocks as fit the provider's bound, and always one
 ; when the range holds any. `next_slot` is where to continue; absent, the
 ; answer reached `tip`. To stay on one branch over several answers, a caller
 ; gives the first answer's `tip` in the next requests.
 ;
-; A block above `lib_slot` can still be replaced by another branch. The caller
-; sees that when the first new block's `parent_id` is not the last block it
-; holds; it then drops its blocks above the last final one and reads again from
-; there. A `tip` the node does not hold answers `not-found`.
+; A block that is not final can still be replaced by another branch. A caller
+; that asks from the slot after its last block sees that this block is gone when
+;   - the first new block's `parent_id` is not that block, or
+;   - the answer holds no block, has no `next_slot`, and its `tip` is not that
+;     block: the new branch can end at a lower slot.
+; It then drops every block above the last one it knows to be final, and reads
+; again from there. It knows that from an answer that links to its last block,
+; by the first new block's `parent_id` or by `tip`: its blocks at or below that
+; answer's `lib_slot` are final. The `lib_slot` of an answer that does not link
+; says nothing about the blocks it holds. A `tip` the node does not hold
+; answers `not-found`.
 ;
 ; The answer gives effects, not operations: a note is spent, made, locked or
-; freed. A caller that applies them in order knows each note's state, also for
-; kinds of operations that did not exist when it was written. What else an
-; operation carries is read with `raw_transaction`.
+; freed. A caller applies the operations in order, and the lists of one
+; operation in the order `spent`, `made`, `locked`, `freed`. It then knows each
+; note's state, also for kinds of operations that did not exist when it was
+; written. What else an operation carries is read with `raw_transaction`.
 
-; A note's id follows from the operation's `op_id`, the output's index, the
-; value and the key.
+; A note that is a value and a key, and nothing more; should the chain get notes
+; that hold more, they are not reported here. The answer does not give the
+; note's id, on purpose. The id follows from the operation's `op_id`, the
+; output's index, the value and the key, and a caller always derives it itself.
+; A provider that understates a value then names a note that does not exist;
+; with an id at hand, the caller would give the difference away as a fee.
 blockchain_public_read.made_note = {
   output_index: uint64,
   value: uint64,
@@ -125,7 +148,8 @@ blockchain_public_read.operation_effects = {
   ; present when the operation makes notes
   ? op_id: blockchain_public_read.hash,
   ; Present when the operation acts on a channel. The notes it makes then
-  ; belong to the channel: their key cannot spend them until they are freed.
+  ; belong to the channel: their key cannot spend them until they are freed,
+  ; which the same operation can do.
   ? channel_id: blockchain_public_read.hash,
   ; notes that are gone
   spent: [* blockchain_public_read.note_id],
@@ -162,7 +186,8 @@ blockchain_public_read.chain_effects_response = {
   status: "ok",
   ; the branch the answer is of
   tip: blockchain_public_read.hash,
-  ; the node's last final slot when it answered
+  ; the node's last final block when it answered
+  lib: blockchain_public_read.hash,
   lib_slot: uint64,
   blocks: [* blockchain_public_read.block_effects],
   ? next_slot: uint64,
@@ -186,6 +211,7 @@ blockchain_public_read.channel_view_response = {
   status: "ok",
   ; the block the channel was read at
   tip: blockchain_public_read.hash,
+  ; Ed25519 keys, not the keys of notes
   accredited_keys: [* blockchain_public_read.public_key],
   ; the last message, which the next one names as its parent
   tip_message: blockchain_public_read.hash,
@@ -220,6 +246,10 @@ blockchain_public_read.raw_transaction_request = {
 
 blockchain_public_read.raw_transaction_response = {
   status: "ok",
+  ; The fork digest the transaction carries. Absent, it is in the chain's older
+  ; layout, which has none: the bytes alone do not tell the two apart. A caller
+  ; that does not know the digest cannot count on decoding the bytes.
+  ? fork_digest: bstr .size 32,
   transaction: bstr,
 } / {
   status: "not-found",

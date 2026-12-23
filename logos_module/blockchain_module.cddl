@@ -1,8 +1,8 @@
 ; -- metadata --
 _module = "blockchain_module"
 _implements = [
-  h'1af46bbcb562fb53d4c406227d8262d62bcc4ae523633cc9578c062b34d135a9',
   h'3ada1c27f23d15cce47a06364185cf528b5131f94025a5ba4e66434b4b381cd3',
+  h'719c725fddff18bbf31c9d45527a5382ca78cfe8e01a6b5fbcf6f8133e13ac67',
   h'739cd8064e6c4ff05e76f953ed1d38a4b77e6fd2f059caf98578adecc1f8e754',
 ]
 
@@ -21,7 +21,10 @@ _implements = [
 ;
 ; Only the module's own record and the rules that let a subject describe the
 ; module (`discover`) name v4's root. A consumer, and a rule for its calls,
-; names v3's, v2's or v1's, which keep binding, or an interface's own.
+; names v3's, v2's or v1's, which keep binding, or an interface's own. v4's
+; root ends when one of the interfaces grows: the module then implements the
+; interface's new root in place of the old one, and a contract without the old
+; root does not extend v4 (COMMITMENT §9.1).
 ;
 ; v2 added the rest of the library's surface to v1
 ; (tier5-plans/stepN-5-plan.md §4.1); v3 added `pow_start_mining` and
