@@ -1,0 +1,112 @@
+; -- metadata --
+_interface = "blockchain_public_send"
+
+; DRAFT, not frozen: no root of this text is published yet.
+;
+; Handing a signed transaction to a blockchain node one does not own. Any kind
+; of operation the chain knows can be in it (the owner, 2026-12-23: "Allow more
+; kinds"); a provider may take fewer and says so with `send_terms`. The keys
+; stay with the caller: the node signs nothing, and its own wallet and keys are
+; not used. What a transaction costs and what became of it are read through
+; `blockchain_public_read` (blockchain_public_read.cddl), a contract of its own.
+; Checking a transaction costs the node far more than a read, so a provider
+; limits the callers of this contract apart from the readers.
+;
+; The interface stands alone: it declares its own types, and any module may
+; implement it, the blockchain module or one placed in front of a node.
+;
+; The provider can hold a transaction back. It cannot change one, which the
+; signatures and proofs in it cover. One operation carries neither, "pow-claim":
+; its work fixes who is paid, but anyone who sees the claim can hand it in
+; inside another transaction, with another `tx_hash`.
+;
+; Every response has the arm `status: "unavailable"`: the node could not
+; answer, and the same request may succeed later or at another provider. `code`
+; is open: a caller treats a code it does not know as unavailable too. `reason`
+; is the provider's own short text, never the node library's. Codes of every
+; method: "node-stopped", "library-error", "busy".
+;
+; Bytes are as the chain encodes them: hashes, note ids and public keys are 32
+; bytes, field elements little-endian.
+
+blockchain_public_send.hash = bstr .size 32
+blockchain_public_send.code = tstr .size (1..64)
+blockchain_public_send.reason = tstr .size (0..512)
+
+; As in `blockchain_public_read`: open, and named there.
+blockchain_public_send.kind = tstr .size (1..64)
+
+; ---------------------------------------------------------------------------
+; What this provider takes. These are its own limits, below the chain's.
+
+blockchain_public_send.send_terms_request = {}
+
+blockchain_public_send.send_terms_response = {
+  status: "ok",
+  ; the kinds of operations it takes
+  kinds: [* blockchain_public_send.kind],
+  ; the most bytes of a signed transaction
+  max_size: uint64,
+  ; the most operations in one
+  max_operations: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain_public_send.code,
+  reason: blockchain_public_send.reason,
+}
+
+; ---------------------------------------------------------------------------
+; Handing it in: the signed transaction in the chain's canonical encoding of
+; the era in force, which are the bytes a block carries it in and its fee is
+; counted from. (LIP 202, Mantle Transaction Encoding, 1.4.1 describes an
+; earlier layout, without the fork digest.) `send_terms` gives the most bytes
+; the provider takes; the contract sets no bound of its own.
+;
+; Before the node's pool takes it, the provider checks it as a block at the tip
+; would: every signature, every note and the fee.
+;
+; `submitted` says the node's pool took the transaction, not that it is in a
+; block: `chain_effects` of `blockchain_public_read` shows its `tx_hash` once it
+; is. Handing in the same transaction again is safe: the chain takes it once,
+; and while the provider still holds it the answer is `submitted` again.
+;
+; `refused` says this transaction will not be taken as it is. Codes, open as
+; above:
+;   "malformed"      not one whole signed transaction in the canonical encoding
+;   "too-large"      over the provider's `max_size` or `max_operations`
+;   "kind-refused"   an operation of a kind the provider does not take
+;   "wrong-fork"     not bound to the fork digest in force
+;   "unknown-note"   a note it spends is not there to spend at the node's tip:
+;                    spent, never made, not free, or made by a transaction that
+;                    is not in a block yet
+;   "conflict"       the provider holds another transaction this one cannot
+;                    stand beside, such as one that spends the same note
+;   "fee-too-low"    below the least fee at the node's tip
+;   "bad-signature"  a signature or proof does not hold
+;   "not-valid"      any other rule of the chain it breaks at the tip, such as a
+;                    channel message whose parent is not the channel's last
+; After a lost answer "unknown-note" and "not-valid" can also mean that the
+; transaction is in a block already: the caller reads `chain_effects` before it
+; decides that it failed. A second attempt at a payment spends at least one of
+; the same notes, so that at most one of the two can ever be in a block.
+;
+; Codes the `unavailable` arm adds here: "not-online" (the node is not in step
+; with the network, so it cannot check a transaction) and "queue-full" (the
+; provider holds as many transactions as it takes).
+
+blockchain_public_send.send_transaction_request = {
+  transaction: bstr,
+}
+
+blockchain_public_send.send_transaction_response = {
+  status: "submitted",
+  tx_hash: blockchain_public_send.hash,
+} / {
+  status: "refused",
+  code: blockchain_public_send.code,
+  reason: blockchain_public_send.reason,
+} / {
+  status: "unavailable",
+  code: blockchain_public_send.code,
+  reason: blockchain_public_send.reason,
+}

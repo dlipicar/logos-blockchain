@@ -1,9 +1,9 @@
 ; -- metadata --
 _module = "blockchain_module"
 _implements = [
+  h'1af46bbcb562fb53d4c406227d8262d62bcc4ae523633cc9578c062b34d135a9',
   h'3ada1c27f23d15cce47a06364185cf528b5131f94025a5ba4e66434b4b381cd3',
-  h'c3ff7f529ffa59fa4c8b007ab999dead388f11e982b0c279b44c7b6f94cea1db',
-  h'e6dfe899991e6264d633df31c66e7ff1e999e34807d5c5721589aa7e2f448118',
+  h'739cd8064e6c4ff05e76f953ed1d38a4b77e6fd2f059caf98578adecc1f8e754',
 ]
 
 ; DRAFT, not frozen: no root of this text is published yet.
@@ -13,10 +13,10 @@ _implements = [
 ; G469) and v1 (contracts/v1.cddl, frozen; G424). Every v3 declaration, and so
 ; every v2 and v1 one, is below with its kind, name and body (COMMITMENT
 ; §9.1). v4 declares nothing of its own: it implements two more interfaces
-; (`_implements`), what a wallet needs from a node it does not own.
-; `blockchain_public_notes` (contracts/blockchain_public_notes.cddl) is the
-; reads, `blockchain_public_transfer` (contracts/blockchain_public_transfer.cddl)
-; takes a transfer the caller signed. The interfaces a contract implements are
+; (`_implements`), what an app needs from a node it does not own.
+; `blockchain_public_read` (contracts/blockchain_public_read.cddl) is the reads,
+; `blockchain_public_send` (contracts/blockchain_public_send.cddl) takes a
+; transaction the caller signed. The interfaces a contract implements are
 ; part of its root, which is the one reason for a new version.
 ;
 ; Only the module's own record and the rules that let a subject describe the

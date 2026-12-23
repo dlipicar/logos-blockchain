@@ -1,0 +1,241 @@
+; -- metadata --
+_interface = "blockchain_public_read"
+
+; DRAFT, not frozen: no root of this text is published yet.
+;
+; What an app reads from a blockchain node it does not own: what a transaction
+; must carry and what it costs, what the chain did to every note, a channel's
+; state, and a transaction by its hash. No method here reads or uses the wallet
+; or the keys of the node, and none takes an address: a wallet reads every note
+; and picks out its own, so the node does not learn which notes belong to it.
+; Asking for one channel or one transaction does show the node that interest.
+;
+; Handing in a transaction is a contract of its own, `blockchain_public_send`
+; (blockchain_public_send.cddl). A provider can so offer the reads alone, and
+; limit the two apart. The interface stands alone: it declares its own types,
+; and any module may implement it, the blockchain module or one placed in front
+; of a node.
+;
+; A provider may serve callers it does not know. Its answers are one node's
+; view of the chain, and nothing in them proves that view: it can hold back or
+; misstate it. A caller sets the highest fee it is willing to pay itself.
+;
+; Every response has the arm `status: "unavailable"`: the node could not
+; answer, and the same request may succeed later or at another provider. `code`
+; is open: a caller treats a code it does not know as unavailable too. `reason`
+; is the provider's own short text, never the node library's. Codes of every
+; method: "node-stopped", "library-error", "busy".
+;
+; Bytes are as the chain encodes them: hashes, note ids and public keys are 32
+; bytes, field elements little-endian.
+
+blockchain_public_read.hash = bstr .size 32
+blockchain_public_read.public_key = bstr .size 32
+blockchain_public_read.note_id = bstr .size 32
+blockchain_public_read.code = tstr .size (1..64)
+blockchain_public_read.reason = tstr .size (0..512)
+
+; What an operation of a transaction, or a block itself, does. Open: the chain
+; can add kinds, and a caller passes over one it does not know. Today's:
+; "transfer", "channel-config", "channel-inscribe", "channel-deposit",
+; "channel-withdraw", "channel-transfer", "sdp-declare", "sdp-withdraw",
+; "sdp-active", "leader-claim", "pow-claim"; and of a block itself
+; "service-reward", "service-unlock".
+blockchain_public_read.kind = tstr .size (1..64)
+
+; ---------------------------------------------------------------------------
+; What a transaction must carry and what it costs, at the node's tip.
+;
+; The least fee of a transaction is
+;   gas * execution_gas_price + size * storage_gas_price
+; where `gas` adds up the gas of its operations and `size` is the bytes of the
+; signed transaction in the chain's canonical encoding. The fee is what the
+; transaction takes in beyond what it gives out. Both prices move with the
+; chain, so a wallet pays somewhat more than the least fee: a transaction whose
+; fee falls below it is in no block.
+
+blockchain_public_read.operation_gas = {
+  kind: blockchain_public_read.kind,
+  gas: uint64,
+  ; true: `gas` counts once per signature the channel's threshold asks for
+  ; (`channel_view`)
+  per_key: bool,
+}
+
+blockchain_public_read.transaction_terms_request = {}
+
+blockchain_public_read.transaction_terms_response = {
+  status: "ok",
+  chain_id: tstr .size (1..256),
+  ; The terms are the network's only when the node is "online". "other" stands
+  ; for any other state of the node.
+  mode: "bootstrapping" / "online" / "other",
+  ; the block the prices were read at
+  tip: blockchain_public_read.hash,
+  tip_slot: uint64,
+  ; The last block that can no longer change. A block at or below this slot is
+  ; final.
+  lib: blockchain_public_read.hash,
+  lib_slot: uint64,
+  ; What a transaction made now is bound to; absent when the chain's
+  ; transactions carry none. It changes at a fork of the chain, and a
+  ; transaction signed for the one before is then refused.
+  ? fork_digest: bstr .size 32,
+  execution_gas_price: uint64,
+  storage_gas_price: uint64,
+  operation_gas: [* blockchain_public_read.operation_gas],
+  ; the most bytes of data one operation may carry on this chain
+  max_operation_data: uint64,
+} / {
+  status: "unavailable",
+  code: blockchain_public_read.code,
+  reason: blockchain_public_read.reason,
+}
+
+; ---------------------------------------------------------------------------
+; What the chain did to its notes, block by block.
+;
+; The blocks of one branch, in slot order, from the first at or after
+; `from_slot` up to `tip`: the block given, or, absent, the node's own tip.
+; An answer holds as many blocks as fit the provider's bound, and always one
+; when the range holds any. `next_slot` is where to continue; absent, the
+; answer reached `tip`. To stay on one branch over several answers, a caller
+; gives the first answer's `tip` in the next requests.
+;
+; A block above `lib_slot` can still be replaced by another branch. The caller
+; sees that when the first new block's `parent_id` is not the last block it
+; holds; it then drops its blocks above the last final one and reads again from
+; there. A `tip` the node does not hold answers `not-found`.
+;
+; The answer gives effects, not operations: a note is spent, made, locked or
+; freed. A caller that applies them in order knows each note's state, also for
+; kinds of operations that did not exist when it was written. What else an
+; operation carries is read with `raw_transaction`.
+
+; A note's id follows from the operation's `op_id`, the output's index, the
+; value and the key.
+blockchain_public_read.made_note = {
+  output_index: uint64,
+  value: uint64,
+  public_key: blockchain_public_read.public_key,
+}
+
+blockchain_public_read.operation_effects = {
+  kind: blockchain_public_read.kind,
+  ; present when the operation makes notes
+  ? op_id: blockchain_public_read.hash,
+  ; Present when the operation acts on a channel. The notes it makes then
+  ; belong to the channel: their key cannot spend them until they are freed.
+  ? channel_id: blockchain_public_read.hash,
+  ; notes that are gone
+  spent: [* blockchain_public_read.note_id],
+  made: [* blockchain_public_read.made_note],
+  ; notes that still exist and that their key cannot spend for now
+  locked: [* blockchain_public_read.note_id],
+  ; Notes of a channel, or locked ones, that their key can spend again. A note
+  ; locked for several services is here once, when the last of them lets go.
+  freed: [* blockchain_public_read.note_id],
+}
+
+blockchain_public_read.transaction_effects = {
+  tx_hash: blockchain_public_read.hash,
+  ; every operation, in the transaction's order
+  operations: [* blockchain_public_read.operation_effects],
+}
+
+blockchain_public_read.block_effects = {
+  header_id: blockchain_public_read.hash,
+  parent_id: blockchain_public_read.hash,
+  slot: uint64,
+  ; what the block itself did, before its transactions
+  block: [* blockchain_public_read.operation_effects],
+  ; every transaction of the block, in its order
+  transactions: [* blockchain_public_read.transaction_effects],
+}
+
+blockchain_public_read.chain_effects_request = {
+  from_slot: uint64,
+  ? tip: blockchain_public_read.hash,
+}
+
+blockchain_public_read.chain_effects_response = {
+  status: "ok",
+  ; the branch the answer is of
+  tip: blockchain_public_read.hash,
+  ; the node's last final slot when it answered
+  lib_slot: uint64,
+  blocks: [* blockchain_public_read.block_effects],
+  ? next_slot: uint64,
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain_public_read.code,
+  reason: blockchain_public_read.reason,
+}
+
+; ---------------------------------------------------------------------------
+; A channel at the node's tip: what an operation on it must name and who may
+; sign one.
+
+blockchain_public_read.channel_view_request = {
+  channel_id: blockchain_public_read.hash,
+}
+
+blockchain_public_read.channel_view_response = {
+  status: "ok",
+  ; the block the channel was read at
+  tip: blockchain_public_read.hash,
+  accredited_keys: [* blockchain_public_read.public_key],
+  ; the last message, which the next one names as its parent
+  tip_message: blockchain_public_read.hash,
+  ; the last configuration, which the next one names as its parent
+  config_tip_hash: blockchain_public_read.hash,
+  configuration_threshold: uint16,
+  transfer_threshold: uint16,
+  tip_slot: uint64,
+  tip_sequencer: uint16,
+  tip_sequencer_starting_slot: uint64,
+  ; slots; 0: no bound
+  posting_timeframe: uint32,
+  ; slots; 0: no timeout
+  posting_timeout: uint32,
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain_public_read.code,
+  reason: blockchain_public_read.reason,
+}
+
+; ---------------------------------------------------------------------------
+; One signed transaction, whole, in the chain's canonical encoding of its era:
+; the bytes a block carries it in. The answer does not say whether it is in a
+; block or still waiting; `chain_effects` does. The `unavailable` arm adds the
+; code "too-large": over the provider's bound for one answer.
+
+blockchain_public_read.raw_transaction_request = {
+  tx_hash: blockchain_public_read.hash,
+}
+
+blockchain_public_read.raw_transaction_response = {
+  status: "ok",
+  transaction: bstr,
+} / {
+  status: "not-found",
+} / {
+  status: "unavailable",
+  code: blockchain_public_read.code,
+  reason: blockchain_public_read.reason,
+}
+
+; ---------------------------------------------------------------------------
+; One per block the node processed while it is online; none while it catches up
+; with the network. It carries no notes: the caller asks `chain_effects` from
+; the slot after its last block.
+blockchain_public_read.chain_moved_event = {
+  tip: blockchain_public_read.hash,
+  tip_slot: uint64,
+  lib: blockchain_public_read.hash,
+  lib_slot: uint64,
+}
