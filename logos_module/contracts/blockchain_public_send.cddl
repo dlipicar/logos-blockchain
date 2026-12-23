@@ -2,6 +2,8 @@
 _interface = "blockchain_public_send"
 
 ; DRAFT, not frozen: no root of this text is published yet.
+; OPEN, for the owner: whether a "pow-claim", which carries no signature, can be
+; handed in here. This text is not frozen before that is answered.
 ;
 ; Handing a signed transaction to a blockchain node one does not own. Any kind
 ; of operation the chain knows can be in it (the owner, 2026-12-23: "Allow more
