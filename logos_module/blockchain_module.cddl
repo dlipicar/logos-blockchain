@@ -2,7 +2,8 @@
 _module = "blockchain_module"
 _implements = [
   h'3ada1c27f23d15cce47a06364185cf528b5131f94025a5ba4e66434b4b381cd3',
-  h'8e4d8fda9409fdf3b03c3cf7845808d3ed15d06dffacadd2c396622a6d289d8f',
+  h'c3ff7f529ffa59fa4c8b007ab999dead388f11e982b0c279b44c7b6f94cea1db',
+  h'e6dfe899991e6264d633df31c66e7ff1e999e34807d5c5721589aa7e2f448118',
 ]
 
 ; DRAFT, not frozen: no root of this text is published yet.
@@ -11,14 +12,16 @@ _implements = [
 ; extending v3 (contracts/v3.cddl, frozen), v2 (contracts/v2.cddl, frozen;
 ; G469) and v1 (contracts/v1.cddl, frozen; G424). Every v3 declaration, and so
 ; every v2 and v1 one, is below with its kind, name and body (COMMITMENT
-; §9.1). v4 declares nothing of its own: it implements one more interface,
-; `blockchain_public` (contracts/blockchain_public.cddl, `_implements`), what a
-; wallet needs from a node it does not own. The interfaces a contract
-; implements are part of its root, which is the one reason for a new version.
+; §9.1). v4 declares nothing of its own: it implements two more interfaces
+; (`_implements`), what a wallet needs from a node it does not own.
+; `blockchain_public_notes` (contracts/blockchain_public_notes.cddl) is the
+; reads, `blockchain_public_transfer` (contracts/blockchain_public_transfer.cddl)
+; takes a transfer the caller signed. The interfaces a contract implements are
+; part of its root, which is the one reason for a new version.
 ;
 ; Only the module's own record and the rules that let a subject describe the
 ; module (`discover`) name v4's root. A consumer, and a rule for its calls,
-; names v3's, v2's or v1's, which keep binding, or the interface's own.
+; names v3's, v2's or v1's, which keep binding, or an interface's own.
 ;
 ; v2 added the rest of the library's surface to v1
 ; (tier5-plans/stepN-5-plan.md §4.1); v3 added `pow_start_mining` and
@@ -31,8 +34,8 @@ _implements = [
 ; carry the library's text: `open_metrics` (G470) and `lcn.metrics_source`'s
 ; `collect_open_metrics_text` (G756). That interface's methods are in no policy
 ; class: they are granted on its own root.
-; `blockchain_public`'s methods are in no policy class either, and are granted on
-; its root. They never touch the node's wallet or keys.
+; The two public interfaces' methods are granted on their own roots too, each
+; with a class of its own there. They never touch the node's wallet or keys.
 ;
 ; Codes v2 adds in that arm, beside v1's "node-stopped", "library-error" and
 ; "busy": "unmapped" (the library answered something the mapping cannot
