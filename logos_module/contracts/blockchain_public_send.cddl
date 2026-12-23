@@ -2,8 +2,6 @@
 _interface = "blockchain_public_send"
 
 ; DRAFT, not frozen: no root of this text is published yet.
-; OPEN, for the owner: whether a "pow-claim", which carries no signature, can be
-; handed in here. This text is not frozen before that is answered.
 ;
 ; Handing a signed transaction to a blockchain node one does not own. Any kind
 ; of operation the chain knows can be in it (the owner, 2026-12-23: "Allow more
@@ -20,7 +18,8 @@ _interface = "blockchain_public_send"
 ; The provider can hold a transaction back. It cannot change one, which the
 ; signatures and proofs in it cover. One operation carries neither, "pow-claim":
 ; its work fixes who is paid, but anyone who sees the claim can hand it in
-; inside another transaction, with another `tx_hash`.
+; inside another transaction, with another `tx_hash`. It can be handed in here
+; all the same (the owner, 2026-12-23: "Include them").
 ;
 ; Every response has the arm `status: "unavailable"`: the node could not
 ; answer, and the same request may succeed later or at another provider. `code`
