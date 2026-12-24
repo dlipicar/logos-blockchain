@@ -777,6 +777,7 @@ pub fn subscribe_to_processed_blocks(node: &NodeHandle) -> LibResult<()> {
         let ow_task = ow.clone();
         rt.spawn(async move {
             let mut stream = Box::pin(stream);
+            // Once is enough: the chain engine never leaves `Online`.
             let mut online = false;
             let mut asked: Option<Instant> = None;
             while let Some(event) = stream.next().await {

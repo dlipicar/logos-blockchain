@@ -27,6 +27,7 @@ use lb_core::{
         transactions::{OpProofs, Ops, TxDecodeContext, TxHash, TxList, states::Unverified},
     },
 };
+use lb_cryptarchia_engine::{Slot, UncleSlots};
 use lb_groth16::Fr;
 use lb_key_management_system_keys::keys::ZkKey;
 use lb_ledger::{
@@ -53,7 +54,7 @@ const FEE: u64 = 1_000_000_000;
 
 static DEPLOYMENT: LazyLock<DeploymentSettings> = LazyLock::new(DeploymentSettings::default);
 
-/// The rules of the deployment's last era, from the first slot on.
+/// The rules of the deployment's last era, for all of its eras.
 static RULES: LazyLock<EraScheduledConfig> = LazyLock::new(|| {
     let user = serde_json::from_value(serde_json::json!({
         "leader": { "wallet": { "funding_pk": key(1).to_public_key() } }
@@ -277,8 +278,9 @@ fn a_payment_passes_and_is_taken_once() {
         bytes,
         "the signature is not made at random"
     );
+    // It takes no place, so a full queue does not turn it away.
     assert_eq!(
-        answer(&mut desk, &limits(), &again.encode_to_vec()),
+        answer(&mut desk, &tight, &again.encode_to_vec()),
         SendAnswer::Submitted(hash)
     );
     assert_eq!(desk.waiting().len(), 1);
@@ -431,6 +433,67 @@ fn the_provider_holds_no_more_and_checks_no_faster_than_it_says() {
     );
 }
 
+/// The node's list would refuse it too, but only after the proofs.
+#[test]
+fn a_transaction_no_block_has_room_for_is_refused_before_its_proofs() {
+    let owner = key(7);
+    let a = utxo(1, &owner);
+    let mut desk = desk_at(1, ledger(&[a]));
+    let bytes = payment(&a, &owner, 8, FEE).encode_to_vec();
+    let small = |most: usize| {
+        RULES.map(|era| {
+            let mut c = era.parameters.clone();
+            c.max_transactions_size = u32::try_from(most).expect("a size");
+            c
+        })
+    };
+    let now = Instant::now();
+    let verdict = desk.check(&limits(), &small(bytes.len() - 1), &bytes, now, |_| ());
+    assert!(matches!(
+        verdict,
+        Verdict::Answer(SendAnswer::Refused(Refusal::NotValid))
+    ));
+    let verdict = desk.check(&limits(), &small(bytes.len()), &bytes, now, |_| ());
+    assert!(matches!(verdict, Verdict::Pass(_)));
+}
+
+/// Whatever bytes a stranger chooses, there is an answer. A panic would end
+/// this test. Every byte is changed in two ways and every length is cut; what
+/// still decodes goes on to the static checks and the ledger, and as far as
+/// the number of proofs allows to those.
+#[test]
+fn damaged_bytes_get_an_answer() {
+    let owner = key(7);
+    let (a, b) = (utxo(1, &owner), utxo(2, &owner));
+    let mut desk = desk_at(1, ledger(&[a, b]));
+    let mut l = limits();
+    l.kinds = OPERATION_KINDS.to_vec();
+    l.proofs_per_second = 20;
+    let good = payment(&a, &owner, 8, FEE).encode_to_vec();
+    let mut seen = std::collections::BTreeMap::new();
+    let mut try_one = |bytes: &[u8]| {
+        let code = match desk.check(&l, &RULES, bytes, Instant::now(), |_| ()) {
+            Verdict::Answer(SendAnswer::Refused(why)) => why.code(),
+            Verdict::Answer(SendAnswer::Unavailable(why)) => why.code(),
+            Verdict::Answer(SendAnswer::Submitted(_)) | Verdict::Again(_) => "held",
+            // Only a change of the operations' own meaning could pass, and
+            // the signature covers that.
+            Verdict::Pass(_) => panic!("damaged bytes passed"),
+        };
+        *seen.entry(code).or_insert(0) += 1;
+    };
+    for i in 0..good.len() {
+        try_one(&good[..i]);
+        for change in [0x01, 0xff] {
+            let mut bad = good.clone();
+            bad[i] ^= change;
+            try_one(&bad);
+        }
+    }
+    println!("damaged bytes: {seen:?}");
+    assert!(seen.contains_key("malformed") && seen.contains_key("wrong-fork"));
+}
+
 /// The number is of proofs, not of transactions: a payment of two parts has
 /// two, so the next waits until time has made up for both.
 #[test]
@@ -536,7 +599,90 @@ fn the_same_bytes_are_handed_on_again_after_a_while() {
         (again.0, again.1.encode_to_vec()),
         (tx.hash(), bytes.clone())
     );
-    assert!(submitted(&check(&mut desk, &limits(), &bytes, later)));
+    // The next time after twice as long, and so on: each may cost a line in
+    // the log.
+    let next = later + 2 * sending::HAND_ON_AGAIN;
+    assert!(submitted(&check(
+        &mut desk,
+        &limits(),
+        &bytes,
+        next - Duration::from_millis(1)
+    )));
+    let nine_hours = start + Duration::from_secs(9 * 3600);
+    let mut at = next;
+    let mut times = 1;
+    while at < nine_hours {
+        if matches!(check(&mut desk, &limits(), &bytes, at), Verdict::Again(_)) {
+            times += 1;
+        }
+        at += Duration::from_secs(10);
+    }
+    assert_eq!(times, 9);
+}
+
+/// The node refuses one it took before: it is not held any more, and what
+/// spends the same note is no conflict.
+#[test]
+fn one_the_node_refuses_later_is_let_go() {
+    let owner = key(7);
+    let a = utxo(1, &owner);
+    let mut desk = desk_at(1, ledger(&[a]));
+    let first = payment(&a, &owner, 8, FEE);
+    pass(&mut desk, &limits(), &first);
+    let tip = HeaderId::from([1; 32]);
+    assert!(desk.is_at(tip));
+    desk.let_go(&first.hash());
+    assert!(desk.waiting().is_empty());
+    assert!(!desk.is_at(tip), "the ledger is built again");
+    desk.move_to(tip, ledger(&[a]), &RULES, |_| true);
+    pass(&mut desk, &limits(), &payment(&a, &owner, 9, FEE));
+}
+
+/// Two eras with the same rules, so that a transaction applies in both.
+fn two_eras() -> EraScheduledConfig {
+    let rules = config_for_slot(&RULES, 0.into());
+    DeploymentSettings::testnet()
+        .era_schedule()
+        .map(|_| rules.clone())
+}
+
+/// Under other rules nothing is known of a proof that was checked, so the first
+/// tip of another era drops what is held, also what would still apply there.
+#[test]
+fn the_first_tip_of_another_era_drops_what_is_held() {
+    let owner = key(7);
+    let a = utxo(1, &owner);
+    let eras = two_eras();
+    let second = eras.iter().nth(1).expect("a second era").first_slot;
+    let bytes = payment(&a, &owner, 8, FEE).encode_to_vec();
+    let zero = Fr::from(0u64);
+    for (slot, stays) in [(Slot::from(u64::from(second) - 1), true), (second, false)] {
+        let now = Instant::now();
+        let mut desk = Desk::default();
+        desk.move_to(HeaderId::from([1; 32]), ledger(&[a]), &eras, |_| true);
+        let Verdict::Pass(p) = desk.check(&limits(), &eras, &bytes, now, |_| ()) else {
+            panic!("it passes");
+        };
+        desk.keep(*p, now);
+        let (next, _) = ledger(&[a])
+            .try_apply_header::<HeaderId>(slot, &zero, zero.into(), &UncleSlots::default(), &eras)
+            .expect("a block");
+        desk.move_to(HeaderId::from([2; 32]), next, &eras, |_| true);
+        assert_eq!(desk.waiting().len(), usize::from(stays));
+        // Handed in again it is held, or checked in full.
+        let verdict = desk.check(&limits(), &eras, &bytes, now, |_| ());
+        assert_eq!(matches!(verdict, Verdict::Pass(_)), !stays);
+    }
+}
+
+#[test]
+fn a_fork_is_pending_until_a_block_has_its_rules() {
+    let eras = two_eras();
+    let second = eras.iter().nth(1).expect("a second era").first_slot;
+    let before = Slot::from(u64::from(second) - 1);
+    assert!(!sending::fork_pending(&eras, before, before));
+    assert!(sending::fork_pending(&eras, before, second));
+    assert!(!sending::fork_pending(&eras, second, second));
 }
 
 #[test]

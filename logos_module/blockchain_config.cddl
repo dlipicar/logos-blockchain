@@ -129,6 +129,8 @@ blockchain_config.public_send = {
   max_waiting: uint16,
   ; How many proofs of such transactions the node checks a second, 1 to 1000.
   ; An operation has one at most; a leader's claim counts as two. One
-  ; transaction may go over the number, and those after it wait for that.
+  ; transaction may go over the number, and everyone after it gets "busy" until
+  ; time has made up for that: `max_operations` divided by this, in seconds, at
+  ; most, and twice that with "leader-claim" among the kinds.
   proofs_per_second: uint16,
 }

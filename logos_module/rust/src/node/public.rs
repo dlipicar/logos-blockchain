@@ -45,7 +45,9 @@ use super::{
 };
 use crate::generated::blockchain_module_types::blockchain_public_read as r;
 use crate::public::{self, EFFECTS_BLOCKS, EffectsData, EffectsPage, RawTransaction, TermsData};
-use crate::sending::{CheckedTx, NoJudgement, Refusal, SendAnswer, SendLimits, Verdict};
+use crate::sending::{
+    CheckedTx, NoJudgement, Refusal, SendAnswer, SendLimits, Verdict, fork_pending,
+};
 
 /// A transaction as the node stores it, read without checking it again.
 type StoredTx = SignedOps<Unverified, StandardMode>;
@@ -316,6 +318,10 @@ async fn effects_once(
     } else {
         let at = first_at(&chain, &branch.open, from).await?;
         before = Some(match at.checked_sub(1) {
+            // Or the search went too far, and blocks would be left out.
+            Some(i) if ledger_at(&chain, branch.open[i]).await?.slot() >= from => {
+                return Err(moved("the block before the range lies in it"));
+            }
             Some(i) => branch.open[i],
             None if branch.open.is_empty() => branch.tip,
             None => info.lib,
@@ -615,11 +621,9 @@ pub fn send_transaction(
             return Ok(SendAnswer::Unavailable(NoJudgement::NotOnline));
         }
         let eras = node.ledger_rules.as_ref();
-        // Between a fork and its first block the tip still has the rules
-        // before the fork, by which nothing new can be judged.
         // `transaction_terms` gives the rules of now in that time.
         let now = node.current_tick().await?;
-        if eras.at_slot(now.slot).era != eras.at_slot(info.slot).era {
+        if fork_pending(eras, info.slot, now.slot) {
             return Ok(SendAnswer::Unavailable(NoJudgement::ForkPending));
         }
         if !desk.is_at(info.tip) {
@@ -660,7 +664,10 @@ pub fn send_transaction(
             Verdict::Again(held) => {
                 let (hash, tx) = *held;
                 Ok(match hand_on(node, hash, tx).await? {
-                    Some(refusal) => SendAnswer::Refused(refusal),
+                    Some(refusal) => {
+                        desk.let_go(&hash);
+                        SendAnswer::Refused(refusal)
+                    }
                     None => SendAnswer::Submitted(hash.0),
                 })
             }
@@ -712,6 +719,8 @@ async fn hand_on(node: &NodeHandle, key: TxHash, tx: CheckedTx) -> LibResult<Opt
         )
     })?;
     match answer {
+        // For a key the list has, the service tries to send the bytes again
+        // and answers ok; the error is named for completeness.
         Ok(()) | Err(MempoolError::ExistingItem) => Ok(None),
         Err(MempoolError::UnacceptedForkDigest(_)) => Ok(Some(Refusal::WrongFork)),
         Err(

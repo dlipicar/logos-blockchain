@@ -493,7 +493,9 @@ pub fn effects_of(d: EffectsData) -> r::ChainEffectsResponse_Ok {
 
 /// Whether the effects of an era's largest block fit an answer. No reader ever
 /// gets beyond a block that does not. A quarter of the frame is left for what
-/// the block itself did: its rewards and unlocks.
+/// the block itself did: its rewards and unlocks. That is room for tens of
+/// thousands of notes; the ledger sets no bound on the rewards an epoch's first
+/// block pays out, so this says nothing about them.
 pub const fn largest_block_fits(max_transactions_size: u64) -> bool {
     max_transactions_size.saturating_mul(EFFECTS_GROWTH) <= FRAME / 4 * 3
 }

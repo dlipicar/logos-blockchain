@@ -26,6 +26,7 @@ use lb_core::{
     },
     sdp::service_notes,
 };
+use lb_cryptarchia_engine::Slot;
 use lb_ledger::{
     GasAndFees, LedgerError, LedgerState,
     config::{EraScheduledConfig, config_for_slot},
@@ -44,9 +45,13 @@ pub const MAX_SEND_WAITING: u16 = 4096;
 pub const MAX_PROOFS_PER_SECOND: u16 = 1000;
 /// [IMPL] the most bytes all waiting transactions together may take.
 pub const MAX_SEND_HELD: u64 = 256 * 1024 * 1024;
-/// [IMPL] how old the last handing on of a held transaction is before the same
-/// bytes make the node hand it on again. The node's list sends a transaction
-/// to the network when it is handed in, and not by itself later.
+/// [IMPL] how long after a transaction was handed on the same bytes make the
+/// node try again; after each time the wait doubles. The node sends a
+/// transaction when it is handed in, and gives up when it finds no peer in half
+/// a minute. Only then does a repeat send anything: the network library refuses
+/// a message it sent before, with a warning in the log. Strangers cause those
+/// warnings, so the wait grows: nine for a transaction in the nine hours the
+/// node keeps it.
 pub const HAND_ON_AGAIN: Duration = Duration::from_secs(60);
 
 pub type CheckedTx = SignedOps<Preverified, StandardMode>;
@@ -375,7 +380,10 @@ struct Held {
     bytes: [u8; 32],
     hash: TxHash,
     tx: CheckedTx,
-    handed_on: Instant,
+    /// When the same bytes make the node hand it on again, and how long it
+    /// waited for that.
+    again_at: Instant,
+    wait: Duration,
 }
 
 /// A transaction that passed, to be given to the node and then kept.
@@ -441,6 +449,12 @@ impl ProofBudget {
         self.left -= f64::from(proofs);
         true
     }
+}
+
+/// Whether the chain's rules changed after the tip and no block has the new
+/// ones yet. Nothing can be judged then: the tip's ledger has the old rules.
+pub fn fork_pending(eras: &EraScheduledConfig, tip: Slot, now: Slot) -> bool {
+    eras.at_slot(now).era != eras.at_slot(tip).era
 }
 
 /// The transactions strangers handed in that are in no block yet, and the
@@ -557,14 +571,20 @@ impl Desk {
         }
         let digest: [u8; 32] = Sha256::digest(bytes).into();
         if let Some(h) = self.held.iter_mut().find(|h| h.bytes == digest) {
-            if now.saturating_duration_since(h.handed_on) < HAND_ON_AGAIN {
+            if now < h.again_at {
                 return Ok(Verdict::Answer(SendAnswer::Submitted(h.hash.0)));
             }
-            h.handed_on = now;
+            h.wait *= 2;
+            h.again_at = now + h.wait;
             return Ok(Verdict::Again(Box::new((h.hash, h.tx.clone()))));
         }
 
         let config = config_for_slot(eras, base.slot());
+        // No block has room for it. The node's list says so too, but only
+        // after the proofs.
+        if bytes.len() > config.max_transactions_size as usize {
+            return Err(Refusal::NotValid);
+        }
         let context = TxDecodeContext {
             era: config.tx_era,
             max_op_data_size: config.max_op_data_size,
@@ -589,7 +609,11 @@ impl Desk {
         {
             return Err(Refusal::KindRefused);
         }
-        if self.held.len() >= usize::from(limits.max_waiting) {
+        // The same operations with other signatures or proofs: the chain takes
+        // them once, so they are checked, and neither kept nor passed on.
+        let hash = tx.hash();
+        let known = self.held.iter().any(|h| h.hash == hash);
+        if !known && self.held.len() >= usize::from(limits.max_waiting) {
             return not_now(NoJudgement::QueueFull);
         }
 
@@ -611,7 +635,6 @@ impl Desk {
             log(&format!("the static checks: {e}"));
             verification_refusal(&e)
         })?;
-        let hash = tx.hash();
         let (_, gas, _, batch) = base
             .clone()
             .try_apply_transaction::<_, HeaderId>(eras, &tx)
@@ -625,9 +648,6 @@ impl Desk {
                 log(&format!("the gas of a block: {e}"));
                 ledger_refusal(&e)
             })?;
-        // The same operations with other signatures or proofs: the chain takes
-        // them once, so they are checked, and neither kept nor passed on.
-        let known = self.held.iter().any(|h| h.hash == hash);
         let after = if known {
             None
         } else {
@@ -671,9 +691,17 @@ impl Desk {
             bytes,
             hash,
             tx,
-            handed_on: now,
+            again_at: now + HAND_ON_AGAIN,
+            wait: HAND_ON_AGAIN,
         });
         self.after = Some(after);
+    }
+
+    /// Lets go of one that the node took once and now refuses. The ledger with
+    /// the others applied is built again before the next check.
+    pub fn let_go(&mut self, hash: &TxHash) {
+        self.held.retain(|h| h.hash != *hash);
+        self.tip = None;
     }
 }
 

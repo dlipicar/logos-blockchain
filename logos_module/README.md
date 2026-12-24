@@ -84,8 +84,16 @@ own repository unchanged (§3.1).
     and operations of one transaction, how many wait, and how many proofs are
     checked a second (a leader's claim counts as two, and before anything of it
     is checked). None of the five has a default.
-  - The same bytes again are `submitted` without another check while they wait;
-    after a minute the node also hands them on again.
+  - How many wait and how many proofs are checked are totals over all callers,
+    so one caller can use them up.
+    One transaction can close sending for `max_operations` divided by
+    `proofs_per_second`, in seconds: 25 seconds at 255 and 10, and twice that
+    with "leader-claim" among the kinds. So keep `max_operations` small, and
+    name "leader-claim" only where apps need it.
+  - The same bytes again are `submitted` without another check while they wait.
+    After a minute, and then after twice as long each time, they also make the
+    node try to send them again. That helps only if it found no peer before:
+    the network layer does not send the same transaction twice.
   - From a chain upgrade to its first block the ledger still has the old rules
     and the network the new ones. `transaction_terms` then gives the new ones,
     and `send_transaction` answers "fork-pending". The first block of the new
