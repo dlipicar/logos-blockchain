@@ -40,17 +40,50 @@ own repository unchanged (§3.1).
   nothing names the blocks a `blocks` page returns or the transactions inside
   a block (ISSUES.md 214). The block's signature is given. The
   processed-blocks stream, which the events come from, has the ids and hashes.
-- **Contract v3** (`blockchain_module.cddl`; G469 as amended 2026-12-02, the
-  owner's O1), extending v2 and v1: every declaration of v2 with its kind, name
+- **Contract v3** (`contracts/v3.cddl`, frozen at the commit
+  `contracts/v3.freeze` names; G469 as amended 2026-12-02, the owner's O1),
+  extending v2 and v1: every declaration of v2 with its kind, name
   and body, the two mining toggles (Proof of work, below), and
-  `lcn.metrics_source` under `_implements` (Metrics, below). The descriptor
-  names v1's and v2's roots under `extends` (INTERFACE l.1693-1711), so the
-  module provides all three: a consumer, a route or a policy rule that names
-  v1's or v2's root keeps its exact view. What this document says v2 does not
-  have, v3 does not have either. `contracts/roots` records each published
-  text's root; T21 recomputes them, so a declaration changed in place fails.
-  The next change of a declaration freezes this text as `contracts/v3.cddl` and
-  makes v4.
+  `lcn.metrics_source` under `_implements` (Metrics, below). What this
+  document says v2 does not have, v3 does not have either.
+- **Contract v4** (`blockchain_module.cddl`; a candidate, not frozen):
+  v3's declarations, none added or changed, and two more interfaces under
+  `_implements`, `blockchain_public_read` and `blockchain_public_send` (For
+  apps without a node, below). The descriptor names v1's, v2's and v3's roots
+  under `extends` (INTERFACE l.1693-1711), so the module provides all four: a
+  consumer, a route or a policy rule that names an earlier root keeps its
+  exact view. **v4's root ends when one of the two interfaces grows:** the
+  module then implements the interface's new root instead, and a contract that
+  implements less does not extend v4 (COMMITMENT l.954-963). So name v3, v2 or
+  v1 in a rule or a route, or the interface's own root, not v4's.
+  `contracts/roots` records each text's root; T22 recomputes them, so a
+  declaration changed in place fails.
+- **For apps without a node** (`contracts/blockchain_public_read.cddl`,
+  `contracts/blockchain_public_send.cddl`): what an operator can offer to
+  callers it does not know. The contracts say what each answer means; this is
+  how the module gives them.
+  - The reads touch neither the wallet nor the keys, and none takes an address:
+    an app reads what each block did to every note (`chain_effects`) and picks
+    out its own. An answer holds at most 512 blocks or 8 MiB, one block at
+    least, and `next_slot` says where to go on. Before it answers, the module
+    checks that every block names the one before it and that the last one is
+    the tip; if the chain moved meanwhile it reads again, once, and then
+    answers `library-error`. It never leaves out a block.
+  - They have two worker threads of their own and at most 32 calls waiting
+    (then `busy`), so strangers never hold up the operator's own calls.
+  - `chain_moved_event` comes once per block from when the node is online.
+  - `send_transaction` checks a transaction as a block at the node's tip would,
+    the cheap checks first and the proofs last, and beside the ones it handed
+    on that are in no block yet. The node's own `submit_signed_transaction`
+    looks at the shape only. One worker does this. What waits is kept in
+    memory, so after a restart the module does not know of a conflict with a
+    transaction from before it.
+  - **Nothing can be handed in until the operator says what**
+    (`public_send` in the configuration): the kinds of operations, the bytes
+    and operations of one transaction, how many wait, and how many a second
+    may reach the proofs. None of the five has a default.
+  - A refusal's `reason` is a fixed sentence for its code. The library's own
+    words go to the log, at most one line a second.
 - **`deployment_info`** asks the library's `get_deployment_info` with the
   module's user configuration and the deployment the node started from: the
   module's checked copy with `deployment.sha256`, the file named without it
@@ -349,9 +382,9 @@ own repository unchanged (§3.1).
   - `remove_key` is not in v2 (draft 3c): a removed key's funds would be
     lost, and the module cannot prove a key empty that a key method added
     after the wallet's first start.
-- **Policy classes** (`policy-classes.json`, format 1,
-  `logos-core-nim.policy-classes.v1`: provisional, [IMPL] under G476 as
-  revised). This module owns the format; N-6a's node-profile generator (G140)
+- **Policy classes** (`policy-classes.json`, format 2,
+  `logos-core-nim.policy-classes.v2`: provisional, [IMPL] under G476 as
+  amended 2026-12-23). This module owns the format; N-6a's node-profile generator (G140)
   adapts to it when its plan is made. Each entry lists, for one class and one
   contract, the names of methods and events exactly as the schema declares
   them, with the namespace (`blockchain.node_info`; an event keeps its
@@ -373,17 +406,25 @@ own repository unchanged (§3.1).
   balances, notes, vouchers, rewards, `participation_data`), `spend`,
   `keys` (`generate_key`, `add_placed_key`) and, in v3 only, `pow-mining`
   (`pow_start_mining`, `pow_stop_mining`; the owner's O4): a subject that may
-  turn mining on and off need not hold `spend`. Every class is local by
-  default; the file can only forbid, with `"remote": "never"` (spend, keys
-  and, [IMPL], pow-mining), and the generator refuses to grant a never-remote
-  class to a subject that names a Runtime. Paths in `contracts` are relative
+  turn mining on and off need not hold `spend`. Two more are for callers the
+  operator does not know: `public-read` and `public-send`, all of
+  `blockchain_public_read` and all of `blockchain_public_send`. Every class is
+  local by default. `"remote": "never"` (spend, keys and, [IMPL], pow-mining)
+  forbids: the generator refuses to grant such a class to a subject that names
+  a Runtime. `"remote": "public"` stands on the classes of the contracts under
+  `interfaces` and nowhere else: only those may reach a caller admitted
+  without being known. v4 is under `contracts` with no class: a subject gets
+  `discover` on its root and calls through v3's, v2's or v1's, or an
+  interface's. So `logosctl call` and `subscribe` need `--contract` with one of
+  those roots when the rules come from the classes; without it they ask for
+  v4's, and the answer is `NOT_AUTHORISED` (T9). Paths in `contracts` are relative
   to the file; the generator reads it from the installed package, at the paths
   its manifest declares. A contract's root is `schemaRoot(buildSchema(text,
   pinnedContext()))` over the document's bytes, the procedure `lcn-gen` uses
-  for the kit (v3 names an interface under `_implements`, so its schema is
-  built with that document, as `acceptContractSet` does), and a name's is
+  for the kit (v3 and v4 name interfaces under `_implements`, so their schemas are
+  built with those documents, as `acceptContractSet` does), and a name's is
   `declarationRoot` of the declaration that schema finds by it (the kit
-  carries the documents, not a root constant, so T21 compares against the
+  carries the documents, not a root constant, so T22 compares against the
   binding the Runtime accepts); the generator sorts what it writes by those
   roots, so the order of names here carries no meaning (they are ascending for
   stable diffs). Parsing is closed: an unknown key, field or repeated pair of
@@ -392,7 +433,7 @@ own repository unchanged (§3.1).
   are granted on that interface's own root. Once N-6a pins a class name, the
   class may gain names, a name never moves to a class more subjects hold, and
   a class's meaning never widens: a different grouping takes a new name.
-- **Configuration** (`blockchain_config.cddl`, schema v3; G422, G474). A new
+- **Configuration** (`blockchain_config.cddl`, schema v4; G422, G474). A new
   value takes effect at the next start. `time.ntp_server` names the time
   server; `127.0.0.1:9` is the offline value: an IP literal, so no resolver is
   asked and nothing answers, and the node keeps its slot timer on the local
@@ -405,21 +446,22 @@ own repository unchanged (§3.1).
   count (draft 3d, [IMPL]). An operator who needs fewer lists
   `TOKIO_WORKER_THREADS` in `module_host_env` (not one of the library's names,
   so `_init` allows it).
-- **Configuration v3 and an existing instance.** v3 adds `metrics`, optional:
-  the one reason for a new version. `contracts/config-v2.cddl` keeps v2 as a
-  record (`contracts/config-v2.freeze` names its commit, `contracts/roots` its
-  root). Every v2 value is a v3 value, but a configuration schema has no
-  extension: a value retained under v2's schema commitment is not eligible for
-  startup under v3's (CONFIGURATION l.145-146), and a changed schema binding
+- **Configuration v4 and an existing instance.** v3 added `metrics` and v4
+  adds `public_send`, both optional: the one reason for each new version.
+  `contracts/config-v2.cddl` and `config-v3.cddl` keep the earlier ones as
+  records (their `.freeze` files name their commits, `contracts/roots` their
+  roots). Every v2 or v3 value is a v4 value, but a configuration schema has no
+  extension: a value retained under an earlier schema commitment is not eligible
+  for startup under v4's (CONFIGURATION l.145-146), and a changed schema binding
   makes a new instance (l.255). The binding holds the schema's text, so an edit
   of a comment in `blockchain_config.cddl` changes it too (core's
   `bindingDigest`). So an instance that ran an earlier contract or schema is
   not moved in place: the Runtime refuses its changed record. **An operator
-  with a v2 instance** replaces it (core's DAEMON.md, "Replacing an instance"):
+  with an earlier instance** replaces it (core's DAEMON.md, "Replacing an instance"):
   read its value (`logosctl config get`), stop logosd, back up `state/`, and
   configure an instance with its own id and state assignment, this
   `blockchain_config.cddl`'s declaration, the complete value as
-  `provisioned_configuration`, the v3 record (Under logosd, below) and a
+  `provisioned_configuration`, the v4 record (Under logosd, below) and a
   `state_transfers` entry from the old instance. The keys, the chain state and
   the spend records go with the state directory. A rule or grant that names the
   old instance does not cover the new one.
@@ -571,9 +613,10 @@ T9 builds this one):
 
 - `modules`: the instance with `implementation` `process_hosted_dynamic`
   (the library as its artifact, with its BLAKE3-256 hash), `primary_contract`
-  the root of `blockchain_module.cddl` (v3), `extends` the roots of
-  `contracts/v1.cddl` and `contracts/v2.cddl`, `implements` the root of
-  `lcn.metrics_source` (the Runtime compares the sets, G393: with one missing
+  the root of `blockchain_module.cddl` (v4), `extends` the roots of
+  `contracts/v1.cddl`, `v2.cddl` and `v3.cddl`, `implements` the roots of
+  `lcn.metrics_source`, `blockchain_public_read` and `blockchain_public_send`
+  (the Runtime compares the sets, G393: with one missing
   the start ends `initialization-failed`, such as "the extended contracts
   differ from the expected ones"), `configuration` the declaration of
   `blockchain_config.cddl` (root `blockchain_config.root`, no default),
@@ -587,11 +630,13 @@ T9 builds this one):
   `NOT_AUTHORISED` (`authority-denied`, G110);
 - for `logosctl call`, `subscribe` and `describe`: a rule granting `lcn_call`
   `provider-access` (discover, establish-route, renew-route, call,
-  subscribe-event) on each of these roots: v3's, v2's, v1's and
-  `lcn.metrics_source`'s (the Runtime describes a provider only if every one of
+  subscribe-event) on each of these roots: v4's, v3's, v2's, v1's and the three
+  interfaces' (the Runtime describes a provider only if every one of
   its contracts may be discovered, RUNTIME l.428; with one missing every call
   is `NOT_AUTHORISED`), and one granting the instance its own `publish-event`
-  on v3's root;
+  on each root that has events: v4's, v3's, v2's, v1's and
+  `blockchain_public_read`'s (the decision names the contract the
+  subscriber's route selected);
 - `runtime.module_host_env`, when set, names none of the library's variables
   (I133: the start would be refused, naming it);
 - `runtime.module_host`, and a session directory short enough for the
@@ -607,14 +652,14 @@ T9 builds this one):
 The module is a native Rust crate (`logos_module/rust/`, package
 `logos-blockchain-module`) built against `logos-sdk-rust` and the workspace's
 blockchain node crates. Generated bindings live in `rust/src/generated/`
-(produced from `blockchain_module.cddl`, `contracts/v1.cddl`,
-`contracts/v2.cddl`, `blockchain_config.cddl` and `logos-sdk-common`'s
-`lcn_metrics_source.cddl` via `lcn-common describe` + `logos-sdk-gen render
+(produced from `blockchain_module.cddl`, `contracts/v1.cddl` to `v3.cddl`, the
+two interfaces in `contracts/`, `blockchain_config.cddl` and
+`logos-sdk-common`'s `lcn_metrics_source.cddl` via `lcn-common describe` + `logos-sdk-gen render
 --async-api`) and are checked for freshness during the Nix release build.
 
 - **Nix release package:** `nix build .#blockchain-module` builds the release
   `cdylib` (`lib/liblogos_blockchain_module.{so,dylib}` with fat LTO, debuginfo
-  stripped, and the canonical 47-symbol export list enforced by
+  stripped, and the canonical 53-symbol export list enforced by
   `rust/build.rs`), plus, under `share/logos-blockchain-module/`, the contract,
   the configuration schema, the descriptor, the symbol lists,
   `policy-classes.json` and `contracts/` (the frozen texts, their freezes and
@@ -624,7 +669,7 @@ blockchain node crates. Generated bindings live in `rust/src/generated/`
   suites under `tests/`.
 - **Cargo build / unit tests:** from the repository root,
   `cargo test --locked -p logos-blockchain-module --lib` runs the Rust unit
-  tests (`logos_module/rust/src/tests.rs`), and
+  tests (`logos_module/rust/src/tests.rs` and `public_tests.rs`), and
   `cargo build --locked --profile release -p logos-blockchain-module --lib`
   builds the native module locally (with `LBC_ROOT_DIR` and `RAPIDSNARK_LIB_DIR`
   set as in the flake's dev shell).
@@ -637,7 +682,7 @@ Run all checks via Nix from the repository root:
 nix flake check
 ```
 
-This runs 26 checks (`logos_module/nix/blockchain-module.nix`):
+This runs 28 checks (`logos_module/nix/blockchain-module.nix`):
 - `blockchain-module-cargo-tests`: Rust unit tests (`rust/src/tests.rs`,
   including BLAKE3 vectors, `libenv` source pin, `SpendBook`, golden fixtures,
   and `BlocksPager`);
@@ -647,7 +692,7 @@ This runs 26 checks (`logos_module/nix/blockchain-module.nix`):
   (export list, dynamic deps, glibc floor, placement);
 - `blockchain-module-conform`: `lcn-conform check` against the release cdylib;
 - `logos-blockchain-c-cargo-tests` and `logos-blockchain-utils-lcn-tests`;
-- `blockchain-module-<suite>-orc`: all 20 by-path Nim integration, contract,
+- `blockchain-module-<suite>-orc`: all 22 by-path Nim integration, contract,
   and hosted suites under `tests/` driven against the native Rust cdylib.
 
 To run a single Nim suite outside Nix (with `LBM_ARTIFACT`, `LBM_TEST_ARTIFACT`,
@@ -695,8 +740,10 @@ nim c -r --hints:off --mm:orc tests/<suite>.nim
   freezes), T13 `test_reads` (live reads, paging, `open_metrics` bounds,
   `deployment_info` era change), T14 `test_events_v2`, T15 `test_spending`, T16
   `test_long_calls`, T17 `test_keys`, T18 `test_two_nodes`, T19 `test_channels`,
-  T20 `test_prover_log`, T21 `test_contract_v3` (v3 against v2 and v1, the
-  recorded roots, configuration v3 against v2, the policy classes), and
+  T20 `test_prover_log`, T21 `test_contract_v3` (v3 against v2 and v1,
+  configuration v3 against v2, the freezes), T22 `test_contract_v4` (v4 against
+  v3, the two interfaces, the recorded roots, configuration v4 against v3, the
+  policy classes), T23 `test_public` (the two interfaces on a live devnet), and
   Cargo's `blockchain-module-cargo-tests` (`rust/src/tests.rs`).
 - T15, T16, T18 and T19 run on the short-epoch deployment
   (`tests/support/spending.nim`, `shortEpochDeployment`): the flat
