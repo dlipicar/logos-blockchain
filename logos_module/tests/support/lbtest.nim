@@ -99,6 +99,8 @@ const
   maxNewBlockBytes = 16384 ## 32 bytes per transaction hash: about 500 of them
   maxLibEvents* = 256 ## v2's `lib_event`
   maxLibBytes = 128
+  maxMoved* = 512 ## `blockchain_public_read.chain_moved_event`
+  maxMovedBytes = 256
 
 type Store[N, B: static int] = object
   count: Atomic[int]
@@ -111,6 +113,7 @@ var
   progressStore: Store[maxEvents, maxEventBytes]
   newBlockStore: Store[maxNewBlocks, maxNewBlockBytes]
   libStore: Store[maxLibEvents, maxLibBytes]
+  movedStore: Store[maxMoved, maxMovedBytes]
   eventState: byte
 initLock(eventsLock)
 
@@ -142,6 +145,8 @@ proc recordEvent(
       keep(newBlockStore, cborData, n)
     elif cstrcmp(eventName, "blockchain.lib_event") == 0:
       keep(libStore, cborData, n)
+    elif cstrcmp(eventName, "blockchain_public_read.chain_moved_event") == 0:
+      keep(movedStore, cborData, n)
     else:
       eventOverflow += 1
   CErrorCode(0)
@@ -155,6 +160,9 @@ proc newBlocksSeen*(): int =
 proc libEventsSeen*(): int =
   libStore.count.load
 
+proc movedEventsSeen*(): int =
+  movedStore.count.load
+
 proc eventsRefused*(): int =
   ## Events of no known name, past their bound, or past their store.
   eventOverflow.load
@@ -164,6 +172,7 @@ proc clearEvents*() =
     progressStore.count.store(0)
     newBlockStore.count.store(0)
     libStore.count.store(0)
+    movedStore.count.store(0)
   eventOverflow.store(0)
 
 template copied(st: untyped, i: int): seq[byte] =
@@ -185,6 +194,11 @@ proc newBlockEvent*(i: int): BlockchainNewBlockEvent =
 
 proc libEvent*(i: int): BlockchainLibEvent =
   BlockchainLibEvent.decode(copied(libStore, i)).expect("a lib_event")
+
+proc movedEvent*(i: int): BlockchainPublicReadChainMovedEvent =
+  BlockchainPublicReadChainMovedEvent.decode(copied(movedStore, i)).expect(
+    "a chain_moved_event"
+  )
 
 # Runtime Control: a stub that records `report_failure` (T8) ---------------------------
 

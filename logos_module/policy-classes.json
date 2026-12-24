@@ -1,11 +1,18 @@
 {
-  "format": "logos-core-nim.policy-classes.v1",
+  "format": "logos-core-nim.policy-classes.v2",
   "module": "blockchain_module",
   "contracts": {
     "v1": "contracts/v1.cddl",
     "v2": "contracts/v2.cddl",
-    "v3": "blockchain_module.cddl"
+    "v3": "contracts/v3.cddl",
+    "v4": "blockchain_module.cddl",
+    "blockchain_public_read": "contracts/blockchain_public_read.cddl",
+    "blockchain_public_send": "contracts/blockchain_public_send.cddl"
   },
+  "interfaces": [
+    "blockchain_public_read",
+    "blockchain_public_send"
+  ],
   "classes": [
     {
       "class": "chain-read",
@@ -187,6 +194,30 @@
         "blockchain.participation_data",
         "blockchain.pow_claimable_rewards",
         "blockchain.wallet_notes"
+      ],
+      "events": []
+    },
+    {
+      "class": "public-read",
+      "contract": "blockchain_public_read",
+      "remote": "public",
+      "methods": [
+        "blockchain_public_read.chain_effects",
+        "blockchain_public_read.channel_view",
+        "blockchain_public_read.raw_transaction",
+        "blockchain_public_read.transaction_terms"
+      ],
+      "events": [
+        "blockchain_public_read.chain_moved_event"
+      ]
+    },
+    {
+      "class": "public-send",
+      "contract": "blockchain_public_send",
+      "remote": "public",
+      "methods": [
+        "blockchain_public_send.send_terms",
+        "blockchain_public_send.send_transaction"
       ],
       "events": []
     }

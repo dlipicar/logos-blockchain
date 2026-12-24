@@ -10,8 +10,8 @@ import logos_sdk_common/codegen/common_types
 export nimrt, common_types
 
 const
-  primaryDocument = "; -- metadata --\x0A_module = \"blockchain_module\"\x0A_implements = [\x0A  h\'3ada1c27f23d15cce47a06364185cf528b5131f94025a5ba4e66434b4b381cd3\',\x0A]\x0A\x0A; The blockchain module\'s contract, v3 (logos-core-nim\'s DECISIONS G469 as\x0A; amended 2026-12-02; the owner\'s O1), extending v2 (contracts/v2.cddl,\x0A; frozen) and v1 (contracts/v1.cddl, frozen; G424). Every v2 declaration, and\x0A; so every v1 one, is below with its kind, name and body (COMMITMENT \xC2\xA79.1).\x0A; v2 added the rest of the library\'s surface to v1\x0A; (tier5-plans/stepN-5-plan.md \xC2\xA74.1); v3 adds `pow_start_mining` and\x0A; `pow_stop_mining`, and implements `lcn.metrics_source` (`_implements`). A\x0A; consumer or a policy that names v2\'s or v1\'s root keeps binding: the module\x0A; provides all three.\x0A;\x0A; v1\'s rules hold for every method (G424): each response has the open\x0A; `unavailable` arm, with `code` and the module\'s own `reason`, never the\x0A; library\'s text, and no request holds a path (G99). Two recorded exceptions\x0A; carry the library\'s text: `open_metrics` (G470) and `lcn.metrics_source`\'s\x0A; `collect_open_metrics_text` (G756). That interface\'s methods are in no policy\x0A; class: they are granted on its own root.\x0A;\x0A; Codes v2 adds in that arm, beside v1\'s \"node-stopped\", \"library-error\" and\x0A; \"busy\": \"unmapped\" (the library answered something the mapping cannot\x0A; represent: a shape or a value it does not know; G470), \"too-large\" and\x0A; \"metrics-off\" (`open_metrics`), \"not-declared\" (`blend_rewards`: the node\x0A; has no Blend declaration), \"bad-request\" (a list over the module\'s bound,\x0A; or a range that is empty). The arm stays open: a consumer treats any\x0A; other code as unavailable too.\x0A;\x0A; Bytes are bytes: the library\'s hex strings (hashes, keys, ids, proofs) are\x0A; `bstr` here. Keys and note ids are 32 bytes, as the library gives them\x0A; (little-endian field elements where the library says so).\x0A\x0Ablockchain.header_id = bstr .size 32\x0Ablockchain.code = tstr .size (1..64)\x0Ablockchain.reason = tstr .size (0..512)\x0A\x0A; Each node method\'s second arm, `status: \"unavailable\"`, is every expected\x0A; unavailable outcome of it (RUNTIME l.614). `code` is open: v1 sends\x0A; \"node-stopped\" (the inner node ended by itself and the module has reported\x0A; its failure, RUNTIME l.3654), \"library-error\" (a call the library refused)\x0A; and \"busy\" (the module\'s job table is full). A consumer treats any other\x0A; code as unavailable too, so later versions may send new codes without\x0A; changing a declaration. `reason` is the module\'s own short text, never the\x0A; library\'s. The arm is written out in each response, since a response\'s arms\x0A; are maps (COMMITMENT \xC2\xA73.1 step 5).\x0A\x0Ablockchain.node_info_request = {}\x0A\x0Ablockchain.node_info_response = {\x0A  status: \"ok\",\x0A  version: tstr .size (1..64),\x0A  commit: tstr .size (0..64),\x0A  chain_id: tstr .size (1..256),\x0A  peer_id: tstr .size (1..128),\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.cryptarchia_info_request = {}\x0A\x0Ablockchain.cryptarchia_info_response = {\x0A  status: \"ok\",\x0A  ; \"other\" stands for any state the library adds, and for its NotStarted.\x0A  mode: \"bootstrapping\" / \"online\" / \"other\",\x0A  tip: blockchain.header_id,\x0A  lib: blockchain.header_id,\x0A  slot: uint64,\x0A  height: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.network_info_request = {}\x0A\x0Ablockchain.network_info_response = {\x0A  status: \"ok\",\x0A  peers: uint32,\x0A  connections: uint32,\x0A  pending_connections: uint32,\x0A  discovered_peers: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; One per block the node processed, in the library\'s order.\x0Ablockchain.chain_progress_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  transactions: uint32,\x0A  tip: blockchain.header_id,\x0A  tip_slot: uint64,\x0A  lib: blockchain.header_id,\x0A  lib_slot: uint64,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; v2 (stepN-5-plan.md \xC2\xA73, \xC2\xA74.2; G469, G470). The types first, then the reads,\x0A; then the events.\x0A\x0Ablockchain.hash = bstr .size 32\x0Ablockchain.key = bstr .size 32\x0Ablockchain.note_id = bstr .size 32\x0A\x0A; A read of a block, a transaction, its events or a channel that the node does\x0A; not hold answers `not-found`, not `unavailable`: the node answered.\x0A\x0Ablockchain.fork_digest_request = {}\x0A\x0Ablockchain.fork_digest_response = {\x0A  status: \"ok\",\x0A  fork_digest: bstr .size 32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.era_timing = {\x0A  ; the epoch the era starts at\x0A  first_epoch: uint32,\x0A  slot_duration_ms: uint64,\x0A  slots_per_epoch: uint64,\x0A}\x0A\x0Ablockchain.time_info_request = {}\x0A\x0Ablockchain.time_info_response = {\x0A  status: \"ok\",\x0A  ; seconds since the Unix epoch\x0A  genesis_time: int64,\x0A  current_slot: uint64,\x0A  current_epoch: uint32,\x0A  ; The chain\'s eras, in order, at least one: the first starts at genesis,\x0A  ; and an era\'s position in the list is its number.\x0A  eras: [* blockchain.era_timing],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The deployment the node was started with (I127). The library describes it\x0A; for each call, from the deployment the start read: the module\'s checked copy\x0A; when `deployment.sha256` is set, the file `deployment.file` names otherwise\x0A; (as that file is at the call), the built-in one when the configuration names\x0A; none; never from the environment. `chain_id` is `node_info`\'s. The protocol\x0A; names are those in force when the call is answered: blend, cryptarchia,\x0A; chain sync and mempool follow the fork digest of the era the wall clock is\x0A; in, kademlia and identify the genesis block.\x0Ablockchain.protocol_names = {\x0A  blend: tstr .size (1..256),\x0A  cryptarchia: tstr .size (1..256),\x0A  kademlia: tstr .size (1..256),\x0A  identify: tstr .size (1..256),\x0A  chain_sync: tstr .size (1..256),\x0A  mempool: tstr .size (1..256),\x0A}\x0A\x0Ablockchain.deployment_info_request = {}\x0A\x0Ablockchain.deployment_info_response = {\x0A  status: \"ok\",\x0A  chain_id: tstr .size (1..256),\x0A  ; seconds since the Unix epoch\x0A  genesis_time: uint32,\x0A  ; the library\'s version\x0A  node_version: tstr .size (1..64),\x0A  protocol_names: blockchain.protocol_names,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `open_metrics` (G470, a recorded exception to D20 (c) and to the rule on the\x0A; library\'s text): one OpenMetrics document, whole, as the library renders\x0A; it. Over 256 KiB the call answers `unavailable` with \"too-large\", never a\x0A; cut document. With the library\'s metrics off it answers \"metrics-off\".\x0Ablockchain.open_metrics_request = {}\x0A\x0Ablockchain.open_metrics_response = {\x0A  status: \"ok\",\x0A  text: tstr,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The wallet. `tip`, when given, is the block the read is made at; absent,\x0A; the module reads the node\'s tip first. `balance` and `wallet_notes` name the\x0A; block they read at (I130 [IMPL]).\x0A;\x0A; A balance or a list of notes is what the wallet has indexed for the address\x0A; at that block. The wallet indexes a key\'s notes from the ledger at its first\x0A; start only: for a key added to the node\'s keys after that, the notes it\x0A; received before the start that first loaded it are not counted.\x0A;\x0A; An address the wallet holds with no notes at that block reads a balance of 0\x0A; and no notes. An address the wallet does not hold answers `not-found`, as a\x0A; block the node does not hold does: the node answered, and asking again does\x0A; not help until the key is added. A block the node does not hold given as\x0A; `tip` answers `unavailable` (the library refuses it), never 0.\x0A; A \"zk\" key a key method added since this start answers `unavailable` with\x0A; \"key-not-loaded\": the wallet holds it from the next start (Keys, below).\x0A\x0Ablockchain.known_addresses_request = {}\x0A\x0Ablockchain.known_addresses_response = {\x0A  status: \"ok\",\x0A  ; the wallet\'s public keys\x0A  addresses: [* blockchain.key],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.balance_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.balance_response = {\x0A  status: \"ok\",\x0A  ; the block the balance was read at\x0A  tip: blockchain.header_id,\x0A  balance: uint64,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.wallet_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A}\x0A\x0Ablockchain.wallet_notes_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.wallet_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; the address\'s spendable notes at `tip`\x0A  notes: [* blockchain.wallet_note],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.leader_aged_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A  ; the wallet address holding the note\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.leader_aged_notes_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.leader_aged_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; The wallet\'s notes in the epoch\'s aged snapshot: an empty list means the\x0A  ; node cannot lead at `tip`.\x0A  notes: [* blockchain.leader_aged_note],\x0A  ; across `notes`, saturating\x0A  total_value: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.claimable_voucher = {\x0A  commitment: blockchain.hash,\x0A  nullifier: blockchain.hash,\x0A}\x0A\x0Ablockchain.claimable_vouchers_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.claimable_vouchers_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  vouchers: [* blockchain.claimable_voucher],\x0A  ; What one voucher pays at `tip`: a snapshot, not a promise.\x0A  reward_amount: uint64,\x0A  ; `reward_amount` times the vouchers\' count\x0A  total_claimable: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; PoW.\x0A\x0Ablockchain.pow_claim_target = {\x0A  public_key: blockchain.key,\x0A  threshold: uint64,\x0A  ; absent: the wallet could not be read\x0A  ? balance: uint64,\x0A}\x0A\x0Ablockchain.tick_unit = \"seconds\" / \"slots\"\x0A\x0Ablockchain.pow_auto_claim = {\x0A  armed: bool,\x0A  ; the period between claim attempts, in `tick_unit`\x0A  tick: uint64,\x0A  tick_unit: blockchain.tick_unit,\x0A  targets: [* blockchain.pow_claim_target],\x0A}\x0A\x0Ablockchain.pow_status_request = {}\x0A\x0Ablockchain.pow_status_response = {\x0A  status: \"ok\",\x0A  mining: bool,\x0A  rewards_enabled: bool,\x0A  auto_claim: blockchain.pow_auto_claim,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.pow_claimable_rewards_request = {}\x0A\x0Ablockchain.pow_claimable_rewards_response = {\x0A  status: \"ok\",\x0A  claimable_tickets: uint64,\x0A  ; for each claimable ticket, the slots it stays claimable\x0A  slots_until_expiry: [* uint64],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blend.\x0A\x0Ablockchain.blend_requirements_request = {}\x0A\x0Ablockchain.blend_requirements_response = {\x0A  status: \"ok\",\x0A  minimum_stake: uint64,\x0A  declaration_activation_delay_epochs: uint32,\x0A  withdrawal_unlock_delay_epochs: uint32,\x0A  inactivity_timeout_epochs: uint32,\x0A  minimum_network_size_for_rewards: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_reward_estimate = {\x0A  ; the epoch the reward is for\x0A  activity_epoch: uint32,\x0A  ; Blend income to be split\x0A  pool: uint64,\x0A  network_size: uint64,\x0A  network_proofs: uint64,\x0A  in_activity_epoch: bool,\x0A  did_submit_proof: bool,\x0A  is_premium: bool,\x0A  estimated_reward: uint64,\x0A}\x0A\x0A; A node with no Blend declaration has no rewards to give: the call answers\x0A; `unavailable` with \"not-declared\" [IMPL].\x0Ablockchain.blend_rewards_request = {}\x0A\x0Ablockchain.blend_rewards_response = {\x0A  status: \"ok\",\x0A  ; the declaration\'s zk id: rewards are minted to it\x0A  zk_id: blockchain.key,\x0A  ; absent while no epoch is being paid out\x0A  ? estimate: blockchain.blend_reward_estimate,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_declaration = {\x0A  id: blockchain.hash,\x0A  provider_id: blockchain.key,\x0A  ; the note the declaration locks\x0A  locked_note_id: blockchain.note_id,\x0A  locators: [* tstr .size (0..512)],\x0A  zk_id: blockchain.key,\x0A  created_epoch: uint32,\x0A  ; absent until the withdrawal lands\x0A  ? withdraw_at: uint32,\x0A  ; the first epoch whose snapshot includes the declaration\x0A  first_epoch_in_snapshot: uint32,\x0A}\x0A\x0Ablockchain.proof_state = \"pending\" / \"accepted\" / \"failed\" / \"not-required\"\x0A\x0Ablockchain.proof_reason = \"no-proof\" / \"declaration-not-found\" / \"funding-failed\" /\x0A  \"transaction-build-failed\" / \"mempool-rejected\" / \"first-epoch\" /\x0A  \"network-below-minimum\" / \"not-in-activity-epoch\"\x0A\x0Ablockchain.declaration_state = \"not-declared\" / \"pending\" / \"activating\" / \"active\" /\x0A  \"inactive\" / \"withdrawn\"\x0A\x0Ablockchain.blend_core = {\x0A  epoch_peers_total: uint64,\x0A  epoch_peers_healthy: uint64,\x0A  tokens_collected_in_current_epoch: uint64,\x0A}\x0A\x0Ablockchain.blend_activity = {\x0A  ; absent: no activity epoch\x0A  ? activity_epoch: uint32,\x0A  proof: blockchain.proof_state,\x0A  ; with \"failed\" and \"not-required\"\x0A  ? proof_reason: blockchain.proof_reason,\x0A  last_active_epoch: uint32,\x0A  ; the fee of the last activity proof submitted\x0A  ? last_fee: uint64,\x0A}\x0A\x0Ablockchain.blend_status_request = {}\x0A\x0Ablockchain.blend_status_response = {\x0A  status: \"ok\",\x0A  declaration_state: blockchain.declaration_state,\x0A  current_epoch: uint32,\x0A  ; absent while the declaration is not in the ledger\x0A  ? declaration: blockchain.blend_declaration,\x0A  ; absent while the declaration is not in the ledger, or activating\x0A  ? activity: blockchain.blend_activity,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blocks and transactions (Q5 (a): fully typed). The library\'s JSON is read\x0A; into these types on the module thread; a block or transaction the mapping\x0A; cannot read answers \"unmapped\", never a part of it. They are the library\'s\x0A; core form, as its reads answer it (the owner\'s rule of 2026-11-22): a header\x0A; carries no id and a transaction no hash, so the id or hash a caller asked\x0A; with is the key, and nothing names the blocks `blocks` returns or the\x0A; transactions inside a block (ISSUES.md 214).\x0A\x0Ablockchain.signature = bstr .size 64\x0A\x0Ablockchain.leader_proof = {\x0A  ; the compressed proof of leadership\x0A  proof: bstr .size 128,\x0A  entropy_contribution: blockchain.hash,\x0A  leader_key: blockchain.key,\x0A  voucher_cm: blockchain.hash,\x0A}\x0A\x0Ablockchain.header = {\x0A  parent: blockchain.header_id,\x0A  slot: uint64,\x0A  body_root: blockchain.hash,\x0A  leader_proof: blockchain.leader_proof,\x0A}\x0A\x0Ablockchain.uncle = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.note = {\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.groth16_proof = {\x0A  pi_a: bstr .size 32,\x0A  pi_b: bstr .size 64,\x0A  pi_c: bstr .size 32,\x0A}\x0A\x0A; The operations, one arm per opcode the library knows. An opcode it adds\x0A; later answers \"unmapped\" until a version maps it.\x0Ablockchain.op = blockchain.transfer_op / blockchain.channel_config_op /\x0A  blockchain.channel_inscribe_op / blockchain.channel_deposit_op /\x0A  blockchain.channel_withdraw_op / blockchain.channel_transfer_op /\x0A  blockchain.sdp_declare_op / blockchain.sdp_withdraw_op /\x0A  blockchain.sdp_active_op / blockchain.leader_claim_op /\x0A  blockchain.pow_claim_op\x0A\x0Ablockchain.transfer_op = {\x0A  kind: \"transfer\",\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0Ablockchain.channel_config_op = {\x0A  kind: \"channel-config\",\x0A  channel_id: blockchain.hash,\x0A  ; the channel message the configuration follows\x0A  parent: blockchain.hash,\x0A  keys: [* blockchain.key],\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  configuration_threshold: uint16,\x0A  transfer_threshold: uint16,\x0A}\x0A\x0Ablockchain.channel_inscribe_op = {\x0A  kind: \"channel-inscribe\",\x0A  channel_id: blockchain.hash,\x0A  inscription: bstr,\x0A  parent: blockchain.hash,\x0A  signer: blockchain.key,\x0A}\x0A\x0Ablockchain.channel_deposit_op = {\x0A  kind: \"channel-deposit\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  metadata: bstr,\x0A}\x0A\x0Ablockchain.channel_withdraw_op = {\x0A  kind: \"channel-withdraw\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A}\x0A\x0Ablockchain.channel_transfer_op = {\x0A  kind: \"channel-transfer\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0A; The one service the library declares (its \"BN\").\x0Ablockchain.service_type = \"blend\"\x0A\x0Ablockchain.sdp_declare_op = {\x0A  kind: \"sdp-declare\",\x0A  service_type: blockchain.service_type,\x0A  locators: [* tstr .size (1..512)],\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  service_note_id: blockchain.note_id,\x0A}\x0A\x0Ablockchain.sdp_withdraw_op = {\x0A  kind: \"sdp-withdraw\",\x0A  declaration_id: blockchain.hash,\x0A  ; the library\'s packed nonce: the lifecycle epoch in the high 32 bits\x0A  nonce: uint64,\x0A}\x0A\x0Ablockchain.blend_activity_proof = {\x0A  epoch: uint32,\x0A  signing_key: blockchain.key,\x0A  key_nullifier: blockchain.hash,\x0A  quota_proof: blockchain.groth16_proof,\x0A  selection_randomness: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_active_op = {\x0A  kind: \"sdp-active\",\x0A  declaration_id: blockchain.hash,\x0A  nonce: uint64,\x0A  activity: blockchain.blend_activity_proof,\x0A}\x0A\x0Ablockchain.leader_claim_op = {\x0A  kind: \"leader-claim\",\x0A  rewards_root: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.pow_claim_op = {\x0A  kind: \"pow-claim\",\x0A  epoch_nonce: blockchain.hash,\x0A  block_hash: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0A; The proof of one operation, one arm per kind the library knows.\x0Ablockchain.op_proof = blockchain.ed25519_proof / blockchain.zk_proof /\x0A  blockchain.zk_and_ed25519_proof / blockchain.leader_claim_proof /\x0A  blockchain.channel_multi_sig_proof / blockchain.no_proof\x0A\x0Ablockchain.ed25519_proof = {\x0A  kind: \"ed25519\",\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.zk_proof = {\x0A  kind: \"zk\",\x0A  signature: blockchain.groth16_proof,\x0A}\x0A\x0Ablockchain.zk_and_ed25519_proof = {\x0A  kind: \"zk-and-ed25519\",\x0A  zk_signature: blockchain.groth16_proof,\x0A  ed25519_signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.leader_claim_proof = {\x0A  kind: \"leader-claim\",\x0A  proof: bstr .size 128,\x0A}\x0A\x0Ablockchain.channel_signature = {\x0A  ; the signer\'s index in the channel\'s keys\x0A  key_index: uint16,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.channel_multi_sig_proof = {\x0A  kind: \"channel-multi-sig\",\x0A  ; in ascending `key_index`, each index once\x0A  signatures: [* blockchain.channel_signature],\x0A}\x0A\x0Ablockchain.no_proof = {\x0A  kind: \"none\",\x0A}\x0A\x0A; An operation with its proof, in the transaction\'s order.\x0Ablockchain.signed_op = {\x0A  op: blockchain.op,\x0A  proof: blockchain.op_proof,\x0A}\x0A\x0Ablockchain.transaction_data = {\x0A  fork_digest: bstr .size 32,\x0A  ; at most 255\x0A  ops: [* blockchain.signed_op],\x0A}\x0A\x0A; `signature` is the block\'s: the header signed with its `leader_key`.\x0Ablockchain.block_data = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A  uncles: [* blockchain.uncle],\x0A  transactions: [* blockchain.transaction_data],\x0A}\x0A\x0Ablockchain.block_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_response = {\x0A  status: \"ok\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `transaction` also finds a transaction still in the mempool.\x0Ablockchain.transaction_request = {\x0A  hash: blockchain.hash,\x0A}\x0A\x0Ablockchain.transaction_response = {\x0A  status: \"ok\",\x0A  transaction: blockchain.transaction_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `blocks` reads immutable blocks only: slots up to the LIB, whose slot the\x0A; response gives. Newer blocks are read one by one with `block`. The blocks\x0A; come in slot order, as many as fit 8 MiB of encoded blocks, and always one\x0A; block when the range up to `next_slot` holds any. `next_slot` is where to\x0A; continue; absent, every slot from `from_slot` to the lesser of `to_slot`\x0A; and `lib_slot` was read. A `to_slot` below `from_slot` answers\x0A; \"bad-request\".\x0Ablockchain.blocks_request = {\x0A  from_slot: uint64,\x0A  to_slot: uint64,\x0A}\x0A\x0A; A block the mapping cannot read stands in the list as `unmapped`, with its\x0A; slot, and the rest of the page is kept.\x0Ablockchain.blocks_entry = {\x0A  kind: \"block\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  kind: \"unmapped\",\x0A  slot: uint64,\x0A}\x0A\x0Ablockchain.blocks_response = {\x0A  status: \"ok\",\x0A  blocks: [* blockchain.blocks_entry],\x0A  ? next_slot: uint64,\x0A  lib_slot: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A block\'s ledger events.\x0A\x0Ablockchain.utxo = {\x0A  ; the operation that created the note\x0A  op_id: blockchain.hash,\x0A  output_index: uint64,\x0A  note: blockchain.note,\x0A}\x0A\x0Ablockchain.deposit_note = {\x0A  note_id: blockchain.note_id,\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.block_event_item = blockchain.sdp_note_unlocked /\x0A  blockchain.sdp_reward_distributed / blockchain.deposit /\x0A  blockchain.leader_reward_claimed / blockchain.pow_reward_claimed\x0A\x0Ablockchain.sdp_note_unlocked = {\x0A  kind: \"sdp-note-unlocked\",\x0A  note_id: blockchain.note_id,\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_reward_distributed = {\x0A  kind: \"sdp-reward-distributed\",\x0A  service_type: blockchain.service_type,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.deposit = {\x0A  kind: \"deposit\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  channel_id: blockchain.hash,\x0A  amount: uint64,\x0A  metadata: bstr,\x0A  notes: [* blockchain.deposit_note],\x0A}\x0A\x0Ablockchain.leader_reward_claimed = {\x0A  kind: \"leader-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.pow_reward_claimed = {\x0A  kind: \"pow-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  pow_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.block_events_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_events_response = {\x0A  status: \"ok\",\x0A  events: [* blockchain.block_event_item],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A channel, at the node\'s tip.\x0A\x0Ablockchain.channel_state_request = {\x0A  channel_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.channel_state_response = {\x0A  status: \"ok\",\x0A  accredited_keys: [* blockchain.key],\x0A  configuration_threshold: uint16,\x0A  tip_message: blockchain.hash,\x0A  config_tip_hash: blockchain.hash,\x0A  tip_slot: uint64,\x0A  tip_sequencer: uint16,\x0A  tip_sequencer_starting_slot: uint64,\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  transfer_threshold: uint16,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The Blend network as the node sees it.\x0A\x0Ablockchain.peer_id = tstr .size (1..128)\x0A\x0Ablockchain.blend_peer = {\x0A  peer_id: blockchain.peer_id,\x0A  healthy: bool,\x0A}\x0A\x0Ablockchain.blend_core_info = {\x0A  ; in `peer_id` order\x0A  current_epoch_peers: [* blockchain.blend_peer],\x0A  ; present only during an epoch transition\x0A  ? old_epoch_peers: [* blockchain.peer_id],\x0A}\x0A\x0Ablockchain.blend_info_request = {}\x0A\x0Ablockchain.blend_info_response = {\x0A  status: \"ok\",\x0A  node_id: blockchain.peer_id,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core_info,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; What a participation in the chain would declare, from the module\'s own\x0A; keystore (G470): public keys and a preview of the Blend declaration. It\x0A; holds no secret and submits nothing.\x0A\x0Ablockchain.blend_participation = {\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  locators: [* tstr .size (1..512)],\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.participation_data_request = {}\x0A\x0Ablockchain.participation_data_response = {\x0A  status: \"ok\",\x0A  stake_key: blockchain.key,\x0A  leader_funding_key: blockchain.key,\x0A  sdp_funding_key: blockchain.key,\x0A  ; absent when the keystore holds no Blend signing key\x0A  ? blend: blockchain.blend_participation,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; Spends (stepN-5-plan.md \xC2\xA74.3, \xC2\xA74.4; G471, G472). Each one builds a proof and\x0A; runs on the module\'s one long worker, so the module\'s spends never overlap;\x0A; a waiting call holds no host call slot (G338). A spend returns once the\x0A; node\'s mempool accepted the transaction (`pow_claim`: once it is published\x0A; through Blend), not once it is in a block: `spend_status` says `included`\x0A; when a processed block carries it, final once the LIB passes that block.\x0A;\x0A; The transfers, the deposits, `leader_claim`, `pow_claim` and\x0A; `submit_signed_transaction` answer `submitted` with the transaction\'s hash.\x0A;\x0A; `request_id` is the caller\'s: random, 16 bytes. The module records the\x0A; spend under it before the library is called, so a caller that lost the\x0A; answer (a cancel, a timeout, a transport failure) asks `spend_status`. The\x0A; same id with the same request never spends twice: it answers the recorded\x0A; outcome, `request-in-flight` while the spend runs, or\x0A; `request-interrupted` when the process that ran it ended first, the call\x0A; panicked, or the node\'s answer was lost: the outcome is unknown (look at the\x0A; chain). In the last two cases it is the spend\'s first answer too. The same id\x0A; with another request, or another method, answers `request-id-reused`. A\x0A; failed id stays failed: a retry takes a new id. An outcome is kept at least\x0A; ten minutes after its spend ended; an id reused later than that may spend\x0A; again.\x0A;\x0A; Codes these methods add in the `unavailable` arm: \"spend-refused\" (the\x0A; wallet does not hold enough spendable funds: a note a pending spend\x0A; reserved or Blend locked is not spendable), \"channel-unknown\" (a deposit\x0A; into a channel the node does not know, refused before the library is\x0A; called), \"request-id-reused\", \"request-in-flight\", \"request-interrupted\",\x0A; \"cancelled\" (a spend cancelled before it started: nothing was spent),\x0A; \"busy\" (the long queue holds 8 spends, or the record table is full of\x0A; outcomes younger than ten minutes; nothing was spent),\x0A; \"spend-record-failed\" (the record could not be written to the state\x0A; directory: nothing was spent), \"no-rewards\" (`pow_claim`: nothing to\x0A; claim), \"unsupported\" (a call the node refuses because with the library it\x0A; runs on the call cannot succeed: nothing was attempted, no record is made\x0A; and the id stays free; the reason names what to use instead).\x0A\x0Ablockchain.request_id = bstr .size 16\x0A\x0A; From `funding_public_keys` (1 to 32 of the wallet\'s keys), change to\x0A; `change_public_key`.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this\x0A; sentence goes at the bump that fixes it): the fee is the tip\'s price exactly,\x0A; with no reserve, and the storage price can move at each epoch change, so a\x0A; transfer sent near an epoch\'s end can be evicted after a rise; its record\x0A; stays \"submitted\".\x0Ablockchain.transfer_funds_request = {\x0A  request_id: blockchain.request_id,\x0A  ? tip: blockchain.header_id,\x0A  change_public_key: blockchain.key,\x0A  funding_public_keys: [* blockchain.key],\x0A  recipient_public_key: blockchain.key,\x0A  amount: uint64,\x0A}\x0A\x0Ablockchain.transfer_funds_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The node refuses a channel it does not know (`channel-unknown`) before the\x0A; library is called; the ledger would refuse the deposit after the mempool\x0A; took it. That is a guard, not a guarantee: a channel can change between the\x0A; check and the deposit. The wallet picks the notes; `metadata` is the\x0A; deposit\'s, at most 1024 bytes [IMPL].\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 218; this\x0A; sentence goes at the bump that fixes it, with the node\'s guard): the\x0A; library\'s entry builds a transaction no block can hold, so the node refuses\x0A; every call with \"unsupported\", before the channel check and with no record.\x0A; Use `channel_deposit_with_notes`.\x0Ablockchain.channel_deposit_request = {\x0A  request_id: blockchain.request_id,\x0A  ? tip: blockchain.header_id,\x0A  channel_id: blockchain.hash,\x0A  funding_public_key: blockchain.key,\x0A  amount: uint64,\x0A  metadata: bstr .size (0..1024),\x0A}\x0A\x0Ablockchain.channel_deposit_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The same with the caller\'s notes (1 to 32), the fee from\x0A; `funding_public_keys` up to `max_tx_fee`.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this\x0A; sentence goes at the bump that fixes it): as for `transfer_funds`, the fee\x0A; has no reserve.\x0Ablockchain.channel_deposit_with_notes_request = {\x0A  request_id: blockchain.request_id,\x0A  ? tip: blockchain.header_id,\x0A  channel_id: blockchain.hash,\x0A  input_note_ids: [* blockchain.note_id],\x0A  metadata: bstr .size (0..1024),\x0A  change_public_key: blockchain.key,\x0A  funding_public_keys: [* blockchain.key],\x0A  max_tx_fee: uint64,\x0A}\x0A\x0Ablockchain.channel_deposit_with_notes_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Claims the leader rewards of the node\'s vouchers.\x0Ablockchain.leader_claim_request = {\x0A  request_id: blockchain.request_id,\x0A}\x0A\x0Ablockchain.leader_claim_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Claims the node\'s PoW rewards to `claim_address`, or, absent, to the\x0A; auto-claim target furthest below its threshold. Nothing to claim answers\x0A; \"no-rewards\".\x0Ablockchain.pow_claim_request = {\x0A  request_id: blockchain.request_id,\x0A  ? claim_address: blockchain.key,\x0A}\x0A\x0Ablockchain.pow_claim_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Declares the node a Blend core node at `locator`, staking\x0A; `service_note_id`, or, absent, the smallest unlocked note of the node\'s\x0A; Blend ZK key that meets the minimum stake (`blend_requirements`).\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 217; this\x0A; sentence goes at the bump that fixes it): the join locks the note, and\x0A; `blend_withdraw` fails with this library. The library\'s HTTP API, whose\x0A; `POST /sdp/withdrawal` was the other way out, is not started (G474 as\x0A; amended), so the module has no way to withdraw a declaration made here until\x0A; that bump.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this\x0A; sentence goes at the bump that fixes it): as for `transfer_funds`, the\x0A; declaration\'s fee has no reserve.\x0Ablockchain.blend_join_as_core_node_request = {\x0A  request_id: blockchain.request_id,\x0A  locator: tstr .size (1..512),\x0A  ? service_note_id: blockchain.note_id,\x0A}\x0A\x0Ablockchain.blend_join_as_core_node_response = {\x0A  status: \"declared\",\x0A  declaration_id: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Withdraws the node\'s Blend declaration; the stake unlocks at\x0A; `unlocks_at_epoch`.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 217; this\x0A; sentence goes at the bump that fixes it): the call fails with this library,\x0A; answering \"library-error\". It is still a real attempt: in a rare race the\x0A; library posts the withdrawal and the call answers \"withdrawn\". There is no\x0A; other way out through the module (`blend_join_as_core_node`).\x0Ablockchain.blend_withdraw_request = {\x0A  request_id: blockchain.request_id,\x0A}\x0A\x0Ablockchain.blend_withdraw_response = {\x0A  status: \"withdrawn\",\x0A  tx_hash: blockchain.hash,\x0A  unlocks_at_epoch: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Funds the caller\'s operations from the wallet: the node adds inputs from\x0A; `funding_public_keys` (1 to 32), change to `change_public_key`, and a fee\x0A; transfer as the last operation, which it proves; every other operation is\x0A; left for the caller to prove over the funded transaction\'s hash. It submits\x0A; nothing. Its funding notes stay reserved until the transaction is\x0A; submitted, or for 10 blocks of LIB progress. `priority_fee_percent` is\x0A; reserved above the fee; only what is unused goes to the block\'s leader.\x0Ablockchain.wallet_fund_tx_request = {\x0A  ? tip: blockchain.header_id,\x0A  ; at most 254: the fee transfer is added\x0A  ops: [* blockchain.op],\x0A  change_public_key: blockchain.key,\x0A  funding_public_keys: [* blockchain.key],\x0A  max_tx_fee: uint64,\x0A  ? priority_fee_percent: uint64,\x0A}\x0A\x0Ablockchain.wallet_fund_tx_response = {\x0A  status: \"ok\",\x0A  ; the block the funding was read at\x0A  tip: blockchain.header_id,\x0A  fork_digest: bstr .size 32,\x0A  ; the caller\'s operations, then the fee transfer\x0A  ops: [* blockchain.op],\x0A  ; the fee transfer\'s proof; absent when no transfer was needed\x0A  ? transfer_proof: blockchain.op_proof,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Adds a signed transaction to the node\'s mempool. Submitting the same one\x0A; again is harmless, so it has no `request_id`.\x0Ablockchain.submit_signed_transaction_request = {\x0A  transaction: blockchain.transaction_data,\x0A}\x0A\x0Ablockchain.submit_signed_transaction_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; What became of a spend: `unknown` with no record (never made, or evicted\x0A; ten minutes after it ended), `running`, `interrupted` (the process that ran\x0A; it ended first, the call panicked, or the node\'s answer was lost: the outcome\x0A; is unknown, look at the chain), `failed` with nothing spent, the method\'s own\x0A; answer (`submitted`, `withdrawn`, `declared`), or `included` once a processed\x0A; block carried its transaction.\x0Ablockchain.spend_status_request = {\x0A  request_id: blockchain.request_id,\x0A}\x0A\x0Ablockchain.spend_status_response = {\x0A  status: \"unknown\",\x0A} / {\x0A  status: \"running\",\x0A} / {\x0A  status: \"interrupted\",\x0A} / {\x0A  status: \"failed\",\x0A  code: blockchain.code,\x0A} / {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"withdrawn\",\x0A  tx_hash: blockchain.hash,\x0A  unlocks_at_epoch: uint32,\x0A} / {\x0A  status: \"declared\",\x0A  declaration_id: blockchain.hash,\x0A} / {\x0A  status: \"included\",\x0A  tx_hash: blockchain.hash,\x0A  header_id: blockchain.header_id,\x0A  slot: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Keys (stepN-5-plan.md \xC2\xA74.5; G473). Each method changes the keystore the\x0A; node reads at its start (`<state_dir>/keystore.yaml`, 0600), one key method\x0A; at a time: the library changes a copy, which the node syncs and renames into\x0A; place, so a crash leaves the old keystore or the new one. `ok` says the\x0A; rename is on the medium: the keystore\'s directory was synced. The running node\x0A; never sees the change: every answer says `applies: \"next-start\"`. Until\x0A; then `balance` and `wallet_notes` of a \"zk\" key added here answer\x0A; `unavailable` with \"key-not-loaded\"; at the next start the wallet holds it.\x0A; The wallet indexes a key\'s notes from the ledger at its first start only\x0A; (above), so a key added later never has the notes it received before the\x0A; next start counted: a key that already holds funds goes in before a new\x0A; instance\'s first start, and a new key\'s address is not used until the next\x0A; start.\x0A;\x0A; `title`: 1 to 64 of A-Z, a-z, 0-9, \"_\" and \"-\" [IMPL], else \"bad-request\".\x0A; A title the keystore holds, the node\'s own keys\' included, is refused\x0A; (\"title-exists\"): the library would replace that key. \"zk\" is a wallet key;\x0A; \"ed25519\" a signing key. Codes these methods add: \"title-exists\",\x0A; \"key-file-missing\", \"key-file-unsafe\", \"key-file-malformed\",\x0A; \"keystore-write-failed\" (the keystore is unchanged) and\x0A; \"keystore-not-synced\" (the new keystore is in place, but its directory was\x0A; not synced, so a power cut may bring the old one back: the title is taken,\x0A; no public key is given, a generated key is not to be used and a placed\x0A; file is kept).\x0A\x0Ablockchain.key_title = tstr .size (1..64)\x0Ablockchain.key_type = \"ed25519\" / \"zk\"\x0A\x0A; A new key, made by the library.\x0Ablockchain.generate_key_request = {\x0A  title: blockchain.key_title,\x0A  key_type: blockchain.key_type,\x0A}\x0A\x0Ablockchain.generate_key_response = {\x0A  status: \"ok\",\x0A  title: blockchain.key_title,\x0A  ; for \"zk\", the wallet address\x0A  public_key: blockchain.key,\x0A  applies: \"next-start\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Adds the key the operator placed at `<state_dir>/key-import`: 64 hex\x0A; digits and at most one trailing newline, a regular file with one link, mode\x0A; 0600, owned by the node\'s user, at most 256 bytes. No request carries a\x0A; secret. The title and the type are checked before the file is opened. The\x0A; file missing answers \"key-file-missing\"; any other kind of file, or another\x0A; mode, owner or size, \"key-file-unsafe\"; content that is not a key,\x0A; \"key-file-malformed\". When the add fails after the file was read, the file\x0A; is left where it is, and the reason says so. On success the node\x0A; overwrites the file with zeros, which is best effort (a snapshot, a journal\x0A; or an SSD can keep the old blocks), and removes it. With\x0A; \"keystore-not-synced\" the file is kept: it may be the key\'s only copy.\x0Ablockchain.add_placed_key_request = {\x0A  title: blockchain.key_title,\x0A  key_type: blockchain.key_type,\x0A}\x0A\x0Ablockchain.add_placed_key_response = {\x0A  status: \"ok\",\x0A  title: blockchain.key_title,\x0A  ; for \"zk\", the wallet address\x0A  public_key: blockchain.key,\x0A  applies: \"next-start\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; PoW mining control (v3; the owner\'s O4, G474 as amended). Starts or stops PoW\x0A; ticket mining on the running node. A toggle lasts until the module\'s next\x0A; start and does not change the configuration: each start applies the\x0A; configuration\'s `pow.mining` again. \"ok\" says the node took the toggle, also\x0A; when it changes nothing. `pow_status`\'s `mining` is the running state: the\x0A; library also stops mining itself once every auto-claim target holds its\x0A; threshold. Neither method spends; they have a policy class of their own\x0A; (`pow-mining`, G476).\x0Ablockchain.pow_start_mining_request = {}\x0A\x0Ablockchain.pow_start_mining_response = {\x0A  status: \"ok\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.pow_stop_mining_request = {}\x0A\x0Ablockchain.pow_stop_mining_response = {\x0A  status: \"ok\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The events v2 adds. Both come from the library\'s subscriptions; a payload\x0A; the mapping cannot read drops that one event, counted and logged.\x0A\x0A; One per block the node processed, in the library\'s order, as\x0A; `chain_progress_event`. The block itself is read with `block`.\x0Ablockchain.new_block_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  ; the block\'s transactions, in order\x0A  transactions: [* blockchain.hash],\x0A}\x0A\x0A; One per block that became irreversible.\x0Ablockchain.lib_event = {\x0A  header_id: blockchain.header_id,\x0A  height: uint64,\x0A}\x0A"
-  interfaceDocuments: array[1, string] = ["; -- metadata --\x0A_interface = \"lcn.metrics_source\"\x0A\x0A; Shared metrics scrape contract implemented by node modules (Blockchain,\x0A; Storage, Delivery, etc.) and consumed by `openmetrics_module` over\x0A; least-privilege Logos Core Runtime routes.\x0A\x0Alcn.metrics_source.failure = {\x0A  code: \"unavailable\" / \"metrics-off\" / \"too-large\" / \"failed\",\x0A  ? detail: tstr .size (1..256),\x0A}\x0A\x0Alcn.metrics_source.metric_kind =\x0A  \"counter\" /\x0A  \"gauge\" /\x0A  \"histogram\" /\x0A  \"gaugehistogram\" /\x0A  \"summary\" /\x0A  \"info\" /\x0A  \"stateset\" /\x0A  \"unknown\"\x0A\x0Alcn.metrics_source.label = {\x0A  name: tstr .size (1..128),\x0A  value: tstr .size (0..256),\x0A}\x0A\x0Alcn.metrics_source.metric = {\x0A  name: tstr .size (1..128),\x0A  kind: lcn.metrics_source.metric_kind,\x0A  help: tstr .size (0..512),\x0A  value: tstr .size (1..64),\x0A  labels: [* lcn.metrics_source.label],\x0A}\x0A\x0Alcn.metrics_source.collect_metrics_request = {}\x0A\x0Alcn.metrics_source.collect_metrics_response =\x0A  { metrics: [* lcn.metrics_source.metric] } /\x0A  { failure: lcn.metrics_source.failure }\x0A\x0Alcn.metrics_source.collect_open_metrics_text_request = {}\x0A\x0Alcn.metrics_source.collect_open_metrics_text_response =\x0A  { text: tstr .size (0..1048576) } /\x0A  { failure: lcn.metrics_source.failure }\x0A"]
+  primaryDocument = "; -- metadata --\x0A_module = \"blockchain_module\"\x0A_implements = [\x0A  h\'3ada1c27f23d15cce47a06364185cf528b5131f94025a5ba4e66434b4b381cd3\',\x0A  h\'739cd8064e6c4ff05e76f953ed1d38a4b77e6fd2f059caf98578adecc1f8e754\',\x0A  h\'ac35b7eefc0122a6e23a5eeae1a9e09d9849f1d3499665eaeb822c4ab2c9731b\',\x0A]\x0A\x0A; DRAFT, not frozen: no root of this text is published yet.\x0A;\x0A; The blockchain module\'s contract, v4 (the owner\'s word of 2026-12-23),\x0A; extending v3 (contracts/v3.cddl, frozen), v2 (contracts/v2.cddl, frozen;\x0A; G469) and v1 (contracts/v1.cddl, frozen; G424). Every v3 declaration, and so\x0A; every v2 and v1 one, is below with its kind, name and body (COMMITMENT\x0A; \xC2\xA79.1). v4 declares nothing of its own: it implements two more interfaces\x0A; (`_implements`), what an app needs from a node it does not own.\x0A; `blockchain_public_read` (contracts/blockchain_public_read.cddl) is the reads,\x0A; `blockchain_public_send` (contracts/blockchain_public_send.cddl) takes a\x0A; transaction the caller signed. The interfaces a contract implements are\x0A; part of its root, which is the one reason for a new version.\x0A;\x0A; Only the module\'s own record and the rules that let a subject describe the\x0A; module (`discover`) name v4\'s root. A consumer, and a rule for its calls,\x0A; names v3\'s, v2\'s or v1\'s, which keep binding, or an interface\'s own. v4\'s\x0A; root ends when one of the interfaces grows: the module then implements the\x0A; interface\'s new root in place of the old one, and a contract without the old\x0A; root does not extend v4 (COMMITMENT \xC2\xA79.1).\x0A;\x0A; v2 added the rest of the library\'s surface to v1\x0A; (tier5-plans/stepN-5-plan.md \xC2\xA74.1); v3 added `pow_start_mining` and\x0A; `pow_stop_mining`, and `lcn.metrics_source` (G469 as amended 2026-12-02; the\x0A; owner\'s O1).\x0A;\x0A; v1\'s rules hold for every method (G424): each response has the open\x0A; `unavailable` arm, with `code` and the module\'s own `reason`, never the\x0A; library\'s text, and no request holds a path (G99). Two recorded exceptions\x0A; carry the library\'s text: `open_metrics` (G470) and `lcn.metrics_source`\'s\x0A; `collect_open_metrics_text` (G756). That interface\'s methods are in no policy\x0A; class: they are granted on its own root.\x0A; The two public interfaces\' methods are granted on their own roots too, each\x0A; with a class of its own there. They never touch the node\'s wallet or keys.\x0A;\x0A; Codes v2 adds in that arm, beside v1\'s \"node-stopped\", \"library-error\" and\x0A; \"busy\": \"unmapped\" (the library answered something the mapping cannot\x0A; represent: a shape or a value it does not know; G470), \"too-large\" and\x0A; \"metrics-off\" (`open_metrics`), \"not-declared\" (`blend_rewards`: the node\x0A; has no Blend declaration), \"bad-request\" (a list over the module\'s bound,\x0A; or a range that is empty). The arm stays open: a consumer treats any\x0A; other code as unavailable too.\x0A;\x0A; Bytes are bytes: the library\'s hex strings (hashes, keys, ids, proofs) are\x0A; `bstr` here. Keys and note ids are 32 bytes, as the library gives them\x0A; (little-endian field elements where the library says so).\x0A\x0Ablockchain.header_id = bstr .size 32\x0Ablockchain.code = tstr .size (1..64)\x0Ablockchain.reason = tstr .size (0..512)\x0A\x0A; Each node method\'s second arm, `status: \"unavailable\"`, is every expected\x0A; unavailable outcome of it (RUNTIME l.614). `code` is open: v1 sends\x0A; \"node-stopped\" (the inner node ended by itself and the module has reported\x0A; its failure, RUNTIME l.3654), \"library-error\" (a call the library refused)\x0A; and \"busy\" (the module\'s job table is full). A consumer treats any other\x0A; code as unavailable too, so later versions may send new codes without\x0A; changing a declaration. `reason` is the module\'s own short text, never the\x0A; library\'s. The arm is written out in each response, since a response\'s arms\x0A; are maps (COMMITMENT \xC2\xA73.1 step 5).\x0A\x0Ablockchain.node_info_request = {}\x0A\x0Ablockchain.node_info_response = {\x0A  status: \"ok\",\x0A  version: tstr .size (1..64),\x0A  commit: tstr .size (0..64),\x0A  chain_id: tstr .size (1..256),\x0A  peer_id: tstr .size (1..128),\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.cryptarchia_info_request = {}\x0A\x0Ablockchain.cryptarchia_info_response = {\x0A  status: \"ok\",\x0A  ; \"other\" stands for any state the library adds, and for its NotStarted.\x0A  mode: \"bootstrapping\" / \"online\" / \"other\",\x0A  tip: blockchain.header_id,\x0A  lib: blockchain.header_id,\x0A  slot: uint64,\x0A  height: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.network_info_request = {}\x0A\x0Ablockchain.network_info_response = {\x0A  status: \"ok\",\x0A  peers: uint32,\x0A  connections: uint32,\x0A  pending_connections: uint32,\x0A  discovered_peers: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; One per block the node processed, in the library\'s order.\x0Ablockchain.chain_progress_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  transactions: uint32,\x0A  tip: blockchain.header_id,\x0A  tip_slot: uint64,\x0A  lib: blockchain.header_id,\x0A  lib_slot: uint64,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; v2 (stepN-5-plan.md \xC2\xA73, \xC2\xA74.2; G469, G470). The types first, then the reads,\x0A; then the events.\x0A\x0Ablockchain.hash = bstr .size 32\x0Ablockchain.key = bstr .size 32\x0Ablockchain.note_id = bstr .size 32\x0A\x0A; A read of a block, a transaction, its events or a channel that the node does\x0A; not hold answers `not-found`, not `unavailable`: the node answered.\x0A\x0Ablockchain.fork_digest_request = {}\x0A\x0Ablockchain.fork_digest_response = {\x0A  status: \"ok\",\x0A  fork_digest: bstr .size 32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.era_timing = {\x0A  ; the epoch the era starts at\x0A  first_epoch: uint32,\x0A  slot_duration_ms: uint64,\x0A  slots_per_epoch: uint64,\x0A}\x0A\x0Ablockchain.time_info_request = {}\x0A\x0Ablockchain.time_info_response = {\x0A  status: \"ok\",\x0A  ; seconds since the Unix epoch\x0A  genesis_time: int64,\x0A  current_slot: uint64,\x0A  current_epoch: uint32,\x0A  ; The chain\'s eras, in order, at least one: the first starts at genesis,\x0A  ; and an era\'s position in the list is its number.\x0A  eras: [* blockchain.era_timing],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The deployment the node was started with (I127). The library describes it\x0A; for each call, from the deployment the start read: the module\'s checked copy\x0A; when `deployment.sha256` is set, the file `deployment.file` names otherwise\x0A; (as that file is at the call), the built-in one when the configuration names\x0A; none; never from the environment. `chain_id` is `node_info`\'s. The protocol\x0A; names are those in force when the call is answered: blend, cryptarchia,\x0A; chain sync and mempool follow the fork digest of the era the wall clock is\x0A; in, kademlia and identify the genesis block.\x0Ablockchain.protocol_names = {\x0A  blend: tstr .size (1..256),\x0A  cryptarchia: tstr .size (1..256),\x0A  kademlia: tstr .size (1..256),\x0A  identify: tstr .size (1..256),\x0A  chain_sync: tstr .size (1..256),\x0A  mempool: tstr .size (1..256),\x0A}\x0A\x0Ablockchain.deployment_info_request = {}\x0A\x0Ablockchain.deployment_info_response = {\x0A  status: \"ok\",\x0A  chain_id: tstr .size (1..256),\x0A  ; seconds since the Unix epoch\x0A  genesis_time: uint32,\x0A  ; the library\'s version\x0A  node_version: tstr .size (1..64),\x0A  protocol_names: blockchain.protocol_names,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `open_metrics` (G470, a recorded exception to D20 (c) and to the rule on the\x0A; library\'s text): one OpenMetrics document, whole, as the library renders\x0A; it. Over 256 KiB the call answers `unavailable` with \"too-large\", never a\x0A; cut document. With the library\'s metrics off it answers \"metrics-off\".\x0Ablockchain.open_metrics_request = {}\x0A\x0Ablockchain.open_metrics_response = {\x0A  status: \"ok\",\x0A  text: tstr,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The wallet. `tip`, when given, is the block the read is made at; absent,\x0A; the module reads the node\'s tip first. `balance` and `wallet_notes` name the\x0A; block they read at (I130 [IMPL]).\x0A;\x0A; A balance or a list of notes is what the wallet has indexed for the address\x0A; at that block. The wallet indexes a key\'s notes from the ledger at its first\x0A; start only: for a key added to the node\'s keys after that, the notes it\x0A; received before the start that first loaded it are not counted.\x0A;\x0A; An address the wallet holds with no notes at that block reads a balance of 0\x0A; and no notes. An address the wallet does not hold answers `not-found`, as a\x0A; block the node does not hold does: the node answered, and asking again does\x0A; not help until the key is added. A block the node does not hold given as\x0A; `tip` answers `unavailable` (the library refuses it), never 0.\x0A; A \"zk\" key a key method added since this start answers `unavailable` with\x0A; \"key-not-loaded\": the wallet holds it from the next start (Keys, below).\x0A\x0Ablockchain.known_addresses_request = {}\x0A\x0Ablockchain.known_addresses_response = {\x0A  status: \"ok\",\x0A  ; the wallet\'s public keys\x0A  addresses: [* blockchain.key],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.balance_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.balance_response = {\x0A  status: \"ok\",\x0A  ; the block the balance was read at\x0A  tip: blockchain.header_id,\x0A  balance: uint64,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.wallet_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A}\x0A\x0Ablockchain.wallet_notes_request = {\x0A  address: blockchain.key,\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.wallet_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; the address\'s spendable notes at `tip`\x0A  notes: [* blockchain.wallet_note],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.leader_aged_note = {\x0A  id: blockchain.note_id,\x0A  value: uint64,\x0A  ; the wallet address holding the note\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.leader_aged_notes_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.leader_aged_notes_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  ; The wallet\'s notes in the epoch\'s aged snapshot: an empty list means the\x0A  ; node cannot lead at `tip`.\x0A  notes: [* blockchain.leader_aged_note],\x0A  ; across `notes`, saturating\x0A  total_value: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.claimable_voucher = {\x0A  commitment: blockchain.hash,\x0A  nullifier: blockchain.hash,\x0A}\x0A\x0Ablockchain.claimable_vouchers_request = {\x0A  ? tip: blockchain.header_id,\x0A}\x0A\x0Ablockchain.claimable_vouchers_response = {\x0A  status: \"ok\",\x0A  tip: blockchain.header_id,\x0A  vouchers: [* blockchain.claimable_voucher],\x0A  ; What one voucher pays at `tip`: a snapshot, not a promise.\x0A  reward_amount: uint64,\x0A  ; `reward_amount` times the vouchers\' count\x0A  total_claimable: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; PoW.\x0A\x0Ablockchain.pow_claim_target = {\x0A  public_key: blockchain.key,\x0A  threshold: uint64,\x0A  ; absent: the wallet could not be read\x0A  ? balance: uint64,\x0A}\x0A\x0Ablockchain.tick_unit = \"seconds\" / \"slots\"\x0A\x0Ablockchain.pow_auto_claim = {\x0A  armed: bool,\x0A  ; the period between claim attempts, in `tick_unit`\x0A  tick: uint64,\x0A  tick_unit: blockchain.tick_unit,\x0A  targets: [* blockchain.pow_claim_target],\x0A}\x0A\x0Ablockchain.pow_status_request = {}\x0A\x0Ablockchain.pow_status_response = {\x0A  status: \"ok\",\x0A  mining: bool,\x0A  rewards_enabled: bool,\x0A  auto_claim: blockchain.pow_auto_claim,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.pow_claimable_rewards_request = {}\x0A\x0Ablockchain.pow_claimable_rewards_response = {\x0A  status: \"ok\",\x0A  claimable_tickets: uint64,\x0A  ; for each claimable ticket, the slots it stays claimable\x0A  slots_until_expiry: [* uint64],\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blend.\x0A\x0Ablockchain.blend_requirements_request = {}\x0A\x0Ablockchain.blend_requirements_response = {\x0A  status: \"ok\",\x0A  minimum_stake: uint64,\x0A  declaration_activation_delay_epochs: uint32,\x0A  withdrawal_unlock_delay_epochs: uint32,\x0A  inactivity_timeout_epochs: uint32,\x0A  minimum_network_size_for_rewards: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_reward_estimate = {\x0A  ; the epoch the reward is for\x0A  activity_epoch: uint32,\x0A  ; Blend income to be split\x0A  pool: uint64,\x0A  network_size: uint64,\x0A  network_proofs: uint64,\x0A  in_activity_epoch: bool,\x0A  did_submit_proof: bool,\x0A  is_premium: bool,\x0A  estimated_reward: uint64,\x0A}\x0A\x0A; A node with no Blend declaration has no rewards to give: the call answers\x0A; `unavailable` with \"not-declared\" [IMPL].\x0Ablockchain.blend_rewards_request = {}\x0A\x0Ablockchain.blend_rewards_response = {\x0A  status: \"ok\",\x0A  ; the declaration\'s zk id: rewards are minted to it\x0A  zk_id: blockchain.key,\x0A  ; absent while no epoch is being paid out\x0A  ? estimate: blockchain.blend_reward_estimate,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.blend_declaration = {\x0A  id: blockchain.hash,\x0A  provider_id: blockchain.key,\x0A  ; the note the declaration locks\x0A  locked_note_id: blockchain.note_id,\x0A  locators: [* tstr .size (0..512)],\x0A  zk_id: blockchain.key,\x0A  created_epoch: uint32,\x0A  ; absent until the withdrawal lands\x0A  ? withdraw_at: uint32,\x0A  ; the first epoch whose snapshot includes the declaration\x0A  first_epoch_in_snapshot: uint32,\x0A}\x0A\x0Ablockchain.proof_state = \"pending\" / \"accepted\" / \"failed\" / \"not-required\"\x0A\x0Ablockchain.proof_reason = \"no-proof\" / \"declaration-not-found\" / \"funding-failed\" /\x0A  \"transaction-build-failed\" / \"mempool-rejected\" / \"first-epoch\" /\x0A  \"network-below-minimum\" / \"not-in-activity-epoch\"\x0A\x0Ablockchain.declaration_state = \"not-declared\" / \"pending\" / \"activating\" / \"active\" /\x0A  \"inactive\" / \"withdrawn\"\x0A\x0Ablockchain.blend_core = {\x0A  epoch_peers_total: uint64,\x0A  epoch_peers_healthy: uint64,\x0A  tokens_collected_in_current_epoch: uint64,\x0A}\x0A\x0Ablockchain.blend_activity = {\x0A  ; absent: no activity epoch\x0A  ? activity_epoch: uint32,\x0A  proof: blockchain.proof_state,\x0A  ; with \"failed\" and \"not-required\"\x0A  ? proof_reason: blockchain.proof_reason,\x0A  last_active_epoch: uint32,\x0A  ; the fee of the last activity proof submitted\x0A  ? last_fee: uint64,\x0A}\x0A\x0Ablockchain.blend_status_request = {}\x0A\x0Ablockchain.blend_status_response = {\x0A  status: \"ok\",\x0A  declaration_state: blockchain.declaration_state,\x0A  current_epoch: uint32,\x0A  ; absent while the declaration is not in the ledger\x0A  ? declaration: blockchain.blend_declaration,\x0A  ; absent while the declaration is not in the ledger, or activating\x0A  ? activity: blockchain.blend_activity,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Blocks and transactions (Q5 (a): fully typed). The library\'s JSON is read\x0A; into these types on the module thread; a block or transaction the mapping\x0A; cannot read answers \"unmapped\", never a part of it. They are the library\'s\x0A; core form, as its reads answer it (the owner\'s rule of 2026-11-22): a header\x0A; carries no id and a transaction no hash, so the id or hash a caller asked\x0A; with is the key, and nothing names the blocks `blocks` returns or the\x0A; transactions inside a block (ISSUES.md 214).\x0A\x0Ablockchain.signature = bstr .size 64\x0A\x0Ablockchain.leader_proof = {\x0A  ; the compressed proof of leadership\x0A  proof: bstr .size 128,\x0A  entropy_contribution: blockchain.hash,\x0A  leader_key: blockchain.key,\x0A  voucher_cm: blockchain.hash,\x0A}\x0A\x0Ablockchain.header = {\x0A  parent: blockchain.header_id,\x0A  slot: uint64,\x0A  body_root: blockchain.hash,\x0A  leader_proof: blockchain.leader_proof,\x0A}\x0A\x0Ablockchain.uncle = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.note = {\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.groth16_proof = {\x0A  pi_a: bstr .size 32,\x0A  pi_b: bstr .size 64,\x0A  pi_c: bstr .size 32,\x0A}\x0A\x0A; The operations, one arm per opcode the library knows. An opcode it adds\x0A; later answers \"unmapped\" until a version maps it.\x0Ablockchain.op = blockchain.transfer_op / blockchain.channel_config_op /\x0A  blockchain.channel_inscribe_op / blockchain.channel_deposit_op /\x0A  blockchain.channel_withdraw_op / blockchain.channel_transfer_op /\x0A  blockchain.sdp_declare_op / blockchain.sdp_withdraw_op /\x0A  blockchain.sdp_active_op / blockchain.leader_claim_op /\x0A  blockchain.pow_claim_op\x0A\x0Ablockchain.transfer_op = {\x0A  kind: \"transfer\",\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0Ablockchain.channel_config_op = {\x0A  kind: \"channel-config\",\x0A  channel_id: blockchain.hash,\x0A  ; the channel message the configuration follows\x0A  parent: blockchain.hash,\x0A  keys: [* blockchain.key],\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  configuration_threshold: uint16,\x0A  transfer_threshold: uint16,\x0A}\x0A\x0Ablockchain.channel_inscribe_op = {\x0A  kind: \"channel-inscribe\",\x0A  channel_id: blockchain.hash,\x0A  inscription: bstr,\x0A  parent: blockchain.hash,\x0A  signer: blockchain.key,\x0A}\x0A\x0Ablockchain.channel_deposit_op = {\x0A  kind: \"channel-deposit\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  metadata: bstr,\x0A}\x0A\x0Ablockchain.channel_withdraw_op = {\x0A  kind: \"channel-withdraw\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A}\x0A\x0Ablockchain.channel_transfer_op = {\x0A  kind: \"channel-transfer\",\x0A  channel_id: blockchain.hash,\x0A  inputs: [* blockchain.note_id],\x0A  outputs: [* blockchain.note],\x0A}\x0A\x0A; The one service the library declares (its \"BN\").\x0Ablockchain.service_type = \"blend\"\x0A\x0Ablockchain.sdp_declare_op = {\x0A  kind: \"sdp-declare\",\x0A  service_type: blockchain.service_type,\x0A  locators: [* tstr .size (1..512)],\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  service_note_id: blockchain.note_id,\x0A}\x0A\x0Ablockchain.sdp_withdraw_op = {\x0A  kind: \"sdp-withdraw\",\x0A  declaration_id: blockchain.hash,\x0A  ; the library\'s packed nonce: the lifecycle epoch in the high 32 bits\x0A  nonce: uint64,\x0A}\x0A\x0Ablockchain.blend_activity_proof = {\x0A  epoch: uint32,\x0A  signing_key: blockchain.key,\x0A  key_nullifier: blockchain.hash,\x0A  quota_proof: blockchain.groth16_proof,\x0A  selection_randomness: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_active_op = {\x0A  kind: \"sdp-active\",\x0A  declaration_id: blockchain.hash,\x0A  nonce: uint64,\x0A  activity: blockchain.blend_activity_proof,\x0A}\x0A\x0Ablockchain.leader_claim_op = {\x0A  kind: \"leader-claim\",\x0A  rewards_root: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.pow_claim_op = {\x0A  kind: \"pow-claim\",\x0A  epoch_nonce: blockchain.hash,\x0A  block_hash: blockchain.hash,\x0A  public_key: blockchain.key,\x0A}\x0A\x0A; The proof of one operation, one arm per kind the library knows.\x0Ablockchain.op_proof = blockchain.ed25519_proof / blockchain.zk_proof /\x0A  blockchain.zk_and_ed25519_proof / blockchain.leader_claim_proof /\x0A  blockchain.channel_multi_sig_proof / blockchain.no_proof\x0A\x0Ablockchain.ed25519_proof = {\x0A  kind: \"ed25519\",\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.zk_proof = {\x0A  kind: \"zk\",\x0A  signature: blockchain.groth16_proof,\x0A}\x0A\x0Ablockchain.zk_and_ed25519_proof = {\x0A  kind: \"zk-and-ed25519\",\x0A  zk_signature: blockchain.groth16_proof,\x0A  ed25519_signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.leader_claim_proof = {\x0A  kind: \"leader-claim\",\x0A  proof: bstr .size 128,\x0A}\x0A\x0Ablockchain.channel_signature = {\x0A  ; the signer\'s index in the channel\'s keys\x0A  key_index: uint16,\x0A  signature: blockchain.signature,\x0A}\x0A\x0Ablockchain.channel_multi_sig_proof = {\x0A  kind: \"channel-multi-sig\",\x0A  ; in ascending `key_index`, each index once\x0A  signatures: [* blockchain.channel_signature],\x0A}\x0A\x0Ablockchain.no_proof = {\x0A  kind: \"none\",\x0A}\x0A\x0A; An operation with its proof, in the transaction\'s order.\x0Ablockchain.signed_op = {\x0A  op: blockchain.op,\x0A  proof: blockchain.op_proof,\x0A}\x0A\x0Ablockchain.transaction_data = {\x0A  fork_digest: bstr .size 32,\x0A  ; at most 255\x0A  ops: [* blockchain.signed_op],\x0A}\x0A\x0A; `signature` is the block\'s: the header signed with its `leader_key`.\x0Ablockchain.block_data = {\x0A  header: blockchain.header,\x0A  signature: blockchain.signature,\x0A  uncles: [* blockchain.uncle],\x0A  transactions: [* blockchain.transaction_data],\x0A}\x0A\x0Ablockchain.block_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_response = {\x0A  status: \"ok\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `transaction` also finds a transaction still in the mempool.\x0Ablockchain.transaction_request = {\x0A  hash: blockchain.hash,\x0A}\x0A\x0Ablockchain.transaction_response = {\x0A  status: \"ok\",\x0A  transaction: blockchain.transaction_data,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; `blocks` reads immutable blocks only: slots up to the LIB, whose slot the\x0A; response gives. Newer blocks are read one by one with `block`. The blocks\x0A; come in slot order, as many as fit 8 MiB of encoded blocks, and always one\x0A; block when the range up to `next_slot` holds any. `next_slot` is where to\x0A; continue; absent, every slot from `from_slot` to the lesser of `to_slot`\x0A; and `lib_slot` was read. A `to_slot` below `from_slot` answers\x0A; \"bad-request\".\x0Ablockchain.blocks_request = {\x0A  from_slot: uint64,\x0A  to_slot: uint64,\x0A}\x0A\x0A; A block the mapping cannot read stands in the list as `unmapped`, with its\x0A; slot, and the rest of the page is kept.\x0Ablockchain.blocks_entry = {\x0A  kind: \"block\",\x0A  block: blockchain.block_data,\x0A} / {\x0A  kind: \"unmapped\",\x0A  slot: uint64,\x0A}\x0A\x0Ablockchain.blocks_response = {\x0A  status: \"ok\",\x0A  blocks: [* blockchain.blocks_entry],\x0A  ? next_slot: uint64,\x0A  lib_slot: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A block\'s ledger events.\x0A\x0Ablockchain.utxo = {\x0A  ; the operation that created the note\x0A  op_id: blockchain.hash,\x0A  output_index: uint64,\x0A  note: blockchain.note,\x0A}\x0A\x0Ablockchain.deposit_note = {\x0A  note_id: blockchain.note_id,\x0A  value: uint64,\x0A  public_key: blockchain.key,\x0A}\x0A\x0Ablockchain.block_event_item = blockchain.sdp_note_unlocked /\x0A  blockchain.sdp_reward_distributed / blockchain.deposit /\x0A  blockchain.leader_reward_claimed / blockchain.pow_reward_claimed\x0A\x0Ablockchain.sdp_note_unlocked = {\x0A  kind: \"sdp-note-unlocked\",\x0A  note_id: blockchain.note_id,\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.sdp_reward_distributed = {\x0A  kind: \"sdp-reward-distributed\",\x0A  service_type: blockchain.service_type,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.deposit = {\x0A  kind: \"deposit\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  channel_id: blockchain.hash,\x0A  amount: uint64,\x0A  metadata: bstr,\x0A  notes: [* blockchain.deposit_note],\x0A}\x0A\x0Ablockchain.leader_reward_claimed = {\x0A  kind: \"leader-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  voucher_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.pow_reward_claimed = {\x0A  kind: \"pow-reward-claimed\",\x0A  tx_hash: blockchain.hash,\x0A  op_id: blockchain.hash,\x0A  pow_nullifier: blockchain.hash,\x0A  utxo: blockchain.utxo,\x0A}\x0A\x0Ablockchain.block_events_request = {\x0A  header_id: blockchain.header_id,\x0A}\x0A\x0Ablockchain.block_events_response = {\x0A  status: \"ok\",\x0A  events: [* blockchain.block_event_item],\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; A channel, at the node\'s tip.\x0A\x0Ablockchain.channel_state_request = {\x0A  channel_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.channel_state_response = {\x0A  status: \"ok\",\x0A  accredited_keys: [* blockchain.key],\x0A  configuration_threshold: uint16,\x0A  tip_message: blockchain.hash,\x0A  config_tip_hash: blockchain.hash,\x0A  tip_slot: uint64,\x0A  tip_sequencer: uint16,\x0A  tip_sequencer_starting_slot: uint64,\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A  transfer_threshold: uint16,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The Blend network as the node sees it.\x0A\x0Ablockchain.peer_id = tstr .size (1..128)\x0A\x0Ablockchain.blend_peer = {\x0A  peer_id: blockchain.peer_id,\x0A  healthy: bool,\x0A}\x0A\x0Ablockchain.blend_core_info = {\x0A  ; in `peer_id` order\x0A  current_epoch_peers: [* blockchain.blend_peer],\x0A  ; present only during an epoch transition\x0A  ? old_epoch_peers: [* blockchain.peer_id],\x0A}\x0A\x0Ablockchain.blend_info_request = {}\x0A\x0Ablockchain.blend_info_response = {\x0A  status: \"ok\",\x0A  node_id: blockchain.peer_id,\x0A  ; absent when the node is not a core node\x0A  ? core: blockchain.blend_core_info,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; What a participation in the chain would declare, from the module\'s own\x0A; keystore (G470): public keys and a preview of the Blend declaration. It\x0A; holds no secret and submits nothing.\x0A\x0Ablockchain.blend_participation = {\x0A  provider_id: blockchain.key,\x0A  zk_id: blockchain.key,\x0A  locators: [* tstr .size (1..512)],\x0A  service_type: blockchain.service_type,\x0A  declaration_id: blockchain.hash,\x0A}\x0A\x0Ablockchain.participation_data_request = {}\x0A\x0Ablockchain.participation_data_response = {\x0A  status: \"ok\",\x0A  stake_key: blockchain.key,\x0A  leader_funding_key: blockchain.key,\x0A  sdp_funding_key: blockchain.key,\x0A  ; absent when the keystore holds no Blend signing key\x0A  ? blend: blockchain.blend_participation,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; Spends (stepN-5-plan.md \xC2\xA74.3, \xC2\xA74.4; G471, G472). Each one builds a proof and\x0A; runs on the module\'s one long worker, so the module\'s spends never overlap;\x0A; a waiting call holds no host call slot (G338). A spend returns once the\x0A; node\'s mempool accepted the transaction (`pow_claim`: once it is published\x0A; through Blend), not once it is in a block: `spend_status` says `included`\x0A; when a processed block carries it, final once the LIB passes that block.\x0A;\x0A; The transfers, the deposits, `leader_claim`, `pow_claim` and\x0A; `submit_signed_transaction` answer `submitted` with the transaction\'s hash.\x0A;\x0A; `request_id` is the caller\'s: random, 16 bytes. The module records the\x0A; spend under it before the library is called, so a caller that lost the\x0A; answer (a cancel, a timeout, a transport failure) asks `spend_status`. The\x0A; same id with the same request never spends twice: it answers the recorded\x0A; outcome, `request-in-flight` while the spend runs, or\x0A; `request-interrupted` when the process that ran it ended first, the call\x0A; panicked, or the node\'s answer was lost: the outcome is unknown (look at the\x0A; chain). In the last two cases it is the spend\'s first answer too. The same id\x0A; with another request, or another method, answers `request-id-reused`. A\x0A; failed id stays failed: a retry takes a new id. An outcome is kept at least\x0A; ten minutes after its spend ended; an id reused later than that may spend\x0A; again.\x0A;\x0A; Codes these methods add in the `unavailable` arm: \"spend-refused\" (the\x0A; wallet does not hold enough spendable funds: a note a pending spend\x0A; reserved or Blend locked is not spendable), \"channel-unknown\" (a deposit\x0A; into a channel the node does not know, refused before the library is\x0A; called), \"request-id-reused\", \"request-in-flight\", \"request-interrupted\",\x0A; \"cancelled\" (a spend cancelled before it started: nothing was spent),\x0A; \"busy\" (the long queue holds 8 spends, or the record table is full of\x0A; outcomes younger than ten minutes; nothing was spent),\x0A; \"spend-record-failed\" (the record could not be written to the state\x0A; directory: nothing was spent), \"no-rewards\" (`pow_claim`: nothing to\x0A; claim), \"unsupported\" (a call the node refuses because with the library it\x0A; runs on the call cannot succeed: nothing was attempted, no record is made\x0A; and the id stays free; the reason names what to use instead).\x0A\x0Ablockchain.request_id = bstr .size 16\x0A\x0A; From `funding_public_keys` (1 to 32 of the wallet\'s keys), change to\x0A; `change_public_key`.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this\x0A; sentence goes at the bump that fixes it): the fee is the tip\'s price exactly,\x0A; with no reserve, and the storage price can move at each epoch change, so a\x0A; transfer sent near an epoch\'s end can be evicted after a rise; its record\x0A; stays \"submitted\".\x0Ablockchain.transfer_funds_request = {\x0A  request_id: blockchain.request_id,\x0A  ? tip: blockchain.header_id,\x0A  change_public_key: blockchain.key,\x0A  funding_public_keys: [* blockchain.key],\x0A  recipient_public_key: blockchain.key,\x0A  amount: uint64,\x0A}\x0A\x0Ablockchain.transfer_funds_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The node refuses a channel it does not know (`channel-unknown`) before the\x0A; library is called; the ledger would refuse the deposit after the mempool\x0A; took it. That is a guard, not a guarantee: a channel can change between the\x0A; check and the deposit. The wallet picks the notes; `metadata` is the\x0A; deposit\'s, at most 1024 bytes [IMPL].\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 218; this\x0A; sentence goes at the bump that fixes it, with the node\'s guard): the\x0A; library\'s entry builds a transaction no block can hold, so the node refuses\x0A; every call with \"unsupported\", before the channel check and with no record.\x0A; Use `channel_deposit_with_notes`.\x0Ablockchain.channel_deposit_request = {\x0A  request_id: blockchain.request_id,\x0A  ? tip: blockchain.header_id,\x0A  channel_id: blockchain.hash,\x0A  funding_public_key: blockchain.key,\x0A  amount: uint64,\x0A  metadata: bstr .size (0..1024),\x0A}\x0A\x0Ablockchain.channel_deposit_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The same with the caller\'s notes (1 to 32), the fee from\x0A; `funding_public_keys` up to `max_tx_fee`.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this\x0A; sentence goes at the bump that fixes it): as for `transfer_funds`, the fee\x0A; has no reserve.\x0Ablockchain.channel_deposit_with_notes_request = {\x0A  request_id: blockchain.request_id,\x0A  ? tip: blockchain.header_id,\x0A  channel_id: blockchain.hash,\x0A  input_note_ids: [* blockchain.note_id],\x0A  metadata: bstr .size (0..1024),\x0A  change_public_key: blockchain.key,\x0A  funding_public_keys: [* blockchain.key],\x0A  max_tx_fee: uint64,\x0A}\x0A\x0Ablockchain.channel_deposit_with_notes_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Claims the leader rewards of the node\'s vouchers.\x0Ablockchain.leader_claim_request = {\x0A  request_id: blockchain.request_id,\x0A}\x0A\x0Ablockchain.leader_claim_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Claims the node\'s PoW rewards to `claim_address`, or, absent, to the\x0A; auto-claim target furthest below its threshold. Nothing to claim answers\x0A; \"no-rewards\".\x0Ablockchain.pow_claim_request = {\x0A  request_id: blockchain.request_id,\x0A  ? claim_address: blockchain.key,\x0A}\x0A\x0Ablockchain.pow_claim_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Declares the node a Blend core node at `locator`, staking\x0A; `service_note_id`, or, absent, the smallest unlocked note of the node\'s\x0A; Blend ZK key that meets the minimum stake (`blend_requirements`).\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 217; this\x0A; sentence goes at the bump that fixes it): the join locks the note, and\x0A; `blend_withdraw` fails with this library. The library\'s HTTP API, whose\x0A; `POST /sdp/withdrawal` was the other way out, is not started (G474 as\x0A; amended), so the module has no way to withdraw a declaration made here until\x0A; that bump.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 220; this\x0A; sentence goes at the bump that fixes it): as for `transfer_funds`, the\x0A; declaration\'s fee has no reserve.\x0Ablockchain.blend_join_as_core_node_request = {\x0A  request_id: blockchain.request_id,\x0A  locator: tstr .size (1..512),\x0A  ? service_note_id: blockchain.note_id,\x0A}\x0A\x0Ablockchain.blend_join_as_core_node_response = {\x0A  status: \"declared\",\x0A  declaration_id: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Withdraws the node\'s Blend declaration; the stake unlocks at\x0A; `unlocks_at_epoch`.\x0A; The limit with logos-blockchain 0.4.0 (445493b01; ISSUES.md 217; this\x0A; sentence goes at the bump that fixes it): the call fails with this library,\x0A; answering \"library-error\". It is still a real attempt: in a rare race the\x0A; library posts the withdrawal and the call answers \"withdrawn\". There is no\x0A; other way out through the module (`blend_join_as_core_node`).\x0Ablockchain.blend_withdraw_request = {\x0A  request_id: blockchain.request_id,\x0A}\x0A\x0Ablockchain.blend_withdraw_response = {\x0A  status: \"withdrawn\",\x0A  tx_hash: blockchain.hash,\x0A  unlocks_at_epoch: uint32,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Funds the caller\'s operations from the wallet: the node adds inputs from\x0A; `funding_public_keys` (1 to 32), change to `change_public_key`, and a fee\x0A; transfer as the last operation, which it proves; every other operation is\x0A; left for the caller to prove over the funded transaction\'s hash. It submits\x0A; nothing. Its funding notes stay reserved until the transaction is\x0A; submitted, or for 10 blocks of LIB progress. `priority_fee_percent` is\x0A; reserved above the fee; only what is unused goes to the block\'s leader.\x0Ablockchain.wallet_fund_tx_request = {\x0A  ? tip: blockchain.header_id,\x0A  ; at most 254: the fee transfer is added\x0A  ops: [* blockchain.op],\x0A  change_public_key: blockchain.key,\x0A  funding_public_keys: [* blockchain.key],\x0A  max_tx_fee: uint64,\x0A  ? priority_fee_percent: uint64,\x0A}\x0A\x0Ablockchain.wallet_fund_tx_response = {\x0A  status: \"ok\",\x0A  ; the block the funding was read at\x0A  tip: blockchain.header_id,\x0A  fork_digest: bstr .size 32,\x0A  ; the caller\'s operations, then the fee transfer\x0A  ops: [* blockchain.op],\x0A  ; the fee transfer\'s proof; absent when no transfer was needed\x0A  ? transfer_proof: blockchain.op_proof,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Adds a signed transaction to the node\'s mempool. Submitting the same one\x0A; again is harmless, so it has no `request_id`.\x0Ablockchain.submit_signed_transaction_request = {\x0A  transaction: blockchain.transaction_data,\x0A}\x0A\x0Ablockchain.submit_signed_transaction_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; What became of a spend: `unknown` with no record (never made, or evicted\x0A; ten minutes after it ended), `running`, `interrupted` (the process that ran\x0A; it ended first, the call panicked, or the node\'s answer was lost: the outcome\x0A; is unknown, look at the chain), `failed` with nothing spent, the method\'s own\x0A; answer (`submitted`, `withdrawn`, `declared`), or `included` once a processed\x0A; block carried its transaction.\x0Ablockchain.spend_status_request = {\x0A  request_id: blockchain.request_id,\x0A}\x0A\x0Ablockchain.spend_status_response = {\x0A  status: \"unknown\",\x0A} / {\x0A  status: \"running\",\x0A} / {\x0A  status: \"interrupted\",\x0A} / {\x0A  status: \"failed\",\x0A  code: blockchain.code,\x0A} / {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain.hash,\x0A} / {\x0A  status: \"withdrawn\",\x0A  tx_hash: blockchain.hash,\x0A  unlocks_at_epoch: uint32,\x0A} / {\x0A  status: \"declared\",\x0A  declaration_id: blockchain.hash,\x0A} / {\x0A  status: \"included\",\x0A  tx_hash: blockchain.hash,\x0A  header_id: blockchain.header_id,\x0A  slot: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Keys (stepN-5-plan.md \xC2\xA74.5; G473). Each method changes the keystore the\x0A; node reads at its start (`<state_dir>/keystore.yaml`, 0600), one key method\x0A; at a time: the library changes a copy, which the node syncs and renames into\x0A; place, so a crash leaves the old keystore or the new one. `ok` says the\x0A; rename is on the medium: the keystore\'s directory was synced. The running node\x0A; never sees the change: every answer says `applies: \"next-start\"`. Until\x0A; then `balance` and `wallet_notes` of a \"zk\" key added here answer\x0A; `unavailable` with \"key-not-loaded\"; at the next start the wallet holds it.\x0A; The wallet indexes a key\'s notes from the ledger at its first start only\x0A; (above), so a key added later never has the notes it received before the\x0A; next start counted: a key that already holds funds goes in before a new\x0A; instance\'s first start, and a new key\'s address is not used until the next\x0A; start.\x0A;\x0A; `title`: 1 to 64 of A-Z, a-z, 0-9, \"_\" and \"-\" [IMPL], else \"bad-request\".\x0A; A title the keystore holds, the node\'s own keys\' included, is refused\x0A; (\"title-exists\"): the library would replace that key. \"zk\" is a wallet key;\x0A; \"ed25519\" a signing key. Codes these methods add: \"title-exists\",\x0A; \"key-file-missing\", \"key-file-unsafe\", \"key-file-malformed\",\x0A; \"keystore-write-failed\" (the keystore is unchanged) and\x0A; \"keystore-not-synced\" (the new keystore is in place, but its directory was\x0A; not synced, so a power cut may bring the old one back: the title is taken,\x0A; no public key is given, a generated key is not to be used and a placed\x0A; file is kept).\x0A\x0Ablockchain.key_title = tstr .size (1..64)\x0Ablockchain.key_type = \"ed25519\" / \"zk\"\x0A\x0A; A new key, made by the library.\x0Ablockchain.generate_key_request = {\x0A  title: blockchain.key_title,\x0A  key_type: blockchain.key_type,\x0A}\x0A\x0Ablockchain.generate_key_response = {\x0A  status: \"ok\",\x0A  title: blockchain.key_title,\x0A  ; for \"zk\", the wallet address\x0A  public_key: blockchain.key,\x0A  applies: \"next-start\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; Adds the key the operator placed at `<state_dir>/key-import`: 64 hex\x0A; digits and at most one trailing newline, a regular file with one link, mode\x0A; 0600, owned by the node\'s user, at most 256 bytes. No request carries a\x0A; secret. The title and the type are checked before the file is opened. The\x0A; file missing answers \"key-file-missing\"; any other kind of file, or another\x0A; mode, owner or size, \"key-file-unsafe\"; content that is not a key,\x0A; \"key-file-malformed\". When the add fails after the file was read, the file\x0A; is left where it is, and the reason says so. On success the node\x0A; overwrites the file with zeros, which is best effort (a snapshot, a journal\x0A; or an SSD can keep the old blocks), and removes it. With\x0A; \"keystore-not-synced\" the file is kept: it may be the key\'s only copy.\x0Ablockchain.add_placed_key_request = {\x0A  title: blockchain.key_title,\x0A  key_type: blockchain.key_type,\x0A}\x0A\x0Ablockchain.add_placed_key_response = {\x0A  status: \"ok\",\x0A  title: blockchain.key_title,\x0A  ; for \"zk\", the wallet address\x0A  public_key: blockchain.key,\x0A  applies: \"next-start\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; PoW mining control (v3; the owner\'s O4, G474 as amended). Starts or stops PoW\x0A; ticket mining on the running node. A toggle lasts until the module\'s next\x0A; start and does not change the configuration: each start applies the\x0A; configuration\'s `pow.mining` again. \"ok\" says the node took the toggle, also\x0A; when it changes nothing. `pow_status`\'s `mining` is the running state: the\x0A; library also stops mining itself once every auto-claim target holds its\x0A; threshold. Neither method spends; they have a policy class of their own\x0A; (`pow-mining`, G476).\x0Ablockchain.pow_start_mining_request = {}\x0A\x0Ablockchain.pow_start_mining_response = {\x0A  status: \"ok\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0Ablockchain.pow_stop_mining_request = {}\x0A\x0Ablockchain.pow_stop_mining_response = {\x0A  status: \"ok\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain.code,\x0A  reason: blockchain.reason,\x0A}\x0A\x0A; The events v2 adds. Both come from the library\'s subscriptions; a payload\x0A; the mapping cannot read drops that one event, counted and logged.\x0A\x0A; One per block the node processed, in the library\'s order, as\x0A; `chain_progress_event`. The block itself is read with `block`.\x0Ablockchain.new_block_event = {\x0A  header_id: blockchain.header_id,\x0A  parent_id: blockchain.header_id,\x0A  slot: uint64,\x0A  ; the block\'s transactions, in order\x0A  transactions: [* blockchain.hash],\x0A}\x0A\x0A; One per block that became irreversible.\x0Ablockchain.lib_event = {\x0A  header_id: blockchain.header_id,\x0A  height: uint64,\x0A}\x0A"
+  interfaceDocuments: array[3, string] = ["; -- metadata --\x0A_interface = \"lcn.metrics_source\"\x0A\x0A; Shared metrics scrape contract implemented by node modules (Blockchain,\x0A; Storage, Delivery, etc.) and consumed by `openmetrics_module` over\x0A; least-privilege Logos Core Runtime routes.\x0A\x0Alcn.metrics_source.failure = {\x0A  code: \"unavailable\" / \"metrics-off\" / \"too-large\" / \"failed\",\x0A  ? detail: tstr .size (1..256),\x0A}\x0A\x0Alcn.metrics_source.metric_kind =\x0A  \"counter\" /\x0A  \"gauge\" /\x0A  \"histogram\" /\x0A  \"gaugehistogram\" /\x0A  \"summary\" /\x0A  \"info\" /\x0A  \"stateset\" /\x0A  \"unknown\"\x0A\x0Alcn.metrics_source.label = {\x0A  name: tstr .size (1..128),\x0A  value: tstr .size (0..256),\x0A}\x0A\x0Alcn.metrics_source.metric = {\x0A  name: tstr .size (1..128),\x0A  kind: lcn.metrics_source.metric_kind,\x0A  help: tstr .size (0..512),\x0A  value: tstr .size (1..64),\x0A  labels: [* lcn.metrics_source.label],\x0A}\x0A\x0Alcn.metrics_source.collect_metrics_request = {}\x0A\x0Alcn.metrics_source.collect_metrics_response =\x0A  { metrics: [* lcn.metrics_source.metric] } /\x0A  { failure: lcn.metrics_source.failure }\x0A\x0Alcn.metrics_source.collect_open_metrics_text_request = {}\x0A\x0Alcn.metrics_source.collect_open_metrics_text_response =\x0A  { text: tstr .size (0..1048576) } /\x0A  { failure: lcn.metrics_source.failure }\x0A", "; -- metadata --\x0A_interface = \"blockchain_public_send\"\x0A\x0A; DRAFT, not frozen: no root of this text is published yet.\x0A;\x0A; Handing a signed transaction to a blockchain node one does not own. Any kind\x0A; of operation the chain knows can be in it; a provider may take fewer and says\x0A; so with `send_terms`. The keys stay with the caller: the node signs nothing,\x0A; and its own wallet and keys are not used. What a transaction costs and what\x0A; became of it are read through `blockchain_public_read`\x0A; (blockchain_public_read.cddl), a contract of its own. Checking a transaction\x0A; costs the node far more than a read, so a provider limits the callers of this\x0A; contract apart from the readers.\x0A;\x0A; The interface stands alone: it declares its own types, and any module may\x0A; implement it, the blockchain module or one placed in front of a node.\x0A;\x0A; The provider can hold a transaction back. It cannot change one, which the\x0A; signatures and proofs in it cover. One operation carries neither, \"pow-claim\":\x0A; its work fixes who is paid, but anyone who sees the claim can hand it in\x0A; inside another transaction, with another `tx_hash`. It can be handed in here\x0A; all the same.\x0A;\x0A; Every response has the arm `status: \"unavailable\"`: the node could not\x0A; answer, and the same request may succeed later or at another provider. `code`\x0A; is open: a caller treats one it does not know in this arm as unavailable too.\x0A; `reason` is the provider\'s own short text, never the node library\'s. Codes of\x0A; every method: \"node-stopped\", \"library-error\", \"busy\".\x0A;\x0A; Bytes are as the chain encodes them: hashes, note ids and public keys are 32\x0A; bytes, field elements little-endian.\x0A\x0Ablockchain_public_send.hash = bstr .size 32\x0Ablockchain_public_send.code = tstr .size (1..64)\x0Ablockchain_public_send.reason = tstr .size (0..512)\x0A\x0A; As in `blockchain_public_read`: open, and named there.\x0Ablockchain_public_send.kind = tstr .size (1..64)\x0A\x0A; ---------------------------------------------------------------------------\x0A; What this provider takes. These are its own limits, which its operator sets,\x0A; below the chain\'s. A provider can take no transactions at all. `kinds` is then\x0A; empty, exactly when `send_transaction` answers \"not-offered\", and the other\x0A; two fields mean nothing.\x0A\x0Ablockchain_public_send.send_terms_request = {}\x0A\x0Ablockchain_public_send.send_terms_response = {\x0A  status: \"ok\",\x0A  ; the kinds of operations it takes\x0A  kinds: [* blockchain_public_send.kind],\x0A  ; the most bytes of a signed transaction\x0A  max_size: uint64,\x0A  ; the most operations in one\x0A  max_operations: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain_public_send.code,\x0A  reason: blockchain_public_send.reason,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; Handing it in: the signed transaction in the chain\'s canonical encoding of\x0A; the era in force, which are the bytes a block carries it in and its fee is\x0A; counted from. (LIP 202, Mantle Transaction Encoding, 1.4.1 describes an\x0A; earlier layout, without the fork digest.) `send_terms` gives the most bytes\x0A; the provider takes; the contract sets no bound of its own.\x0A;\x0A; Before the node\'s pool takes it, the provider checks it as a block at the tip\x0A; would: every signature, every note and the fee.\x0A;\x0A; `tx_hash` covers the operations, not their signatures and proofs. The same\x0A; transaction means the same bytes. The same operations with other signatures\x0A; are checked like any other transaction; when they pass while the provider\x0A; holds one with the same `tx_hash`, the answer is `submitted` as well, since\x0A; the chain takes the operations once.\x0A;\x0A; `submitted` says the provider took the transaction and passed it on to the\x0A; network, not that it is in a block: `chain_effects` of\x0A; `blockchain_public_read` shows its `tx_hash` once it is. Handing in the same\x0A; transaction again is safe: the chain takes it once, and while the provider\x0A; still holds it the answer is `submitted` again.\x0A;\x0A; `refused` says the provider looked at the transaction and did not pass it on;\x0A; with `unavailable` it did not judge it. The codes are open here too, but the\x0A; rule for one a caller does not know is another: it does not send the same\x0A; bytes again as they are, and reads the terms and the effects before it sends\x0A; anything else.\x0A; By the chain\'s rules, at the node\'s tip:\x0A;   \"malformed\"      not one whole signed transaction in the canonical encoding\x0A;   \"wrong-fork\"     not bound to the fork digest in force\x0A;   \"unknown-note\"   a note it spends is not there to spend: spent, never made,\x0A;                    not free, or made by a transaction that is not in a block\x0A;                    yet\x0A;   \"fee-too-low\"    below the least fee\x0A;   \"bad-signature\"  a signature or proof does not hold\x0A;   \"not-valid\"      any other rule of the chain it breaks, such as a channel\x0A;                    message whose parent is not the channel\'s last\x0A; By the provider\'s own, so that another provider may take the same bytes:\x0A;   \"too-large\"      over its `max_size` or `max_operations`\x0A;   \"kind-refused\"   an operation of a kind it does not take\x0A;   \"conflict\"       it holds another transaction this one cannot stand beside,\x0A;                    such as one that spends the same note\x0A; \"unknown-note\", \"fee-too-low\", \"not-valid\" and \"conflict\" can change with the\x0A; next block, \"malformed\" and \"wrong-fork\" at a fork of the chain.\x0A; After a lost answer \"unknown-note\" and \"not-valid\" can also mean that the\x0A; transaction is in a block already: the caller reads `chain_effects` before it\x0A; decides that it failed. A second attempt at a payment spends at least one of\x0A; the same notes, so that at most one of the two can ever be in a block.\x0A;\x0A; Codes the `unavailable` arm adds here: \"not-offered\" (the provider takes no\x0A; transactions: its operator has set no kinds or no limits), \"not-online\" (the\x0A; node is not in step with the network, so it cannot check a transaction) and\x0A; \"queue-full\" (the provider holds as many transactions as it takes).\x0A\x0Ablockchain_public_send.send_transaction_request = {\x0A  transaction: bstr,\x0A}\x0A\x0Ablockchain_public_send.send_transaction_response = {\x0A  status: \"submitted\",\x0A  tx_hash: blockchain_public_send.hash,\x0A} / {\x0A  status: \"refused\",\x0A  code: blockchain_public_send.code,\x0A  reason: blockchain_public_send.reason,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain_public_send.code,\x0A  reason: blockchain_public_send.reason,\x0A}\x0A", "; -- metadata --\x0A_interface = \"blockchain_public_read\"\x0A\x0A; DRAFT, not frozen: no root of this text is published yet.\x0A;\x0A; What an app reads from a blockchain node it does not own: what a transaction\x0A; must carry and what it costs, what the chain did to every note, a channel\'s\x0A; state, and a transaction by its hash. No method here reads or uses the wallet\x0A; or the keys of the node, and none takes an address: a wallet reads every note\x0A; and picks out its own, so the node does not learn which notes belong to it.\x0A; Asking for one channel or one transaction does show the node that interest.\x0A;\x0A; The reads give what a transfer and every channel operation need. What an\x0A; \"sdp-\" operation, a \"leader-claim\" or a \"pow-claim\" must name beyond that (a\x0A; declaration\'s state, the reward tree, the epoch\'s nonce) is not read here\x0A; yet; a later version can add methods for it.\x0A;\x0A; Handing in a transaction is a contract of its own, `blockchain_public_send`\x0A; (blockchain_public_send.cddl). A provider can so offer the reads alone, and\x0A; limit the two apart. The interface stands alone: it declares its own types,\x0A; and any module may implement it, the blockchain module or one placed in front\x0A; of a node.\x0A;\x0A; A provider may serve callers it does not know. Its answers are one node\'s\x0A; view of the chain, and nothing in them proves that view: it can hold back or\x0A; misstate it. A caller sets the highest fee it is willing to pay itself.\x0A;\x0A; Every response has the arm `status: \"unavailable\"`: the node could not\x0A; answer, and the same request may succeed later or at another provider. `code`\x0A; is open: a caller treats a code it does not know as unavailable too. `reason`\x0A; is the provider\'s own short text, never the node library\'s. Codes of every\x0A; method: \"node-stopped\", \"library-error\", \"busy\".\x0A;\x0A; Bytes are as the chain encodes them: hashes, note ids and public keys are 32\x0A; bytes, field elements little-endian.\x0A\x0Ablockchain_public_read.hash = bstr .size 32\x0Ablockchain_public_read.public_key = bstr .size 32\x0Ablockchain_public_read.note_id = bstr .size 32\x0Ablockchain_public_read.code = tstr .size (1..64)\x0Ablockchain_public_read.reason = tstr .size (0..512)\x0A\x0A; What an operation of a transaction, or a block itself, does. Open: the chain\x0A; can add kinds, and a caller passes over one it does not know. Today\'s:\x0A; \"transfer\", \"channel-config\", \"channel-inscribe\", \"channel-deposit\",\x0A; \"channel-withdraw\", \"channel-transfer\", \"sdp-declare\", \"sdp-withdraw\",\x0A; \"sdp-active\", \"leader-claim\", \"pow-claim\"; and of a block itself\x0A; \"service-reward\", \"service-unlock\".\x0Ablockchain_public_read.kind = tstr .size (1..64)\x0A\x0A; ---------------------------------------------------------------------------\x0A; What a transaction must carry and what it costs, at the node\'s tip.\x0A;\x0A; The least fee of a transaction is\x0A;   gas * execution_gas_price + size * storage_gas_price\x0A; where `gas` adds up the gas of its operations and `size` is the bytes of the\x0A; signed transaction in the chain\'s canonical encoding. The fee is what the\x0A; transaction takes in beyond what it gives out. Both prices move with the\x0A; chain, so a wallet pays somewhat more than the least fee: a transaction whose\x0A; fee falls below it is in no block. What is paid above it is not given back:\x0A; it goes to the block\'s leader.\x0A\x0Ablockchain_public_read.operation_gas = {\x0A  kind: blockchain_public_read.kind,\x0A  gas: uint64,\x0A  ; true: `gas` counts once per signature the channel\'s threshold asks for\x0A  ; (`channel_view`): `configuration_threshold` for \"channel-config\",\x0A  ; `transfer_threshold` for \"channel-withdraw\" and \"channel-transfer\". For a\x0A  ; channel that does not exist yet it counts 0 times.\x0A  per_key: bool,\x0A}\x0A\x0Ablockchain_public_read.transaction_terms_request = {}\x0A\x0Ablockchain_public_read.transaction_terms_response = {\x0A  status: \"ok\",\x0A  chain_id: tstr .size (1..256),\x0A  ; The terms are the network\'s only when the node is \"online\". \"other\" stands\x0A  ; for any other state of the node.\x0A  mode: \"bootstrapping\" / \"online\" / \"other\",\x0A  ; the block the prices were read at\x0A  tip: blockchain_public_read.hash,\x0A  tip_slot: uint64,\x0A  ; The last block that can no longer change. A block of the tip\'s branch at\x0A  ; or below this slot is final.\x0A  lib: blockchain_public_read.hash,\x0A  lib_slot: uint64,\x0A  ; What a transaction made now is bound to; absent when the chain\'s\x0A  ; transactions carry none. It changes at a fork of the chain, and a\x0A  ; transaction signed for the one before is then refused.\x0A  ? fork_digest: bstr .size 32,\x0A  execution_gas_price: uint64,\x0A  storage_gas_price: uint64,\x0A  ; A kind whose gas follows another rule than this one is left out.\x0A  operation_gas: [* blockchain_public_read.operation_gas],\x0A  ; the most bytes of data one operation may carry on this chain\x0A  max_operation_data: uint64,\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain_public_read.code,\x0A  reason: blockchain_public_read.reason,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; What the chain did to its notes, block by block.\x0A;\x0A; The blocks of one branch, in slot order, from the first at or after\x0A; `from_slot` up to `tip`: the block given, or, absent, the node\'s own tip.\x0A; The chain\'s first block is one of them. A provider never leaves a block of\x0A; the range out: when it lacks one, or its effects, it answers `unavailable`.\x0A; An answer holds as many blocks as fit the provider\'s bound, and always one\x0A; when the range holds any. `next_slot` is where to continue; absent, the\x0A; answer reached `tip`. To stay on one branch over several answers, a caller\x0A; gives the first answer\'s `tip` in the next requests.\x0A;\x0A; A block that is not final can still be replaced by another branch. A caller\x0A; that asks from the slot after its last block sees that this block is gone when\x0A;   - the first new block\'s `parent_id` is not that block, or\x0A;   - the answer holds no block, has no `next_slot`, and its `tip` is not that\x0A;     block: the new branch can end at a lower slot.\x0A; It then drops every block above the last one it knows to be final, and reads\x0A; again from there. It knows that from an answer that links to its last block,\x0A; by the first new block\'s `parent_id` or by `tip`, and by the id: its blocks,\x0A; the new ones among them, are final up to the one whose `header_id` is the\x0A; answer\'s `lib`. When it holds no block with that id, the answer makes none of\x0A; its blocks final.\x0A;\x0A; `lib` is a block of the answer\'s branch, unless the `tip` asked for is a final\x0A; block itself. A `tip` of any other branch answers `not-found`, also when the\x0A; node still has its blocks, and so does one the node does not hold. The caller\x0A; then asks again without `tip`.\x0A;\x0A; The answer gives effects, not operations: a note is spent, made, locked or\x0A; freed. A caller applies the operations in order, and the lists of one\x0A; operation in the order `spent`, `made`, `locked`, `freed`. It then knows each\x0A; note\'s state, also for kinds of operations that did not exist when it was\x0A; written. What else an operation carries is read with `raw_transaction`.\x0A\x0A; A note that is a value and a key, and nothing more; should the chain get notes\x0A; that hold more, they are not reported here. The answer does not give the\x0A; note\'s id, on purpose. The id follows from the operation\'s `op_id`, the\x0A; output\'s index, the value and the key, and a caller always derives it itself.\x0A; A provider that understates a value then names a note that does not exist;\x0A; with an id at hand, the caller would give the difference away as a fee.\x0Ablockchain_public_read.made_note = {\x0A  output_index: uint64,\x0A  value: uint64,\x0A  public_key: blockchain_public_read.public_key,\x0A}\x0A\x0Ablockchain_public_read.operation_effects = {\x0A  kind: blockchain_public_read.kind,\x0A  ; present when the operation makes notes\x0A  ? op_id: blockchain_public_read.hash,\x0A  ; Present when the operation acts on a channel. The notes it makes then\x0A  ; belong to the channel: their key cannot spend them until they are freed,\x0A  ; which the same operation can do.\x0A  ? channel_id: blockchain_public_read.hash,\x0A  ; notes that are gone\x0A  spent: [* blockchain_public_read.note_id],\x0A  made: [* blockchain_public_read.made_note],\x0A  ; notes that still exist and that their key cannot spend for now\x0A  locked: [* blockchain_public_read.note_id],\x0A  ; Notes of a channel, or locked ones, that their key can spend again. A note\x0A  ; locked for several services is here once, when the last of them lets go.\x0A  freed: [* blockchain_public_read.note_id],\x0A}\x0A\x0Ablockchain_public_read.transaction_effects = {\x0A  tx_hash: blockchain_public_read.hash,\x0A  ; every operation, in the transaction\'s order\x0A  operations: [* blockchain_public_read.operation_effects],\x0A}\x0A\x0Ablockchain_public_read.block_effects = {\x0A  header_id: blockchain_public_read.hash,\x0A  parent_id: blockchain_public_read.hash,\x0A  slot: uint64,\x0A  ; what the block itself did, before its transactions\x0A  block: [* blockchain_public_read.operation_effects],\x0A  ; every transaction of the block, in its order\x0A  transactions: [* blockchain_public_read.transaction_effects],\x0A}\x0A\x0Ablockchain_public_read.chain_effects_request = {\x0A  from_slot: uint64,\x0A  ? tip: blockchain_public_read.hash,\x0A}\x0A\x0Ablockchain_public_read.chain_effects_response = {\x0A  status: \"ok\",\x0A  ; the branch the answer is of\x0A  tip: blockchain_public_read.hash,\x0A  ; the node\'s last final block when it answered\x0A  lib: blockchain_public_read.hash,\x0A  lib_slot: uint64,\x0A  blocks: [* blockchain_public_read.block_effects],\x0A  ? next_slot: uint64,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain_public_read.code,\x0A  reason: blockchain_public_read.reason,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; A channel at the node\'s tip: what an operation on it must name and who may\x0A; sign one.\x0A\x0Ablockchain_public_read.channel_view_request = {\x0A  channel_id: blockchain_public_read.hash,\x0A}\x0A\x0Ablockchain_public_read.channel_view_response = {\x0A  status: \"ok\",\x0A  ; the block the channel was read at\x0A  tip: blockchain_public_read.hash,\x0A  ; Ed25519 keys, not the keys of notes\x0A  accredited_keys: [* blockchain_public_read.public_key],\x0A  ; the last message, which the next one names as its parent\x0A  tip_message: blockchain_public_read.hash,\x0A  ; the last configuration, which the next one names as its parent\x0A  config_tip_hash: blockchain_public_read.hash,\x0A  configuration_threshold: uint16,\x0A  transfer_threshold: uint16,\x0A  tip_slot: uint64,\x0A  tip_sequencer: uint16,\x0A  tip_sequencer_starting_slot: uint64,\x0A  ; slots; 0: no bound\x0A  posting_timeframe: uint32,\x0A  ; slots; 0: no timeout\x0A  posting_timeout: uint32,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain_public_read.code,\x0A  reason: blockchain_public_read.reason,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; One signed transaction, whole, in the chain\'s canonical encoding of its era.\x0A;\x0A; With `header_id`, it is looked for in that block, and the bytes are the ones\x0A; the block carries. `chain_effects` gives a transaction\'s block beside its\x0A; `tx_hash`. Without it, it is looked for among the transactions that wait, and\x0A; in blocks only where the provider keeps an index of them: `not-found` then\x0A; says no more than that this provider did not find it. The signatures and\x0A; proofs of a waiting transaction can differ from those a block carries later,\x0A; since `tx_hash` does not cover them.\x0A;\x0A; The `unavailable` arm adds the code \"too-large\": over the provider\'s bound for\x0A; one answer.\x0A\x0Ablockchain_public_read.raw_transaction_request = {\x0A  tx_hash: blockchain_public_read.hash,\x0A  ; the block that carries it\x0A  ? header_id: blockchain_public_read.hash,\x0A}\x0A\x0Ablockchain_public_read.raw_transaction_response = {\x0A  status: \"ok\",\x0A  ; The fork digest the transaction carries. Absent, it is in the chain\'s older\x0A  ; layout, which has none: the bytes alone do not tell the two apart. A caller\x0A  ; that does not know the digest cannot count on decoding the bytes.\x0A  ? fork_digest: bstr .size 32,\x0A  transaction: bstr,\x0A} / {\x0A  status: \"not-found\",\x0A} / {\x0A  status: \"unavailable\",\x0A  code: blockchain_public_read.code,\x0A  reason: blockchain_public_read.reason,\x0A}\x0A\x0A; ---------------------------------------------------------------------------\x0A; One per block the node processed while it is online; none while it catches up\x0A; with the network. It carries no notes: the caller asks `chain_effects` from\x0A; the slot after its last block. Its `lib` alone makes none of the caller\'s\x0A; blocks final.\x0Ablockchain_public_read.chain_moved_event = {\x0A  tip: blockchain_public_read.hash,\x0A  tip_slot: uint64,\x0A  lib: blockchain_public_read.hash,\x0A  lib_slot: uint64,\x0A}\x0A"]
   supportingDocuments: array[0, string] = []
 
 perThread(
@@ -1668,6 +1668,267 @@ type
     of LcnNSMetricsSourceMetricKindKind.Unknown:
       discard
 
+  BlockchainPublicSendCode* = string
+
+  BlockchainPublicSendHash* = seq[byte]
+
+  BlockchainPublicSendKind* = string
+
+  BlockchainPublicSendReason* = string
+
+  BlockchainPublicSendSendTermsRequest* = object
+
+  BlockchainPublicSendSendTermsResponseAROkMap* = object
+    kinds*: seq[BlockchainPublicSendKind]
+    max_operations*: uint64
+    max_size*: uint64
+    status*: string = "ok"
+
+  BlockchainPublicSendSendTermsResponseARUnavailableMap* = object
+    code*: BlockchainPublicSendCode
+    reason*: BlockchainPublicSendReason
+    status*: string = "unavailable"
+
+  BlockchainPublicSendSendTermsResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainPublicSendSendTermsResponse* = object
+    case kind*: BlockchainPublicSendSendTermsResponseKind
+    of BlockchainPublicSendSendTermsResponseKind.Ok:
+      arm_Ok*: BlockchainPublicSendSendTermsResponseAROkMap
+    of BlockchainPublicSendSendTermsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPublicSendSendTermsResponseARUnavailableMap
+
+  BlockchainPublicSendSendTransactionRequest* = object
+    transaction*: seq[byte]
+
+  BlockchainPublicSendSendTransactionResponseARRefusedMap* = object
+    code*: BlockchainPublicSendCode
+    reason*: BlockchainPublicSendReason
+    status*: string = "refused"
+
+  BlockchainPublicSendSendTransactionResponseARSubmittedMap* = object
+    status*: string = "submitted"
+    tx_hash*: BlockchainPublicSendHash
+
+  BlockchainPublicSendSendTransactionResponseARUnavailableMap* = object
+    code*: BlockchainPublicSendCode
+    reason*: BlockchainPublicSendReason
+    status*: string = "unavailable"
+
+  BlockchainPublicSendSendTransactionResponseKind* {.pure.} = enum
+    Refused
+    Submitted
+    Unavailable
+
+  BlockchainPublicSendSendTransactionResponse* = object
+    case kind*: BlockchainPublicSendSendTransactionResponseKind
+    of BlockchainPublicSendSendTransactionResponseKind.Refused:
+      arm_Refused*: BlockchainPublicSendSendTransactionResponseARRefusedMap
+    of BlockchainPublicSendSendTransactionResponseKind.Submitted:
+      arm_Submitted*: BlockchainPublicSendSendTransactionResponseARSubmittedMap
+    of BlockchainPublicSendSendTransactionResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPublicSendSendTransactionResponseARUnavailableMap
+
+  BlockchainPublicReadBlockEffects* = object
+    `block`*: seq[BlockchainPublicReadOperationEffects]
+    header_id*: BlockchainPublicReadHash
+    parent_id*: BlockchainPublicReadHash
+    slot*: uint64
+    transactions*: seq[BlockchainPublicReadTransactionEffects]
+
+  BlockchainPublicReadChainEffectsRequest* = object
+    from_slot*: uint64
+    tip*: Opt[BlockchainPublicReadHash]
+
+  BlockchainPublicReadChainEffectsResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainPublicReadChainEffectsResponseAROkMap* = object
+    blocks*: seq[BlockchainPublicReadBlockEffects]
+    lib*: BlockchainPublicReadHash
+    lib_slot*: uint64
+    next_slot*: Opt[uint64]
+    status*: string = "ok"
+    tip*: BlockchainPublicReadHash
+
+  BlockchainPublicReadChainEffectsResponseARUnavailableMap* = object
+    code*: BlockchainPublicReadCode
+    reason*: BlockchainPublicReadReason
+    status*: string = "unavailable"
+
+  BlockchainPublicReadChainEffectsResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainPublicReadChainEffectsResponse* = object
+    case kind*: BlockchainPublicReadChainEffectsResponseKind
+    of BlockchainPublicReadChainEffectsResponseKind.Not_found:
+      arm_Not_found*: BlockchainPublicReadChainEffectsResponseARNotFoundMap
+    of BlockchainPublicReadChainEffectsResponseKind.Ok:
+      arm_Ok*: BlockchainPublicReadChainEffectsResponseAROkMap
+    of BlockchainPublicReadChainEffectsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPublicReadChainEffectsResponseARUnavailableMap
+
+  BlockchainPublicReadChainMovedEvent* = object
+    lib*: BlockchainPublicReadHash
+    lib_slot*: uint64
+    tip*: BlockchainPublicReadHash
+    tip_slot*: uint64
+
+  BlockchainPublicReadChannelViewRequest* = object
+    channel_id*: BlockchainPublicReadHash
+
+  BlockchainPublicReadChannelViewResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainPublicReadChannelViewResponseAROkMap* = object
+    accredited_keys*: seq[BlockchainPublicReadPublicKey]
+    config_tip_hash*: BlockchainPublicReadHash
+    configuration_threshold*: uint16
+    posting_timeframe*: uint32
+    posting_timeout*: uint32
+    status*: string = "ok"
+    tip*: BlockchainPublicReadHash
+    tip_message*: BlockchainPublicReadHash
+    tip_sequencer*: uint16
+    tip_sequencer_starting_slot*: uint64
+    tip_slot*: uint64
+    transfer_threshold*: uint16
+
+  BlockchainPublicReadChannelViewResponseARUnavailableMap* = object
+    code*: BlockchainPublicReadCode
+    reason*: BlockchainPublicReadReason
+    status*: string = "unavailable"
+
+  BlockchainPublicReadChannelViewResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainPublicReadChannelViewResponse* = object
+    case kind*: BlockchainPublicReadChannelViewResponseKind
+    of BlockchainPublicReadChannelViewResponseKind.Not_found:
+      arm_Not_found*: BlockchainPublicReadChannelViewResponseARNotFoundMap
+    of BlockchainPublicReadChannelViewResponseKind.Ok:
+      arm_Ok*: BlockchainPublicReadChannelViewResponseAROkMap
+    of BlockchainPublicReadChannelViewResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPublicReadChannelViewResponseARUnavailableMap
+
+  BlockchainPublicReadCode* = string
+
+  BlockchainPublicReadHash* = seq[byte]
+
+  BlockchainPublicReadKind* = string
+
+  BlockchainPublicReadMadeNote* = object
+    output_index*: uint64
+    public_key*: BlockchainPublicReadPublicKey
+    value*: uint64
+
+  BlockchainPublicReadNoteId* = seq[byte]
+
+  BlockchainPublicReadOperationEffects* = object
+    channel_id*: Opt[BlockchainPublicReadHash]
+    freed*: seq[BlockchainPublicReadNoteId]
+    kind*: BlockchainPublicReadKind
+    locked*: seq[BlockchainPublicReadNoteId]
+    made*: seq[BlockchainPublicReadMadeNote]
+    op_id*: Opt[BlockchainPublicReadHash]
+    spent*: seq[BlockchainPublicReadNoteId]
+
+  BlockchainPublicReadOperationGas* = object
+    gas*: uint64
+    kind*: BlockchainPublicReadKind
+    per_key*: bool
+
+  BlockchainPublicReadPublicKey* = seq[byte]
+
+  BlockchainPublicReadRawTransactionRequest* = object
+    header_id*: Opt[BlockchainPublicReadHash]
+    tx_hash*: BlockchainPublicReadHash
+
+  BlockchainPublicReadRawTransactionResponseARNotFoundMap* = object
+    status*: string = "not-found"
+
+  BlockchainPublicReadRawTransactionResponseAROkMap* = object
+    fork_digest*: Opt[seq[byte]]
+    status*: string = "ok"
+    transaction*: seq[byte]
+
+  BlockchainPublicReadRawTransactionResponseARUnavailableMap* = object
+    code*: BlockchainPublicReadCode
+    reason*: BlockchainPublicReadReason
+    status*: string = "unavailable"
+
+  BlockchainPublicReadRawTransactionResponseKind* {.pure.} = enum
+    Not_found
+    Ok
+    Unavailable
+
+  BlockchainPublicReadRawTransactionResponse* = object
+    case kind*: BlockchainPublicReadRawTransactionResponseKind
+    of BlockchainPublicReadRawTransactionResponseKind.Not_found:
+      arm_Not_found*: BlockchainPublicReadRawTransactionResponseARNotFoundMap
+    of BlockchainPublicReadRawTransactionResponseKind.Ok:
+      arm_Ok*: BlockchainPublicReadRawTransactionResponseAROkMap
+    of BlockchainPublicReadRawTransactionResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPublicReadRawTransactionResponseARUnavailableMap
+
+  BlockchainPublicReadReason* = string
+
+  BlockchainPublicReadTransactionEffects* = object
+    operations*: seq[BlockchainPublicReadOperationEffects]
+    tx_hash*: BlockchainPublicReadHash
+
+  BlockchainPublicReadTransactionTermsRequest* = object
+
+  BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind* {.pure.} = enum
+    Bootstrapping
+    Online
+    Other
+
+  BlockchainPublicReadTransactionTermsResponseAROkModeChoice* = object
+    case kind*: BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind
+    of BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Bootstrapping:
+      discard
+    of BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Online:
+      discard
+    of BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Other:
+      discard
+
+  BlockchainPublicReadTransactionTermsResponseAROkMap* = object
+    chain_id*: string
+    execution_gas_price*: uint64
+    fork_digest*: Opt[seq[byte]]
+    lib*: BlockchainPublicReadHash
+    lib_slot*: uint64
+    max_operation_data*: uint64
+    mode*: BlockchainPublicReadTransactionTermsResponseAROkModeChoice
+    operation_gas*: seq[BlockchainPublicReadOperationGas]
+    status*: string = "ok"
+    storage_gas_price*: uint64
+    tip*: BlockchainPublicReadHash
+    tip_slot*: uint64
+
+  BlockchainPublicReadTransactionTermsResponseARUnavailableMap* = object
+    code*: BlockchainPublicReadCode
+    reason*: BlockchainPublicReadReason
+    status*: string = "unavailable"
+
+  BlockchainPublicReadTransactionTermsResponseKind* {.pure.} = enum
+    Ok
+    Unavailable
+
+  BlockchainPublicReadTransactionTermsResponse* = object
+    case kind*: BlockchainPublicReadTransactionTermsResponseKind
+    of BlockchainPublicReadTransactionTermsResponseKind.Ok:
+      arm_Ok*: BlockchainPublicReadTransactionTermsResponseAROkMap
+    of BlockchainPublicReadTransactionTermsResponseKind.Unavailable:
+      arm_Unavailable*: BlockchainPublicReadTransactionTermsResponseARUnavailableMap
+
 const BlockchainServiceTypeLiteral* = "blend" ## `blockchain.service_type`
 
 proc toCbor*(x: BlockchainAddPlacedKeyRequest): CborValue
@@ -2656,6 +2917,166 @@ proc toCbor*(x: LcnNSMetricsSourceMetricKind): CborValue
 proc fromChecked*(T: type LcnNSMetricsSourceMetricKind, v: CborValue): LcnNSMetricsSourceMetricKind
 proc stepEncLcnNSMetricsSourceMetricKind*(w: var EncWork, src: pointer, dst: ptr CborValue)
 proc stepDecLcnNSMetricsSourceMetricKind*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainPublicSendCode*(x: BlockchainPublicSendCode): CborValue
+proc decBlockchainPublicSendCode*(v: CborValue): BlockchainPublicSendCode
+proc encBlockchainPublicSendHash*(x: BlockchainPublicSendHash): CborValue
+proc decBlockchainPublicSendHash*(v: CborValue): BlockchainPublicSendHash
+proc encBlockchainPublicSendKind*(x: BlockchainPublicSendKind): CborValue
+proc decBlockchainPublicSendKind*(v: CborValue): BlockchainPublicSendKind
+proc encBlockchainPublicSendReason*(x: BlockchainPublicSendReason): CborValue
+proc decBlockchainPublicSendReason*(v: CborValue): BlockchainPublicSendReason
+proc toCbor*(x: BlockchainPublicSendSendTermsRequest): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTermsRequest, v: CborValue): BlockchainPublicSendSendTermsRequest
+proc stepEncBlockchainPublicSendSendTermsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTermsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicSendSendTermsResponse): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTermsResponse, v: CborValue): BlockchainPublicSendSendTermsResponse
+proc toCbor*(x: BlockchainPublicSendSendTermsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTermsResponseAROkMap, v: CborValue): BlockchainPublicSendSendTermsResponseAROkMap
+proc stepEncBlockchainPublicSendSendTermsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTermsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicSendSendTermsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTermsResponseARUnavailableMap, v: CborValue): BlockchainPublicSendSendTermsResponseARUnavailableMap
+proc stepEncBlockchainPublicSendSendTermsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTermsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPublicSendSendTermsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTermsResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicSendSendTransactionRequest): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionRequest, v: CborValue): BlockchainPublicSendSendTransactionRequest
+proc stepEncBlockchainPublicSendSendTransactionRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTransactionRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponse): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponse, v: CborValue): BlockchainPublicSendSendTransactionResponse
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponseARRefusedMap): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponseARRefusedMap, v: CborValue): BlockchainPublicSendSendTransactionResponseARRefusedMap
+proc stepEncBlockchainPublicSendSendTransactionResponseARRefusedMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTransactionResponseARRefusedMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponseARSubmittedMap): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponseARSubmittedMap, v: CborValue): BlockchainPublicSendSendTransactionResponseARSubmittedMap
+proc stepEncBlockchainPublicSendSendTransactionResponseARSubmittedMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTransactionResponseARSubmittedMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponseARUnavailableMap, v: CborValue): BlockchainPublicSendSendTransactionResponseARUnavailableMap
+proc stepEncBlockchainPublicSendSendTransactionResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTransactionResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPublicSendSendTransactionResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicSendSendTransactionResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadBlockEffects): CborValue
+proc fromChecked*(T: type BlockchainPublicReadBlockEffects, v: CborValue): BlockchainPublicReadBlockEffects
+proc stepEncBlockchainPublicReadBlockEffects*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadBlockEffects*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChainEffectsRequest): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsRequest, v: CborValue): BlockchainPublicReadChainEffectsRequest
+proc stepEncBlockchainPublicReadChainEffectsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChainEffectsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponse): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponse, v: CborValue): BlockchainPublicReadChainEffectsResponse
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponseARNotFoundMap, v: CborValue): BlockchainPublicReadChainEffectsResponseARNotFoundMap
+proc stepEncBlockchainPublicReadChainEffectsResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChainEffectsResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponseAROkMap, v: CborValue): BlockchainPublicReadChainEffectsResponseAROkMap
+proc stepEncBlockchainPublicReadChainEffectsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChainEffectsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponseARUnavailableMap, v: CborValue): BlockchainPublicReadChainEffectsResponseARUnavailableMap
+proc stepEncBlockchainPublicReadChainEffectsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChainEffectsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPublicReadChainEffectsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChainEffectsResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChainMovedEvent): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChainMovedEvent, v: CborValue): BlockchainPublicReadChainMovedEvent
+proc stepEncBlockchainPublicReadChainMovedEvent*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChainMovedEvent*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChannelViewRequest): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChannelViewRequest, v: CborValue): BlockchainPublicReadChannelViewRequest
+proc stepEncBlockchainPublicReadChannelViewRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChannelViewRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChannelViewResponse): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponse, v: CborValue): BlockchainPublicReadChannelViewResponse
+proc toCbor*(x: BlockchainPublicReadChannelViewResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponseARNotFoundMap, v: CborValue): BlockchainPublicReadChannelViewResponseARNotFoundMap
+proc stepEncBlockchainPublicReadChannelViewResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChannelViewResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChannelViewResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponseAROkMap, v: CborValue): BlockchainPublicReadChannelViewResponseAROkMap
+proc stepEncBlockchainPublicReadChannelViewResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChannelViewResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadChannelViewResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponseARUnavailableMap, v: CborValue): BlockchainPublicReadChannelViewResponseARUnavailableMap
+proc stepEncBlockchainPublicReadChannelViewResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChannelViewResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPublicReadChannelViewResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadChannelViewResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainPublicReadCode*(x: BlockchainPublicReadCode): CborValue
+proc decBlockchainPublicReadCode*(v: CborValue): BlockchainPublicReadCode
+proc encBlockchainPublicReadHash*(x: BlockchainPublicReadHash): CborValue
+proc decBlockchainPublicReadHash*(v: CborValue): BlockchainPublicReadHash
+proc encBlockchainPublicReadKind*(x: BlockchainPublicReadKind): CborValue
+proc decBlockchainPublicReadKind*(v: CborValue): BlockchainPublicReadKind
+proc toCbor*(x: BlockchainPublicReadMadeNote): CborValue
+proc fromChecked*(T: type BlockchainPublicReadMadeNote, v: CborValue): BlockchainPublicReadMadeNote
+proc stepEncBlockchainPublicReadMadeNote*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadMadeNote*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainPublicReadNoteId*(x: BlockchainPublicReadNoteId): CborValue
+proc decBlockchainPublicReadNoteId*(v: CborValue): BlockchainPublicReadNoteId
+proc toCbor*(x: BlockchainPublicReadOperationEffects): CborValue
+proc fromChecked*(T: type BlockchainPublicReadOperationEffects, v: CborValue): BlockchainPublicReadOperationEffects
+proc stepEncBlockchainPublicReadOperationEffects*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadOperationEffects*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadOperationGas): CborValue
+proc fromChecked*(T: type BlockchainPublicReadOperationGas, v: CborValue): BlockchainPublicReadOperationGas
+proc stepEncBlockchainPublicReadOperationGas*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadOperationGas*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainPublicReadPublicKey*(x: BlockchainPublicReadPublicKey): CborValue
+proc decBlockchainPublicReadPublicKey*(v: CborValue): BlockchainPublicReadPublicKey
+proc toCbor*(x: BlockchainPublicReadRawTransactionRequest): CborValue
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionRequest, v: CborValue): BlockchainPublicReadRawTransactionRequest
+proc stepEncBlockchainPublicReadRawTransactionRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadRawTransactionRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponse): CborValue
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponse, v: CborValue): BlockchainPublicReadRawTransactionResponse
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponseARNotFoundMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponseARNotFoundMap, v: CborValue): BlockchainPublicReadRawTransactionResponseARNotFoundMap
+proc stepEncBlockchainPublicReadRawTransactionResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadRawTransactionResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponseAROkMap, v: CborValue): BlockchainPublicReadRawTransactionResponseAROkMap
+proc stepEncBlockchainPublicReadRawTransactionResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadRawTransactionResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponseARUnavailableMap, v: CborValue): BlockchainPublicReadRawTransactionResponseARUnavailableMap
+proc stepEncBlockchainPublicReadRawTransactionResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadRawTransactionResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPublicReadRawTransactionResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadRawTransactionResponse*(w: var DecWork, v: CborValue, dst: pointer)
+proc encBlockchainPublicReadReason*(x: BlockchainPublicReadReason): CborValue
+proc decBlockchainPublicReadReason*(v: CborValue): BlockchainPublicReadReason
+proc toCbor*(x: BlockchainPublicReadTransactionEffects): CborValue
+proc fromChecked*(T: type BlockchainPublicReadTransactionEffects, v: CborValue): BlockchainPublicReadTransactionEffects
+proc stepEncBlockchainPublicReadTransactionEffects*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadTransactionEffects*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadTransactionTermsRequest): CborValue
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsRequest, v: CborValue): BlockchainPublicReadTransactionTermsRequest
+proc stepEncBlockchainPublicReadTransactionTermsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadTransactionTermsRequest*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponse): CborValue
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponse, v: CborValue): BlockchainPublicReadTransactionTermsResponse
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponseAROkMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponseAROkMap, v: CborValue): BlockchainPublicReadTransactionTermsResponseAROkMap
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponseAROkModeChoice): CborValue
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponseAROkModeChoice, v: CborValue): BlockchainPublicReadTransactionTermsResponseAROkModeChoice
+proc stepEncBlockchainPublicReadTransactionTermsResponseAROkModeChoice*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadTransactionTermsResponseAROkModeChoice*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPublicReadTransactionTermsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadTransactionTermsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponseARUnavailableMap): CborValue
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponseARUnavailableMap, v: CborValue): BlockchainPublicReadTransactionTermsResponseARUnavailableMap
+proc stepEncBlockchainPublicReadTransactionTermsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadTransactionTermsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer)
+proc stepEncBlockchainPublicReadTransactionTermsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue)
+proc stepDecBlockchainPublicReadTransactionTermsResponse*(w: var DecWork, v: CborValue, dst: pointer)
 
 proc stepEncBlockchainAddPlacedKeyRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
   let x {.used.} = cast[ptr BlockchainAddPlacedKeyRequest](src)
@@ -10156,6 +10577,1250 @@ proc fromChecked*(T: type LcnNSMetricsSourceMetricKind, v: CborValue): LcnNSMetr
   runDec(stepDecLcnNSMetricsSourceMetricKind, v, addr r)
   r
 
+proc encBlockchainPublicSendCode*(x: BlockchainPublicSendCode): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicSendCode*(v: CborValue): BlockchainPublicSendCode =
+  v.text
+
+proc encBlockchainPublicSendHash*(x: BlockchainPublicSendHash): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicSendHash*(v: CborValue): BlockchainPublicSendHash =
+  v.bytes
+
+proc encBlockchainPublicSendKind*(x: BlockchainPublicSendKind): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicSendKind*(v: CborValue): BlockchainPublicSendKind =
+  v.text
+
+proc encBlockchainPublicSendReason*(x: BlockchainPublicSendReason): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicSendReason*(v: CborValue): BlockchainPublicSendReason =
+  v.text
+
+proc stepEncBlockchainPublicSendSendTermsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTermsRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainPublicSendSendTermsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTermsRequest](dst)
+  r[] = BlockchainPublicSendSendTermsRequest()
+
+proc toCbor*(x: BlockchainPublicSendSendTermsRequest): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTermsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTermsRequest, v: CborValue): BlockchainPublicSendSendTermsRequest =
+  var r: BlockchainPublicSendSendTermsRequest
+  runDec(stepDecBlockchainPublicSendSendTermsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTermsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTermsResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("kinds")
+  let a199 = newCborArray(x.kinds.len)
+  node.entries[k].value = a199
+  for i200 in 0 ..< x.kinds.len:
+    a199.items[i200] = encBlockchainPublicSendKind(x.kinds[i200])
+  inc k
+  node.entries[k].key = cbor("max_operations")
+  node.entries[k].value = cbor(uint64(x.max_operations))
+  inc k
+  node.entries[k].key = cbor("max_size")
+  node.entries[k].value = cbor(uint64(x.max_size))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+
+proc stepDecBlockchainPublicSendSendTermsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTermsResponseAROkMap](dst)
+  r[] = BlockchainPublicSendSendTermsResponseAROkMap()
+  let f201 = v.lookup("kinds").get
+  r.kinds.setLen(f201.items.len)
+  for i202 in 0 ..< f201.items.len:
+    r.kinds[i202] = decBlockchainPublicSendKind(f201.items[i202])
+  r.max_operations = uint64(v.lookup("max_operations").get.uint)
+  r.max_size = uint64(v.lookup("max_size").get.uint)
+
+proc toCbor*(x: BlockchainPublicSendSendTermsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTermsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTermsResponseAROkMap, v: CborValue): BlockchainPublicSendSendTermsResponseAROkMap =
+  var r: BlockchainPublicSendSendTermsResponseAROkMap
+  runDec(stepDecBlockchainPublicSendSendTermsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTermsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTermsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainPublicSendCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainPublicSendReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPublicSendSendTermsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTermsResponseARUnavailableMap](dst)
+  r[] = BlockchainPublicSendSendTermsResponseARUnavailableMap()
+  r.code = decBlockchainPublicSendCode(v.lookup("code").get)
+  r.reason = decBlockchainPublicSendReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPublicSendSendTermsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTermsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTermsResponseARUnavailableMap, v: CborValue): BlockchainPublicSendSendTermsResponseARUnavailableMap =
+  var r: BlockchainPublicSendSendTermsResponseARUnavailableMap
+  runDec(stepDecBlockchainPublicSendSendTermsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTermsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTermsResponse](src)
+  case x.kind
+  of BlockchainPublicSendSendTermsResponseKind.Ok:
+    w.later(stepEncBlockchainPublicSendSendTermsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainPublicSendSendTermsResponseKind.Unavailable:
+    w.later(stepEncBlockchainPublicSendSendTermsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPublicSendSendTermsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTermsResponse](dst)
+  case generatedSchema().arm("blockchain_public_send.send_terms_response#", v)
+  of 0:
+    r[] = BlockchainPublicSendSendTermsResponse(kind: BlockchainPublicSendSendTermsResponseKind.Unavailable)
+    w.later(stepDecBlockchainPublicSendSendTermsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainPublicSendSendTermsResponse(kind: BlockchainPublicSendSendTermsResponseKind.Ok)
+    w.later(stepDecBlockchainPublicSendSendTermsResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPublicSendSendTermsResponse): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTermsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTermsResponse, v: CborValue): BlockchainPublicSendSendTermsResponse =
+  var r: BlockchainPublicSendSendTermsResponse
+  runDec(stepDecBlockchainPublicSendSendTermsResponse, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTransactionRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTransactionRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("transaction")
+  node.entries[k].value = cbor(x.transaction)
+  inc k
+
+proc stepDecBlockchainPublicSendSendTransactionRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTransactionRequest](dst)
+  r[] = BlockchainPublicSendSendTransactionRequest()
+  r.transaction = v.lookup("transaction").get.bytes
+
+proc toCbor*(x: BlockchainPublicSendSendTransactionRequest): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTransactionRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionRequest, v: CborValue): BlockchainPublicSendSendTransactionRequest =
+  var r: BlockchainPublicSendSendTransactionRequest
+  runDec(stepDecBlockchainPublicSendSendTransactionRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTransactionResponseARRefusedMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTransactionResponseARRefusedMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainPublicSendCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainPublicSendReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("refused")
+  inc k
+
+proc stepDecBlockchainPublicSendSendTransactionResponseARRefusedMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTransactionResponseARRefusedMap](dst)
+  r[] = BlockchainPublicSendSendTransactionResponseARRefusedMap()
+  r.code = decBlockchainPublicSendCode(v.lookup("code").get)
+  r.reason = decBlockchainPublicSendReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponseARRefusedMap): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTransactionResponseARRefusedMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponseARRefusedMap, v: CborValue): BlockchainPublicSendSendTransactionResponseARRefusedMap =
+  var r: BlockchainPublicSendSendTransactionResponseARRefusedMap
+  runDec(stepDecBlockchainPublicSendSendTransactionResponseARRefusedMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTransactionResponseARSubmittedMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTransactionResponseARSubmittedMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("submitted")
+  inc k
+  node.entries[k].key = cbor("tx_hash")
+  node.entries[k].value = encBlockchainPublicSendHash(x.tx_hash)
+  inc k
+
+proc stepDecBlockchainPublicSendSendTransactionResponseARSubmittedMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTransactionResponseARSubmittedMap](dst)
+  r[] = BlockchainPublicSendSendTransactionResponseARSubmittedMap()
+  r.tx_hash = decBlockchainPublicSendHash(v.lookup("tx_hash").get)
+
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponseARSubmittedMap): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTransactionResponseARSubmittedMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponseARSubmittedMap, v: CborValue): BlockchainPublicSendSendTransactionResponseARSubmittedMap =
+  var r: BlockchainPublicSendSendTransactionResponseARSubmittedMap
+  runDec(stepDecBlockchainPublicSendSendTransactionResponseARSubmittedMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTransactionResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTransactionResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainPublicSendCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainPublicSendReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPublicSendSendTransactionResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTransactionResponseARUnavailableMap](dst)
+  r[] = BlockchainPublicSendSendTransactionResponseARUnavailableMap()
+  r.code = decBlockchainPublicSendCode(v.lookup("code").get)
+  r.reason = decBlockchainPublicSendReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTransactionResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponseARUnavailableMap, v: CborValue): BlockchainPublicSendSendTransactionResponseARUnavailableMap =
+  var r: BlockchainPublicSendSendTransactionResponseARUnavailableMap
+  runDec(stepDecBlockchainPublicSendSendTransactionResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicSendSendTransactionResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicSendSendTransactionResponse](src)
+  case x.kind
+  of BlockchainPublicSendSendTransactionResponseKind.Refused:
+    w.later(stepEncBlockchainPublicSendSendTransactionResponseARRefusedMap, addr x.arm_Refused, addr dst[])
+  of BlockchainPublicSendSendTransactionResponseKind.Submitted:
+    w.later(stepEncBlockchainPublicSendSendTransactionResponseARSubmittedMap, addr x.arm_Submitted, addr dst[])
+  of BlockchainPublicSendSendTransactionResponseKind.Unavailable:
+    w.later(stepEncBlockchainPublicSendSendTransactionResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPublicSendSendTransactionResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicSendSendTransactionResponse](dst)
+  case generatedSchema().arm("blockchain_public_send.send_transaction_response#", v)
+  of 0:
+    r[] = BlockchainPublicSendSendTransactionResponse(kind: BlockchainPublicSendSendTransactionResponseKind.Submitted)
+    w.later(stepDecBlockchainPublicSendSendTransactionResponseARSubmittedMap, v, addr r.arm_Submitted)
+  of 1:
+    r[] = BlockchainPublicSendSendTransactionResponse(kind: BlockchainPublicSendSendTransactionResponseKind.Refused)
+    w.later(stepDecBlockchainPublicSendSendTransactionResponseARRefusedMap, v, addr r.arm_Refused)
+  of 2:
+    r[] = BlockchainPublicSendSendTransactionResponse(kind: BlockchainPublicSendSendTransactionResponseKind.Unavailable)
+    w.later(stepDecBlockchainPublicSendSendTransactionResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPublicSendSendTransactionResponse): CborValue =
+  runEnc(stepEncBlockchainPublicSendSendTransactionResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPublicSendSendTransactionResponse, v: CborValue): BlockchainPublicSendSendTransactionResponse =
+  var r: BlockchainPublicSendSendTransactionResponse
+  runDec(stepDecBlockchainPublicSendSendTransactionResponse, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadBlockEffects*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadBlockEffects](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](5))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("block")
+  let a203 = newCborArray(x.`block`.len)
+  node.entries[k].value = a203
+  for i204 in 0 ..< x.`block`.len:
+    w.later(stepEncBlockchainPublicReadOperationEffects, addr x.`block`[i204], addr a203.items[i204])
+  inc k
+  node.entries[k].key = cbor("header_id")
+  node.entries[k].value = encBlockchainPublicReadHash(x.header_id)
+  inc k
+  node.entries[k].key = cbor("parent_id")
+  node.entries[k].value = encBlockchainPublicReadHash(x.parent_id)
+  inc k
+  node.entries[k].key = cbor("slot")
+  node.entries[k].value = cbor(uint64(x.slot))
+  inc k
+  node.entries[k].key = cbor("transactions")
+  let a207 = newCborArray(x.transactions.len)
+  node.entries[k].value = a207
+  for i208 in 0 ..< x.transactions.len:
+    w.later(stepEncBlockchainPublicReadTransactionEffects, addr x.transactions[i208], addr a207.items[i208])
+  inc k
+
+proc stepDecBlockchainPublicReadBlockEffects*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadBlockEffects](dst)
+  r[] = BlockchainPublicReadBlockEffects()
+  let f205 = v.lookup("block").get
+  r.`block`.setLen(f205.items.len)
+  for i206 in 0 ..< f205.items.len:
+    w.later(stepDecBlockchainPublicReadOperationEffects, f205.items[i206], addr r.`block`[i206])
+  r.header_id = decBlockchainPublicReadHash(v.lookup("header_id").get)
+  r.parent_id = decBlockchainPublicReadHash(v.lookup("parent_id").get)
+  r.slot = uint64(v.lookup("slot").get.uint)
+  let f209 = v.lookup("transactions").get
+  r.transactions.setLen(f209.items.len)
+  for i210 in 0 ..< f209.items.len:
+    w.later(stepDecBlockchainPublicReadTransactionEffects, f209.items[i210], addr r.transactions[i210])
+
+proc toCbor*(x: BlockchainPublicReadBlockEffects): CborValue =
+  runEnc(stepEncBlockchainPublicReadBlockEffects, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadBlockEffects, v: CborValue): BlockchainPublicReadBlockEffects =
+  var r: BlockchainPublicReadBlockEffects
+  runDec(stepDecBlockchainPublicReadBlockEffects, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChainEffectsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChainEffectsRequest](src)
+  var n = 1
+  if x.tip.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("from_slot")
+  node.entries[k].value = cbor(uint64(x.from_slot))
+  inc k
+  if x.tip.isSome:
+    node.entries[k].key = cbor("tip")
+    node.entries[k].value = encBlockchainPublicReadHash(x.tip.get)
+    inc k
+
+proc stepDecBlockchainPublicReadChainEffectsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChainEffectsRequest](dst)
+  r[] = BlockchainPublicReadChainEffectsRequest()
+  r.from_slot = uint64(v.lookup("from_slot").get.uint)
+  let f211 = v.lookup("tip")
+  if f211.isSome:
+    r.tip = Opt.some(decBlockchainPublicReadHash(f211.get))
+
+proc toCbor*(x: BlockchainPublicReadChainEffectsRequest): CborValue =
+  runEnc(stepEncBlockchainPublicReadChainEffectsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsRequest, v: CborValue): BlockchainPublicReadChainEffectsRequest =
+  var r: BlockchainPublicReadChainEffectsRequest
+  runDec(stepDecBlockchainPublicReadChainEffectsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChainEffectsResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChainEffectsResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainPublicReadChainEffectsResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChainEffectsResponseARNotFoundMap](dst)
+  r[] = BlockchainPublicReadChainEffectsResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadChainEffectsResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponseARNotFoundMap, v: CborValue): BlockchainPublicReadChainEffectsResponseARNotFoundMap =
+  var r: BlockchainPublicReadChainEffectsResponseARNotFoundMap
+  runDec(stepDecBlockchainPublicReadChainEffectsResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChainEffectsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChainEffectsResponseAROkMap](src)
+  var n = 5
+  if x.next_slot.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("blocks")
+  let a212 = newCborArray(x.blocks.len)
+  node.entries[k].value = a212
+  for i213 in 0 ..< x.blocks.len:
+    w.later(stepEncBlockchainPublicReadBlockEffects, addr x.blocks[i213], addr a212.items[i213])
+  inc k
+  node.entries[k].key = cbor("lib")
+  node.entries[k].value = encBlockchainPublicReadHash(x.lib)
+  inc k
+  node.entries[k].key = cbor("lib_slot")
+  node.entries[k].value = cbor(uint64(x.lib_slot))
+  inc k
+  if x.next_slot.isSome:
+    node.entries[k].key = cbor("next_slot")
+    node.entries[k].value = cbor(uint64(x.next_slot.get))
+    inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainPublicReadHash(x.tip)
+  inc k
+
+proc stepDecBlockchainPublicReadChainEffectsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChainEffectsResponseAROkMap](dst)
+  r[] = BlockchainPublicReadChainEffectsResponseAROkMap()
+  let f214 = v.lookup("blocks").get
+  r.blocks.setLen(f214.items.len)
+  for i215 in 0 ..< f214.items.len:
+    w.later(stepDecBlockchainPublicReadBlockEffects, f214.items[i215], addr r.blocks[i215])
+  r.lib = decBlockchainPublicReadHash(v.lookup("lib").get)
+  r.lib_slot = uint64(v.lookup("lib_slot").get.uint)
+  let f216 = v.lookup("next_slot")
+  if f216.isSome:
+    r.next_slot = Opt.some(uint64(f216.get.uint))
+  r.tip = decBlockchainPublicReadHash(v.lookup("tip").get)
+
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadChainEffectsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponseAROkMap, v: CborValue): BlockchainPublicReadChainEffectsResponseAROkMap =
+  var r: BlockchainPublicReadChainEffectsResponseAROkMap
+  runDec(stepDecBlockchainPublicReadChainEffectsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChainEffectsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChainEffectsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainPublicReadCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainPublicReadReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPublicReadChainEffectsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChainEffectsResponseARUnavailableMap](dst)
+  r[] = BlockchainPublicReadChainEffectsResponseARUnavailableMap()
+  r.code = decBlockchainPublicReadCode(v.lookup("code").get)
+  r.reason = decBlockchainPublicReadReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadChainEffectsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponseARUnavailableMap, v: CborValue): BlockchainPublicReadChainEffectsResponseARUnavailableMap =
+  var r: BlockchainPublicReadChainEffectsResponseARUnavailableMap
+  runDec(stepDecBlockchainPublicReadChainEffectsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChainEffectsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChainEffectsResponse](src)
+  case x.kind
+  of BlockchainPublicReadChainEffectsResponseKind.Not_found:
+    w.later(stepEncBlockchainPublicReadChainEffectsResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainPublicReadChainEffectsResponseKind.Ok:
+    w.later(stepEncBlockchainPublicReadChainEffectsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainPublicReadChainEffectsResponseKind.Unavailable:
+    w.later(stepEncBlockchainPublicReadChainEffectsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPublicReadChainEffectsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChainEffectsResponse](dst)
+  case generatedSchema().arm("blockchain_public_read.chain_effects_response#", v)
+  of 0:
+    r[] = BlockchainPublicReadChainEffectsResponse(kind: BlockchainPublicReadChainEffectsResponseKind.Not_found)
+    w.later(stepDecBlockchainPublicReadChainEffectsResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainPublicReadChainEffectsResponse(kind: BlockchainPublicReadChainEffectsResponseKind.Unavailable)
+    w.later(stepDecBlockchainPublicReadChainEffectsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 2:
+    r[] = BlockchainPublicReadChainEffectsResponse(kind: BlockchainPublicReadChainEffectsResponseKind.Ok)
+    w.later(stepDecBlockchainPublicReadChainEffectsResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPublicReadChainEffectsResponse): CborValue =
+  runEnc(stepEncBlockchainPublicReadChainEffectsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChainEffectsResponse, v: CborValue): BlockchainPublicReadChainEffectsResponse =
+  var r: BlockchainPublicReadChainEffectsResponse
+  runDec(stepDecBlockchainPublicReadChainEffectsResponse, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChainMovedEvent*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChainMovedEvent](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](4))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("lib")
+  node.entries[k].value = encBlockchainPublicReadHash(x.lib)
+  inc k
+  node.entries[k].key = cbor("lib_slot")
+  node.entries[k].value = cbor(uint64(x.lib_slot))
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainPublicReadHash(x.tip)
+  inc k
+  node.entries[k].key = cbor("tip_slot")
+  node.entries[k].value = cbor(uint64(x.tip_slot))
+  inc k
+
+proc stepDecBlockchainPublicReadChainMovedEvent*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChainMovedEvent](dst)
+  r[] = BlockchainPublicReadChainMovedEvent()
+  r.lib = decBlockchainPublicReadHash(v.lookup("lib").get)
+  r.lib_slot = uint64(v.lookup("lib_slot").get.uint)
+  r.tip = decBlockchainPublicReadHash(v.lookup("tip").get)
+  r.tip_slot = uint64(v.lookup("tip_slot").get.uint)
+
+proc toCbor*(x: BlockchainPublicReadChainMovedEvent): CborValue =
+  runEnc(stepEncBlockchainPublicReadChainMovedEvent, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChainMovedEvent, v: CborValue): BlockchainPublicReadChainMovedEvent =
+  var r: BlockchainPublicReadChainMovedEvent
+  runDec(stepDecBlockchainPublicReadChainMovedEvent, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChannelViewRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChannelViewRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("channel_id")
+  node.entries[k].value = encBlockchainPublicReadHash(x.channel_id)
+  inc k
+
+proc stepDecBlockchainPublicReadChannelViewRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChannelViewRequest](dst)
+  r[] = BlockchainPublicReadChannelViewRequest()
+  r.channel_id = decBlockchainPublicReadHash(v.lookup("channel_id").get)
+
+proc toCbor*(x: BlockchainPublicReadChannelViewRequest): CborValue =
+  runEnc(stepEncBlockchainPublicReadChannelViewRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChannelViewRequest, v: CborValue): BlockchainPublicReadChannelViewRequest =
+  var r: BlockchainPublicReadChannelViewRequest
+  runDec(stepDecBlockchainPublicReadChannelViewRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChannelViewResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChannelViewResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainPublicReadChannelViewResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChannelViewResponseARNotFoundMap](dst)
+  r[] = BlockchainPublicReadChannelViewResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainPublicReadChannelViewResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadChannelViewResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponseARNotFoundMap, v: CborValue): BlockchainPublicReadChannelViewResponseARNotFoundMap =
+  var r: BlockchainPublicReadChannelViewResponseARNotFoundMap
+  runDec(stepDecBlockchainPublicReadChannelViewResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChannelViewResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChannelViewResponseAROkMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](12))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("accredited_keys")
+  let a217 = newCborArray(x.accredited_keys.len)
+  node.entries[k].value = a217
+  for i218 in 0 ..< x.accredited_keys.len:
+    a217.items[i218] = encBlockchainPublicReadPublicKey(x.accredited_keys[i218])
+  inc k
+  node.entries[k].key = cbor("config_tip_hash")
+  node.entries[k].value = encBlockchainPublicReadHash(x.config_tip_hash)
+  inc k
+  node.entries[k].key = cbor("configuration_threshold")
+  node.entries[k].value = cbor(uint64(x.configuration_threshold))
+  inc k
+  node.entries[k].key = cbor("posting_timeframe")
+  node.entries[k].value = cbor(uint64(x.posting_timeframe))
+  inc k
+  node.entries[k].key = cbor("posting_timeout")
+  node.entries[k].value = cbor(uint64(x.posting_timeout))
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainPublicReadHash(x.tip)
+  inc k
+  node.entries[k].key = cbor("tip_message")
+  node.entries[k].value = encBlockchainPublicReadHash(x.tip_message)
+  inc k
+  node.entries[k].key = cbor("tip_sequencer")
+  node.entries[k].value = cbor(uint64(x.tip_sequencer))
+  inc k
+  node.entries[k].key = cbor("tip_sequencer_starting_slot")
+  node.entries[k].value = cbor(uint64(x.tip_sequencer_starting_slot))
+  inc k
+  node.entries[k].key = cbor("tip_slot")
+  node.entries[k].value = cbor(uint64(x.tip_slot))
+  inc k
+  node.entries[k].key = cbor("transfer_threshold")
+  node.entries[k].value = cbor(uint64(x.transfer_threshold))
+  inc k
+
+proc stepDecBlockchainPublicReadChannelViewResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChannelViewResponseAROkMap](dst)
+  r[] = BlockchainPublicReadChannelViewResponseAROkMap()
+  let f219 = v.lookup("accredited_keys").get
+  r.accredited_keys.setLen(f219.items.len)
+  for i220 in 0 ..< f219.items.len:
+    r.accredited_keys[i220] = decBlockchainPublicReadPublicKey(f219.items[i220])
+  r.config_tip_hash = decBlockchainPublicReadHash(v.lookup("config_tip_hash").get)
+  r.configuration_threshold = uint16(v.lookup("configuration_threshold").get.uint)
+  r.posting_timeframe = uint32(v.lookup("posting_timeframe").get.uint)
+  r.posting_timeout = uint32(v.lookup("posting_timeout").get.uint)
+  r.tip = decBlockchainPublicReadHash(v.lookup("tip").get)
+  r.tip_message = decBlockchainPublicReadHash(v.lookup("tip_message").get)
+  r.tip_sequencer = uint16(v.lookup("tip_sequencer").get.uint)
+  r.tip_sequencer_starting_slot = uint64(v.lookup("tip_sequencer_starting_slot").get.uint)
+  r.tip_slot = uint64(v.lookup("tip_slot").get.uint)
+  r.transfer_threshold = uint16(v.lookup("transfer_threshold").get.uint)
+
+proc toCbor*(x: BlockchainPublicReadChannelViewResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadChannelViewResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponseAROkMap, v: CborValue): BlockchainPublicReadChannelViewResponseAROkMap =
+  var r: BlockchainPublicReadChannelViewResponseAROkMap
+  runDec(stepDecBlockchainPublicReadChannelViewResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChannelViewResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChannelViewResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainPublicReadCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainPublicReadReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPublicReadChannelViewResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChannelViewResponseARUnavailableMap](dst)
+  r[] = BlockchainPublicReadChannelViewResponseARUnavailableMap()
+  r.code = decBlockchainPublicReadCode(v.lookup("code").get)
+  r.reason = decBlockchainPublicReadReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPublicReadChannelViewResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadChannelViewResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponseARUnavailableMap, v: CborValue): BlockchainPublicReadChannelViewResponseARUnavailableMap =
+  var r: BlockchainPublicReadChannelViewResponseARUnavailableMap
+  runDec(stepDecBlockchainPublicReadChannelViewResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadChannelViewResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadChannelViewResponse](src)
+  case x.kind
+  of BlockchainPublicReadChannelViewResponseKind.Not_found:
+    w.later(stepEncBlockchainPublicReadChannelViewResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainPublicReadChannelViewResponseKind.Ok:
+    w.later(stepEncBlockchainPublicReadChannelViewResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainPublicReadChannelViewResponseKind.Unavailable:
+    w.later(stepEncBlockchainPublicReadChannelViewResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPublicReadChannelViewResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadChannelViewResponse](dst)
+  case generatedSchema().arm("blockchain_public_read.channel_view_response#", v)
+  of 0:
+    r[] = BlockchainPublicReadChannelViewResponse(kind: BlockchainPublicReadChannelViewResponseKind.Not_found)
+    w.later(stepDecBlockchainPublicReadChannelViewResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainPublicReadChannelViewResponse(kind: BlockchainPublicReadChannelViewResponseKind.Unavailable)
+    w.later(stepDecBlockchainPublicReadChannelViewResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 2:
+    r[] = BlockchainPublicReadChannelViewResponse(kind: BlockchainPublicReadChannelViewResponseKind.Ok)
+    w.later(stepDecBlockchainPublicReadChannelViewResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPublicReadChannelViewResponse): CborValue =
+  runEnc(stepEncBlockchainPublicReadChannelViewResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadChannelViewResponse, v: CborValue): BlockchainPublicReadChannelViewResponse =
+  var r: BlockchainPublicReadChannelViewResponse
+  runDec(stepDecBlockchainPublicReadChannelViewResponse, v, addr r)
+  r
+
+proc encBlockchainPublicReadCode*(x: BlockchainPublicReadCode): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicReadCode*(v: CborValue): BlockchainPublicReadCode =
+  v.text
+
+proc encBlockchainPublicReadHash*(x: BlockchainPublicReadHash): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicReadHash*(v: CborValue): BlockchainPublicReadHash =
+  v.bytes
+
+proc encBlockchainPublicReadKind*(x: BlockchainPublicReadKind): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicReadKind*(v: CborValue): BlockchainPublicReadKind =
+  v.text
+
+proc stepEncBlockchainPublicReadMadeNote*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadMadeNote](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("output_index")
+  node.entries[k].value = cbor(uint64(x.output_index))
+  inc k
+  node.entries[k].key = cbor("public_key")
+  node.entries[k].value = encBlockchainPublicReadPublicKey(x.public_key)
+  inc k
+  node.entries[k].key = cbor("value")
+  node.entries[k].value = cbor(uint64(x.value))
+  inc k
+
+proc stepDecBlockchainPublicReadMadeNote*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadMadeNote](dst)
+  r[] = BlockchainPublicReadMadeNote()
+  r.output_index = uint64(v.lookup("output_index").get.uint)
+  r.public_key = decBlockchainPublicReadPublicKey(v.lookup("public_key").get)
+  r.value = uint64(v.lookup("value").get.uint)
+
+proc toCbor*(x: BlockchainPublicReadMadeNote): CborValue =
+  runEnc(stepEncBlockchainPublicReadMadeNote, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadMadeNote, v: CborValue): BlockchainPublicReadMadeNote =
+  var r: BlockchainPublicReadMadeNote
+  runDec(stepDecBlockchainPublicReadMadeNote, v, addr r)
+  r
+
+proc encBlockchainPublicReadNoteId*(x: BlockchainPublicReadNoteId): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicReadNoteId*(v: CborValue): BlockchainPublicReadNoteId =
+  v.bytes
+
+proc stepEncBlockchainPublicReadOperationEffects*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadOperationEffects](src)
+  var n = 5
+  if x.channel_id.isSome:
+    inc n
+  if x.op_id.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.channel_id.isSome:
+    node.entries[k].key = cbor("channel_id")
+    node.entries[k].value = encBlockchainPublicReadHash(x.channel_id.get)
+    inc k
+  node.entries[k].key = cbor("freed")
+  let a222 = newCborArray(x.freed.len)
+  node.entries[k].value = a222
+  for i223 in 0 ..< x.freed.len:
+    a222.items[i223] = encBlockchainPublicReadNoteId(x.freed[i223])
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = encBlockchainPublicReadKind(x.kind)
+  inc k
+  node.entries[k].key = cbor("locked")
+  let a226 = newCborArray(x.locked.len)
+  node.entries[k].value = a226
+  for i227 in 0 ..< x.locked.len:
+    a226.items[i227] = encBlockchainPublicReadNoteId(x.locked[i227])
+  inc k
+  node.entries[k].key = cbor("made")
+  let a230 = newCborArray(x.made.len)
+  node.entries[k].value = a230
+  for i231 in 0 ..< x.made.len:
+    w.later(stepEncBlockchainPublicReadMadeNote, addr x.made[i231], addr a230.items[i231])
+  inc k
+  if x.op_id.isSome:
+    node.entries[k].key = cbor("op_id")
+    node.entries[k].value = encBlockchainPublicReadHash(x.op_id.get)
+    inc k
+  node.entries[k].key = cbor("spent")
+  let a235 = newCborArray(x.spent.len)
+  node.entries[k].value = a235
+  for i236 in 0 ..< x.spent.len:
+    a235.items[i236] = encBlockchainPublicReadNoteId(x.spent[i236])
+  inc k
+
+proc stepDecBlockchainPublicReadOperationEffects*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadOperationEffects](dst)
+  r[] = BlockchainPublicReadOperationEffects()
+  let f221 = v.lookup("channel_id")
+  if f221.isSome:
+    r.channel_id = Opt.some(decBlockchainPublicReadHash(f221.get))
+  let f224 = v.lookup("freed").get
+  r.freed.setLen(f224.items.len)
+  for i225 in 0 ..< f224.items.len:
+    r.freed[i225] = decBlockchainPublicReadNoteId(f224.items[i225])
+  r.kind = decBlockchainPublicReadKind(v.lookup("kind").get)
+  let f228 = v.lookup("locked").get
+  r.locked.setLen(f228.items.len)
+  for i229 in 0 ..< f228.items.len:
+    r.locked[i229] = decBlockchainPublicReadNoteId(f228.items[i229])
+  let f232 = v.lookup("made").get
+  r.made.setLen(f232.items.len)
+  for i233 in 0 ..< f232.items.len:
+    w.later(stepDecBlockchainPublicReadMadeNote, f232.items[i233], addr r.made[i233])
+  let f234 = v.lookup("op_id")
+  if f234.isSome:
+    r.op_id = Opt.some(decBlockchainPublicReadHash(f234.get))
+  let f237 = v.lookup("spent").get
+  r.spent.setLen(f237.items.len)
+  for i238 in 0 ..< f237.items.len:
+    r.spent[i238] = decBlockchainPublicReadNoteId(f237.items[i238])
+
+proc toCbor*(x: BlockchainPublicReadOperationEffects): CborValue =
+  runEnc(stepEncBlockchainPublicReadOperationEffects, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadOperationEffects, v: CborValue): BlockchainPublicReadOperationEffects =
+  var r: BlockchainPublicReadOperationEffects
+  runDec(stepDecBlockchainPublicReadOperationEffects, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadOperationGas*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadOperationGas](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("gas")
+  node.entries[k].value = cbor(uint64(x.gas))
+  inc k
+  node.entries[k].key = cbor("kind")
+  node.entries[k].value = encBlockchainPublicReadKind(x.kind)
+  inc k
+  node.entries[k].key = cbor("per_key")
+  node.entries[k].value = cbor(x.per_key)
+  inc k
+
+proc stepDecBlockchainPublicReadOperationGas*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadOperationGas](dst)
+  r[] = BlockchainPublicReadOperationGas()
+  r.gas = uint64(v.lookup("gas").get.uint)
+  r.kind = decBlockchainPublicReadKind(v.lookup("kind").get)
+  r.per_key = asBool(v.lookup("per_key").get)
+
+proc toCbor*(x: BlockchainPublicReadOperationGas): CborValue =
+  runEnc(stepEncBlockchainPublicReadOperationGas, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadOperationGas, v: CborValue): BlockchainPublicReadOperationGas =
+  var r: BlockchainPublicReadOperationGas
+  runDec(stepDecBlockchainPublicReadOperationGas, v, addr r)
+  r
+
+proc encBlockchainPublicReadPublicKey*(x: BlockchainPublicReadPublicKey): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicReadPublicKey*(v: CborValue): BlockchainPublicReadPublicKey =
+  v.bytes
+
+proc stepEncBlockchainPublicReadRawTransactionRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadRawTransactionRequest](src)
+  var n = 1
+  if x.header_id.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.header_id.isSome:
+    node.entries[k].key = cbor("header_id")
+    node.entries[k].value = encBlockchainPublicReadHash(x.header_id.get)
+    inc k
+  node.entries[k].key = cbor("tx_hash")
+  node.entries[k].value = encBlockchainPublicReadHash(x.tx_hash)
+  inc k
+
+proc stepDecBlockchainPublicReadRawTransactionRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadRawTransactionRequest](dst)
+  r[] = BlockchainPublicReadRawTransactionRequest()
+  let f239 = v.lookup("header_id")
+  if f239.isSome:
+    r.header_id = Opt.some(decBlockchainPublicReadHash(f239.get))
+  r.tx_hash = decBlockchainPublicReadHash(v.lookup("tx_hash").get)
+
+proc toCbor*(x: BlockchainPublicReadRawTransactionRequest): CborValue =
+  runEnc(stepEncBlockchainPublicReadRawTransactionRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionRequest, v: CborValue): BlockchainPublicReadRawTransactionRequest =
+  var r: BlockchainPublicReadRawTransactionRequest
+  runDec(stepDecBlockchainPublicReadRawTransactionRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadRawTransactionResponseARNotFoundMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadRawTransactionResponseARNotFoundMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](1))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("not-found")
+  inc k
+
+proc stepDecBlockchainPublicReadRawTransactionResponseARNotFoundMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadRawTransactionResponseARNotFoundMap](dst)
+  r[] = BlockchainPublicReadRawTransactionResponseARNotFoundMap()
+
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponseARNotFoundMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadRawTransactionResponseARNotFoundMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponseARNotFoundMap, v: CborValue): BlockchainPublicReadRawTransactionResponseARNotFoundMap =
+  var r: BlockchainPublicReadRawTransactionResponseARNotFoundMap
+  runDec(stepDecBlockchainPublicReadRawTransactionResponseARNotFoundMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadRawTransactionResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadRawTransactionResponseAROkMap](src)
+  var n = 2
+  if x.fork_digest.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  if x.fork_digest.isSome:
+    node.entries[k].key = cbor("fork_digest")
+    node.entries[k].value = cbor(x.fork_digest.get)
+    inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("transaction")
+  node.entries[k].value = cbor(x.transaction)
+  inc k
+
+proc stepDecBlockchainPublicReadRawTransactionResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadRawTransactionResponseAROkMap](dst)
+  r[] = BlockchainPublicReadRawTransactionResponseAROkMap()
+  let f240 = v.lookup("fork_digest")
+  if f240.isSome:
+    r.fork_digest = Opt.some(f240.get.bytes)
+  r.transaction = v.lookup("transaction").get.bytes
+
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadRawTransactionResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponseAROkMap, v: CborValue): BlockchainPublicReadRawTransactionResponseAROkMap =
+  var r: BlockchainPublicReadRawTransactionResponseAROkMap
+  runDec(stepDecBlockchainPublicReadRawTransactionResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadRawTransactionResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadRawTransactionResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainPublicReadCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainPublicReadReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPublicReadRawTransactionResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadRawTransactionResponseARUnavailableMap](dst)
+  r[] = BlockchainPublicReadRawTransactionResponseARUnavailableMap()
+  r.code = decBlockchainPublicReadCode(v.lookup("code").get)
+  r.reason = decBlockchainPublicReadReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadRawTransactionResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponseARUnavailableMap, v: CborValue): BlockchainPublicReadRawTransactionResponseARUnavailableMap =
+  var r: BlockchainPublicReadRawTransactionResponseARUnavailableMap
+  runDec(stepDecBlockchainPublicReadRawTransactionResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadRawTransactionResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadRawTransactionResponse](src)
+  case x.kind
+  of BlockchainPublicReadRawTransactionResponseKind.Not_found:
+    w.later(stepEncBlockchainPublicReadRawTransactionResponseARNotFoundMap, addr x.arm_Not_found, addr dst[])
+  of BlockchainPublicReadRawTransactionResponseKind.Ok:
+    w.later(stepEncBlockchainPublicReadRawTransactionResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainPublicReadRawTransactionResponseKind.Unavailable:
+    w.later(stepEncBlockchainPublicReadRawTransactionResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPublicReadRawTransactionResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadRawTransactionResponse](dst)
+  case generatedSchema().arm("blockchain_public_read.raw_transaction_response#", v)
+  of 0:
+    r[] = BlockchainPublicReadRawTransactionResponse(kind: BlockchainPublicReadRawTransactionResponseKind.Not_found)
+    w.later(stepDecBlockchainPublicReadRawTransactionResponseARNotFoundMap, v, addr r.arm_Not_found)
+  of 1:
+    r[] = BlockchainPublicReadRawTransactionResponse(kind: BlockchainPublicReadRawTransactionResponseKind.Unavailable)
+    w.later(stepDecBlockchainPublicReadRawTransactionResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 2:
+    r[] = BlockchainPublicReadRawTransactionResponse(kind: BlockchainPublicReadRawTransactionResponseKind.Ok)
+    w.later(stepDecBlockchainPublicReadRawTransactionResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPublicReadRawTransactionResponse): CborValue =
+  runEnc(stepEncBlockchainPublicReadRawTransactionResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadRawTransactionResponse, v: CborValue): BlockchainPublicReadRawTransactionResponse =
+  var r: BlockchainPublicReadRawTransactionResponse
+  runDec(stepDecBlockchainPublicReadRawTransactionResponse, v, addr r)
+  r
+
+proc encBlockchainPublicReadReason*(x: BlockchainPublicReadReason): CborValue =
+  cbor(x)
+
+proc decBlockchainPublicReadReason*(v: CborValue): BlockchainPublicReadReason =
+  v.text
+
+proc stepEncBlockchainPublicReadTransactionEffects*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadTransactionEffects](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](2))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("operations")
+  let a241 = newCborArray(x.operations.len)
+  node.entries[k].value = a241
+  for i242 in 0 ..< x.operations.len:
+    w.later(stepEncBlockchainPublicReadOperationEffects, addr x.operations[i242], addr a241.items[i242])
+  inc k
+  node.entries[k].key = cbor("tx_hash")
+  node.entries[k].value = encBlockchainPublicReadHash(x.tx_hash)
+  inc k
+
+proc stepDecBlockchainPublicReadTransactionEffects*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadTransactionEffects](dst)
+  r[] = BlockchainPublicReadTransactionEffects()
+  let f243 = v.lookup("operations").get
+  r.operations.setLen(f243.items.len)
+  for i244 in 0 ..< f243.items.len:
+    w.later(stepDecBlockchainPublicReadOperationEffects, f243.items[i244], addr r.operations[i244])
+  r.tx_hash = decBlockchainPublicReadHash(v.lookup("tx_hash").get)
+
+proc toCbor*(x: BlockchainPublicReadTransactionEffects): CborValue =
+  runEnc(stepEncBlockchainPublicReadTransactionEffects, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadTransactionEffects, v: CborValue): BlockchainPublicReadTransactionEffects =
+  var r: BlockchainPublicReadTransactionEffects
+  runDec(stepDecBlockchainPublicReadTransactionEffects, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadTransactionTermsRequest*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadTransactionTermsRequest](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](0))
+  dst[] = node
+
+proc stepDecBlockchainPublicReadTransactionTermsRequest*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadTransactionTermsRequest](dst)
+  r[] = BlockchainPublicReadTransactionTermsRequest()
+
+proc toCbor*(x: BlockchainPublicReadTransactionTermsRequest): CborValue =
+  runEnc(stepEncBlockchainPublicReadTransactionTermsRequest, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsRequest, v: CborValue): BlockchainPublicReadTransactionTermsRequest =
+  var r: BlockchainPublicReadTransactionTermsRequest
+  runDec(stepDecBlockchainPublicReadTransactionTermsRequest, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadTransactionTermsResponseAROkModeChoice*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadTransactionTermsResponseAROkModeChoice](src)
+  case x.kind
+  of BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Bootstrapping:
+    dst[] = cbor("bootstrapping")
+  of BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Online:
+    dst[] = cbor("online")
+  of BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Other:
+    dst[] = cbor("other")
+
+proc stepDecBlockchainPublicReadTransactionTermsResponseAROkModeChoice*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadTransactionTermsResponseAROkModeChoice](dst)
+  case generatedSchema().arm("blockchain_public_read.transaction_terms_response#arm_1/mode", v)
+  of 0:
+    r[] = BlockchainPublicReadTransactionTermsResponseAROkModeChoice(kind: BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Other)
+  of 1:
+    r[] = BlockchainPublicReadTransactionTermsResponseAROkModeChoice(kind: BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Online)
+  of 2:
+    r[] = BlockchainPublicReadTransactionTermsResponseAROkModeChoice(kind: BlockchainPublicReadTransactionTermsResponseAROkModeChoiceKind.Bootstrapping)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponseAROkModeChoice): CborValue =
+  runEnc(stepEncBlockchainPublicReadTransactionTermsResponseAROkModeChoice, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponseAROkModeChoice, v: CborValue): BlockchainPublicReadTransactionTermsResponseAROkModeChoice =
+  var r: BlockchainPublicReadTransactionTermsResponseAROkModeChoice
+  runDec(stepDecBlockchainPublicReadTransactionTermsResponseAROkModeChoice, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadTransactionTermsResponseAROkMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadTransactionTermsResponseAROkMap](src)
+  var n = 11
+  if x.fork_digest.isSome:
+    inc n
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](n))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("chain_id")
+  node.entries[k].value = cbor(x.chain_id)
+  inc k
+  node.entries[k].key = cbor("execution_gas_price")
+  node.entries[k].value = cbor(uint64(x.execution_gas_price))
+  inc k
+  if x.fork_digest.isSome:
+    node.entries[k].key = cbor("fork_digest")
+    node.entries[k].value = cbor(x.fork_digest.get)
+    inc k
+  node.entries[k].key = cbor("lib")
+  node.entries[k].value = encBlockchainPublicReadHash(x.lib)
+  inc k
+  node.entries[k].key = cbor("lib_slot")
+  node.entries[k].value = cbor(uint64(x.lib_slot))
+  inc k
+  node.entries[k].key = cbor("max_operation_data")
+  node.entries[k].value = cbor(uint64(x.max_operation_data))
+  inc k
+  node.entries[k].key = cbor("mode")
+  w.later(stepEncBlockchainPublicReadTransactionTermsResponseAROkModeChoice, addr x.mode, addr node.entries[k].value)
+  inc k
+  node.entries[k].key = cbor("operation_gas")
+  let a247 = newCborArray(x.operation_gas.len)
+  node.entries[k].value = a247
+  for i248 in 0 ..< x.operation_gas.len:
+    w.later(stepEncBlockchainPublicReadOperationGas, addr x.operation_gas[i248], addr a247.items[i248])
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("ok")
+  inc k
+  node.entries[k].key = cbor("storage_gas_price")
+  node.entries[k].value = cbor(uint64(x.storage_gas_price))
+  inc k
+  node.entries[k].key = cbor("tip")
+  node.entries[k].value = encBlockchainPublicReadHash(x.tip)
+  inc k
+  node.entries[k].key = cbor("tip_slot")
+  node.entries[k].value = cbor(uint64(x.tip_slot))
+  inc k
+
+proc stepDecBlockchainPublicReadTransactionTermsResponseAROkMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadTransactionTermsResponseAROkMap](dst)
+  r[] = BlockchainPublicReadTransactionTermsResponseAROkMap()
+  r.chain_id = v.lookup("chain_id").get.text
+  r.execution_gas_price = uint64(v.lookup("execution_gas_price").get.uint)
+  let f245 = v.lookup("fork_digest")
+  if f245.isSome:
+    r.fork_digest = Opt.some(f245.get.bytes)
+  r.lib = decBlockchainPublicReadHash(v.lookup("lib").get)
+  r.lib_slot = uint64(v.lookup("lib_slot").get.uint)
+  r.max_operation_data = uint64(v.lookup("max_operation_data").get.uint)
+  let f246 = v.lookup("mode").get
+  w.later(stepDecBlockchainPublicReadTransactionTermsResponseAROkModeChoice, f246, addr r.mode)
+  let f249 = v.lookup("operation_gas").get
+  r.operation_gas.setLen(f249.items.len)
+  for i250 in 0 ..< f249.items.len:
+    w.later(stepDecBlockchainPublicReadOperationGas, f249.items[i250], addr r.operation_gas[i250])
+  r.storage_gas_price = uint64(v.lookup("storage_gas_price").get.uint)
+  r.tip = decBlockchainPublicReadHash(v.lookup("tip").get)
+  r.tip_slot = uint64(v.lookup("tip_slot").get.uint)
+
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponseAROkMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadTransactionTermsResponseAROkMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponseAROkMap, v: CborValue): BlockchainPublicReadTransactionTermsResponseAROkMap =
+  var r: BlockchainPublicReadTransactionTermsResponseAROkMap
+  runDec(stepDecBlockchainPublicReadTransactionTermsResponseAROkMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadTransactionTermsResponseARUnavailableMap*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadTransactionTermsResponseARUnavailableMap](src)
+  let node = CborValue(kind: ckMap, entries: newSeq[CborEntry](3))
+  dst[] = node
+  var k = 0
+  node.entries[k].key = cbor("code")
+  node.entries[k].value = encBlockchainPublicReadCode(x.code)
+  inc k
+  node.entries[k].key = cbor("reason")
+  node.entries[k].value = encBlockchainPublicReadReason(x.reason)
+  inc k
+  node.entries[k].key = cbor("status")
+  node.entries[k].value = cbor("unavailable")
+  inc k
+
+proc stepDecBlockchainPublicReadTransactionTermsResponseARUnavailableMap*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadTransactionTermsResponseARUnavailableMap](dst)
+  r[] = BlockchainPublicReadTransactionTermsResponseARUnavailableMap()
+  r.code = decBlockchainPublicReadCode(v.lookup("code").get)
+  r.reason = decBlockchainPublicReadReason(v.lookup("reason").get)
+
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponseARUnavailableMap): CborValue =
+  runEnc(stepEncBlockchainPublicReadTransactionTermsResponseARUnavailableMap, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponseARUnavailableMap, v: CborValue): BlockchainPublicReadTransactionTermsResponseARUnavailableMap =
+  var r: BlockchainPublicReadTransactionTermsResponseARUnavailableMap
+  runDec(stepDecBlockchainPublicReadTransactionTermsResponseARUnavailableMap, v, addr r)
+  r
+
+proc stepEncBlockchainPublicReadTransactionTermsResponse*(w: var EncWork, src: pointer, dst: ptr CborValue) =
+  let x {.used.} = cast[ptr BlockchainPublicReadTransactionTermsResponse](src)
+  case x.kind
+  of BlockchainPublicReadTransactionTermsResponseKind.Ok:
+    w.later(stepEncBlockchainPublicReadTransactionTermsResponseAROkMap, addr x.arm_Ok, addr dst[])
+  of BlockchainPublicReadTransactionTermsResponseKind.Unavailable:
+    w.later(stepEncBlockchainPublicReadTransactionTermsResponseARUnavailableMap, addr x.arm_Unavailable, addr dst[])
+
+proc stepDecBlockchainPublicReadTransactionTermsResponse*(w: var DecWork, v: CborValue, dst: pointer) =
+  let r = cast[ptr BlockchainPublicReadTransactionTermsResponse](dst)
+  case generatedSchema().arm("blockchain_public_read.transaction_terms_response#", v)
+  of 0:
+    r[] = BlockchainPublicReadTransactionTermsResponse(kind: BlockchainPublicReadTransactionTermsResponseKind.Unavailable)
+    w.later(stepDecBlockchainPublicReadTransactionTermsResponseARUnavailableMap, v, addr r.arm_Unavailable)
+  of 1:
+    r[] = BlockchainPublicReadTransactionTermsResponse(kind: BlockchainPublicReadTransactionTermsResponseKind.Ok)
+    w.later(stepDecBlockchainPublicReadTransactionTermsResponseAROkMap, v, addr r.arm_Ok)
+  else:
+    raiseAssert "a checked value selects a known arm"
+
+proc toCbor*(x: BlockchainPublicReadTransactionTermsResponse): CborValue =
+  runEnc(stepEncBlockchainPublicReadTransactionTermsResponse, addr x)
+
+proc fromChecked*(T: type BlockchainPublicReadTransactionTermsResponse, v: CborValue): BlockchainPublicReadTransactionTermsResponse =
+  var r: BlockchainPublicReadTransactionTermsResponse
+  runDec(stepDecBlockchainPublicReadTransactionTermsResponse, v, addr r)
+  r
+
 proc fromCbor*(T: type BlockchainAddPlacedKeyRequest, v: CborValue): Result[BlockchainAddPlacedKeyRequest, string] =
   ## A value checked against `blockchain.add_placed_key_request`.
   ?generatedSchema().check("blockchain.add_placed_key_request", v)
@@ -12170,4 +13835,256 @@ proc encode*(x: LcnNSMetricsSourceMetricKind): Result[seq[byte], string] =
 proc decode*(T: type LcnNSMetricsSourceMetricKind, data: openArray[byte]): Result[LcnNSMetricsSourceMetricKind, string] =
   ## One deterministic-CBOR `lcn.metrics_source.metric_kind` value.
   let v = ?generatedSchema().decodeChecked("lcn.metrics_source.metric_kind", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicSendSendTermsRequest, v: CborValue): Result[BlockchainPublicSendSendTermsRequest, string] =
+  ## A value checked against `blockchain_public_send.send_terms_request`.
+  ?generatedSchema().check("blockchain_public_send.send_terms_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicSendSendTermsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_send.send_terms_request`.
+  generatedSchema().encodeChecked("blockchain_public_send.send_terms_request", toCbor(x))
+
+proc decode*(T: type BlockchainPublicSendSendTermsRequest, data: openArray[byte]): Result[BlockchainPublicSendSendTermsRequest, string] =
+  ## One deterministic-CBOR `blockchain_public_send.send_terms_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_send.send_terms_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicSendSendTermsResponse, v: CborValue): Result[BlockchainPublicSendSendTermsResponse, string] =
+  ## A value checked against `blockchain_public_send.send_terms_response`.
+  ?generatedSchema().check("blockchain_public_send.send_terms_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicSendSendTermsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_send.send_terms_response`.
+  generatedSchema().encodeChecked("blockchain_public_send.send_terms_response", toCbor(x))
+
+proc decode*(T: type BlockchainPublicSendSendTermsResponse, data: openArray[byte]): Result[BlockchainPublicSendSendTermsResponse, string] =
+  ## One deterministic-CBOR `blockchain_public_send.send_terms_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_send.send_terms_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicSendSendTransactionRequest, v: CborValue): Result[BlockchainPublicSendSendTransactionRequest, string] =
+  ## A value checked against `blockchain_public_send.send_transaction_request`.
+  ?generatedSchema().check("blockchain_public_send.send_transaction_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicSendSendTransactionRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_send.send_transaction_request`.
+  generatedSchema().encodeChecked("blockchain_public_send.send_transaction_request", toCbor(x))
+
+proc decode*(T: type BlockchainPublicSendSendTransactionRequest, data: openArray[byte]): Result[BlockchainPublicSendSendTransactionRequest, string] =
+  ## One deterministic-CBOR `blockchain_public_send.send_transaction_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_send.send_transaction_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicSendSendTransactionResponse, v: CborValue): Result[BlockchainPublicSendSendTransactionResponse, string] =
+  ## A value checked against `blockchain_public_send.send_transaction_response`.
+  ?generatedSchema().check("blockchain_public_send.send_transaction_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicSendSendTransactionResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_send.send_transaction_response`.
+  generatedSchema().encodeChecked("blockchain_public_send.send_transaction_response", toCbor(x))
+
+proc decode*(T: type BlockchainPublicSendSendTransactionResponse, data: openArray[byte]): Result[BlockchainPublicSendSendTransactionResponse, string] =
+  ## One deterministic-CBOR `blockchain_public_send.send_transaction_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_send.send_transaction_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadBlockEffects, v: CborValue): Result[BlockchainPublicReadBlockEffects, string] =
+  ## A value checked against `blockchain_public_read.block_effects`.
+  ?generatedSchema().check("blockchain_public_read.block_effects", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadBlockEffects): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.block_effects`.
+  generatedSchema().encodeChecked("blockchain_public_read.block_effects", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadBlockEffects, data: openArray[byte]): Result[BlockchainPublicReadBlockEffects, string] =
+  ## One deterministic-CBOR `blockchain_public_read.block_effects` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.block_effects", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadChainEffectsRequest, v: CborValue): Result[BlockchainPublicReadChainEffectsRequest, string] =
+  ## A value checked against `blockchain_public_read.chain_effects_request`.
+  ?generatedSchema().check("blockchain_public_read.chain_effects_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadChainEffectsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.chain_effects_request`.
+  generatedSchema().encodeChecked("blockchain_public_read.chain_effects_request", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadChainEffectsRequest, data: openArray[byte]): Result[BlockchainPublicReadChainEffectsRequest, string] =
+  ## One deterministic-CBOR `blockchain_public_read.chain_effects_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.chain_effects_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadChainEffectsResponse, v: CborValue): Result[BlockchainPublicReadChainEffectsResponse, string] =
+  ## A value checked against `blockchain_public_read.chain_effects_response`.
+  ?generatedSchema().check("blockchain_public_read.chain_effects_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadChainEffectsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.chain_effects_response`.
+  generatedSchema().encodeChecked("blockchain_public_read.chain_effects_response", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadChainEffectsResponse, data: openArray[byte]): Result[BlockchainPublicReadChainEffectsResponse, string] =
+  ## One deterministic-CBOR `blockchain_public_read.chain_effects_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.chain_effects_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadChainMovedEvent, v: CborValue): Result[BlockchainPublicReadChainMovedEvent, string] =
+  ## A value checked against `blockchain_public_read.chain_moved_event`.
+  ?generatedSchema().check("blockchain_public_read.chain_moved_event", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadChainMovedEvent): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.chain_moved_event`.
+  generatedSchema().encodeChecked("blockchain_public_read.chain_moved_event", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadChainMovedEvent, data: openArray[byte]): Result[BlockchainPublicReadChainMovedEvent, string] =
+  ## One deterministic-CBOR `blockchain_public_read.chain_moved_event` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.chain_moved_event", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadChannelViewRequest, v: CborValue): Result[BlockchainPublicReadChannelViewRequest, string] =
+  ## A value checked against `blockchain_public_read.channel_view_request`.
+  ?generatedSchema().check("blockchain_public_read.channel_view_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadChannelViewRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.channel_view_request`.
+  generatedSchema().encodeChecked("blockchain_public_read.channel_view_request", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadChannelViewRequest, data: openArray[byte]): Result[BlockchainPublicReadChannelViewRequest, string] =
+  ## One deterministic-CBOR `blockchain_public_read.channel_view_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.channel_view_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadChannelViewResponse, v: CborValue): Result[BlockchainPublicReadChannelViewResponse, string] =
+  ## A value checked against `blockchain_public_read.channel_view_response`.
+  ?generatedSchema().check("blockchain_public_read.channel_view_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadChannelViewResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.channel_view_response`.
+  generatedSchema().encodeChecked("blockchain_public_read.channel_view_response", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadChannelViewResponse, data: openArray[byte]): Result[BlockchainPublicReadChannelViewResponse, string] =
+  ## One deterministic-CBOR `blockchain_public_read.channel_view_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.channel_view_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadMadeNote, v: CborValue): Result[BlockchainPublicReadMadeNote, string] =
+  ## A value checked against `blockchain_public_read.made_note`.
+  ?generatedSchema().check("blockchain_public_read.made_note", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadMadeNote): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.made_note`.
+  generatedSchema().encodeChecked("blockchain_public_read.made_note", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadMadeNote, data: openArray[byte]): Result[BlockchainPublicReadMadeNote, string] =
+  ## One deterministic-CBOR `blockchain_public_read.made_note` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.made_note", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadOperationEffects, v: CborValue): Result[BlockchainPublicReadOperationEffects, string] =
+  ## A value checked against `blockchain_public_read.operation_effects`.
+  ?generatedSchema().check("blockchain_public_read.operation_effects", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadOperationEffects): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.operation_effects`.
+  generatedSchema().encodeChecked("blockchain_public_read.operation_effects", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadOperationEffects, data: openArray[byte]): Result[BlockchainPublicReadOperationEffects, string] =
+  ## One deterministic-CBOR `blockchain_public_read.operation_effects` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.operation_effects", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadOperationGas, v: CborValue): Result[BlockchainPublicReadOperationGas, string] =
+  ## A value checked against `blockchain_public_read.operation_gas`.
+  ?generatedSchema().check("blockchain_public_read.operation_gas", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadOperationGas): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.operation_gas`.
+  generatedSchema().encodeChecked("blockchain_public_read.operation_gas", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadOperationGas, data: openArray[byte]): Result[BlockchainPublicReadOperationGas, string] =
+  ## One deterministic-CBOR `blockchain_public_read.operation_gas` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.operation_gas", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadRawTransactionRequest, v: CborValue): Result[BlockchainPublicReadRawTransactionRequest, string] =
+  ## A value checked against `blockchain_public_read.raw_transaction_request`.
+  ?generatedSchema().check("blockchain_public_read.raw_transaction_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadRawTransactionRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.raw_transaction_request`.
+  generatedSchema().encodeChecked("blockchain_public_read.raw_transaction_request", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadRawTransactionRequest, data: openArray[byte]): Result[BlockchainPublicReadRawTransactionRequest, string] =
+  ## One deterministic-CBOR `blockchain_public_read.raw_transaction_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.raw_transaction_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadRawTransactionResponse, v: CborValue): Result[BlockchainPublicReadRawTransactionResponse, string] =
+  ## A value checked against `blockchain_public_read.raw_transaction_response`.
+  ?generatedSchema().check("blockchain_public_read.raw_transaction_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadRawTransactionResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.raw_transaction_response`.
+  generatedSchema().encodeChecked("blockchain_public_read.raw_transaction_response", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadRawTransactionResponse, data: openArray[byte]): Result[BlockchainPublicReadRawTransactionResponse, string] =
+  ## One deterministic-CBOR `blockchain_public_read.raw_transaction_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.raw_transaction_response", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadTransactionEffects, v: CborValue): Result[BlockchainPublicReadTransactionEffects, string] =
+  ## A value checked against `blockchain_public_read.transaction_effects`.
+  ?generatedSchema().check("blockchain_public_read.transaction_effects", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadTransactionEffects): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.transaction_effects`.
+  generatedSchema().encodeChecked("blockchain_public_read.transaction_effects", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadTransactionEffects, data: openArray[byte]): Result[BlockchainPublicReadTransactionEffects, string] =
+  ## One deterministic-CBOR `blockchain_public_read.transaction_effects` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.transaction_effects", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadTransactionTermsRequest, v: CborValue): Result[BlockchainPublicReadTransactionTermsRequest, string] =
+  ## A value checked against `blockchain_public_read.transaction_terms_request`.
+  ?generatedSchema().check("blockchain_public_read.transaction_terms_request", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadTransactionTermsRequest): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.transaction_terms_request`.
+  generatedSchema().encodeChecked("blockchain_public_read.transaction_terms_request", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadTransactionTermsRequest, data: openArray[byte]): Result[BlockchainPublicReadTransactionTermsRequest, string] =
+  ## One deterministic-CBOR `blockchain_public_read.transaction_terms_request` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.transaction_terms_request", data)
+  ok(fromChecked(T, v))
+
+proc fromCbor*(T: type BlockchainPublicReadTransactionTermsResponse, v: CborValue): Result[BlockchainPublicReadTransactionTermsResponse, string] =
+  ## A value checked against `blockchain_public_read.transaction_terms_response`.
+  ?generatedSchema().check("blockchain_public_read.transaction_terms_response", v)
+  ok(fromChecked(T, v))
+
+proc encode*(x: BlockchainPublicReadTransactionTermsResponse): Result[seq[byte], string] =
+  ## Logos deterministic CBOR, checked against `blockchain_public_read.transaction_terms_response`.
+  generatedSchema().encodeChecked("blockchain_public_read.transaction_terms_response", toCbor(x))
+
+proc decode*(T: type BlockchainPublicReadTransactionTermsResponse, data: openArray[byte]): Result[BlockchainPublicReadTransactionTermsResponse, string] =
+  ## One deterministic-CBOR `blockchain_public_read.transaction_terms_response` value.
+  let v = ?generatedSchema().decodeChecked("blockchain_public_read.transaction_terms_response", data)
   ok(fromChecked(T, v))

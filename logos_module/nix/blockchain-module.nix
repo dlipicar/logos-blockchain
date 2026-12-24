@@ -17,7 +17,7 @@
 # - checks.blockchain-module-conform: `lcn-conform check` (probe-free rows) on the release cdylib.
 # - checks.logos-blockchain-c-cargo-tests: upstream c-bindings cargo tests.
 # - checks.logos-blockchain-utils-lcn-tests: G441 deployment include tests.
-# - checks.blockchain-module-<suite>-orc: all 20 by-path Nim integration & hosted suites driven
+# - checks.blockchain-module-<suite>-orc: all 22 by-path Nim integration & hosted suites driven
 #   against the native Rust cdylib.
 {
   pkgs,
@@ -263,6 +263,9 @@ let
           || lib.hasSuffix "/logos_module/contracts" path
           || lib.hasSuffix "/logos_module/contracts/v1.cddl" path
           || lib.hasSuffix "/logos_module/contracts/v2.cddl" path
+          || lib.hasSuffix "/logos_module/contracts/v3.cddl" path
+          || lib.hasSuffix "/logos_module/contracts/blockchain_public_read.cddl" path
+          || lib.hasSuffix "/logos_module/contracts/blockchain_public_send.cddl" path
           || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.lcnbd" path
           || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.map" path
           || lib.hasSuffix "/logos_module/rust/src/generated/blockchain_module.exports" path;
@@ -277,7 +280,7 @@ let
           cargoArtifacts = depsFor "release";
           doInstallCargoArtifacts = false;
           # Keep `.symtab` so `nm` sees local `t start_lb_node` (test_artifact);
-          # `.dynsym` is strictly limited to the 47 symbols in `blockchain_module.map`.
+          # `.dynsym` is strictly limited to the 53 symbols in `blockchain_module.map`.
           CARGO_PROFILE_RELEASE_STRIP = "debuginfo";
           RUSTFLAGS = cdylibRustflags;
           passthru.tests = checks;
@@ -305,10 +308,13 @@ let
             mkdir -p "$gen_check"
             ${lib.getExe lcnCommon} describe \
               --interface:${logosSdkCommon}/logos_sdk_common/contracts/lcn_metrics_source.cddl \
+              --interface:logos_module/contracts/blockchain_public_read.cddl \
+              --interface:logos_module/contracts/blockchain_public_send.cddl \
               --configuration:logos_module/blockchain_config.cddl \
               --configuration-root:blockchain_config.root \
               --extends:logos_module/contracts/v1.cddl \
               --extends:logos_module/contracts/v2.cddl \
+              --extends:logos_module/contracts/v3.cddl \
               --out:"$gen_check" \
               logos_module/blockchain_module.cddl
             ${lib.getExe' logosSdkGen "logos-sdk-gen"} render --async-api \
@@ -342,7 +348,7 @@ let
       );
 
       # Test-hooks native Rust module (`ci-release` + `--features test-hooks`), built once
-      # and reused by all 20 by-path Nim integration suites.
+      # and reused by all 22 by-path Nim integration suites.
       moduleTestLib = craneLib.mkCargoDerivation (
         argsFor "ci-release"
         // {
@@ -406,6 +412,8 @@ let
         "prover_log"
         "contract_v2"
         "contract_v3"
+        "contract_v4"
+        "public"
         "events_v2"
         "reads"
         "spending"

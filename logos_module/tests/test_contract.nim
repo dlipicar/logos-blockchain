@@ -1,14 +1,14 @@
 ## T2 (stepN-3-plan.md §6, §3.2, §3.3; stepN-5-plan.md §4.1): the contract and
 ## the configuration schema. `lcn-gen` accepts the documents and writes the
-## generated kit as committed: v3 (`blockchain_module.cddl`) extending v2 and
-## v1, kept frozen in `contracts/v2.cddl` and `contracts/v1.cddl`; the roots
+## generated kit as committed: v4 (`blockchain_module.cddl`) extending v3, v2
+## and v1, kept frozen under `contracts/`, with its interfaces; the roots
 ## are recomputed here from the CDDL text (pins as data, never hand-typed) and
 ## match what the kit carries; and v1's frozen declarations (COMMITMENT §9.1):
 ## a v2 that only adds a method and lists v1 under `extends` is accepted, one
 ## that changes a v1 response is refused, and one that leaves v1 out of
 ## `extends` fails a record's exact match of the contract references (INTERFACE
 ## §2.6 l.1717; TF-62, G393). T12 (test_contract_v2) checks the real v2 against
-## v1, and T21 (test_contract_v3) the real v3 against both.
+## v1, T21 (test_contract_v3) v3 against both, and T22 (test_contract_v4) v4.
 ##
 ## `LCN_GEN` names the Nim code generator (default `$LCN_CORE/build/tools/lcn-gen`).
 ## `LCN_COMMON` and `LOGOS_SDK_GEN` name the Rust codegen tools.
@@ -23,9 +23,12 @@ import logos_sdk_common/iface/[accept, provider]
 
 const
   moduleDir = currentSourcePath().parentDir.parentDir
-  contractFile = moduleDir / "blockchain_module.cddl" ## v3
+  contractFile = moduleDir / "blockchain_module.cddl" ## v4
   v1File = moduleDir / "contracts" / "v1.cddl"
   v2File = moduleDir / "contracts" / "v2.cddl"
+  v3File = moduleDir / "contracts" / "v3.cddl"
+  publicReadFile = moduleDir / "contracts" / "blockchain_public_read.cddl"
+  publicSendFile = moduleDir / "contracts" / "blockchain_public_send.cddl"
   configFile = moduleDir / "blockchain_config.cddl"
   generatedDir = moduleDir / "tests" / "generated"
   rustGeneratedDir = moduleDir / "rust" / "src" / "generated"
@@ -77,7 +80,8 @@ proc run(args: openArray[string]): (string, int) =
 let
   v1 = readFile(v1File)
   v2 = readFile(v2File)
-  v3 = readFile(contractFile)
+  v3 = readFile(v3File)
+  v4 = readFile(contractFile)
   # v2 fixtures, made from v1's text at test time.
   added =
     v1 & "\n; v2: one more method.\nblockchain.peers_request = {}\n" &
@@ -95,11 +99,14 @@ suite "T2 contract":
         "--confined",
         "--async-api",
         "--interface:" & metricsFile,
+        "--interface:" & publicReadFile,
+        "--interface:" & publicSendFile,
         "--configuration:" & configFile,
         "--configuration-root:blockchain_config.root",
         "--out:" & outDir,
         "--extends:" & v1File,
         "--extends:" & v2File,
+        "--extends:" & v3File,
         contractFile,
       ]
     )
@@ -120,10 +127,13 @@ suite "T2 contract":
             lcnCommon,
             "describe",
             "--interface:" & metricsFile,
+            "--interface:" & publicReadFile,
+            "--interface:" & publicSendFile,
             "--configuration:" & configFile,
             "--configuration-root:blockchain_config.root",
             "--extends:" & v1File,
             "--extends:" & v2File,
+            "--extends:" & v3File,
             "--out:" & rustOut,
             contractFile,
           ]
@@ -157,9 +167,9 @@ suite "T2 contract":
     let metricsSource = readFile(metricsSourceFile())
     let b = acceptBinding(
         "blockchain_module",
-        Opt.some(v3),
-        interfaces = [metricsSource],
-        extends = [v1, v2],
+        Opt.some(v4),
+        interfaces = [metricsSource, readFile(publicReadFile), readFile(publicSendFile)],
+        extends = [v1, v2, v3],
       )
       .expect("the binding")
     let contract = b.primary.get.model
@@ -167,7 +177,7 @@ suite "T2 contract":
     check b.primary.get.root == schemaRoot(contract)
     check callSurfaceDescriptor(b).expect("a descriptor") ==
       rustMod.bytesAfter("static CALL_SURFACE:")
-    echo "contract root (v3) ", schemaRoot(contract).toHex
+    echo "contract root (v4) ", schemaRoot(contract).toHex
     echo "v1 root ", schemaRoot(first).toHex
     echo "configuration schema root ", schemaRoot(config).toHex
 

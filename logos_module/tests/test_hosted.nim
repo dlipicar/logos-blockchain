@@ -91,9 +91,16 @@ else:
     )
     metricsSourceRoot =
       @(acceptContractSet(metricsSourceText).expect("lcn_metrics_source").primary.root)
+    publicReadText = readFile(moduleDir / "contracts" / "blockchain_public_read.cddl")
+    publicSendText = readFile(moduleDir / "contracts" / "blockchain_public_send.cddl")
+    publicReadRoot =
+      @(acceptContractSet(publicReadText).expect("the public reads").primary.root)
+    publicSendRoot =
+      @(acceptContractSet(publicSendText).expect("the public sending").primary.root)
     contractRoot = @(
       acceptContractSet(
-        readFile(moduleDir / "blockchain_module.cddl"), [metricsSourceText]
+        readFile(moduleDir / "blockchain_module.cddl"),
+        [metricsSourceText, publicReadText, publicSendText],
       )
       .expect("the blockchain_module contract set").primary.root
     ) ## recomputed from the contract's text (pins as data)
@@ -104,7 +111,14 @@ else:
     v2Root = @(
       acceptContractSet(readFile(moduleDir / "contracts" / "v2.cddl"))
       .expect("contract v2").primary.root
-    ) ## [G469, G393] v3 extends v1 and v2, so the record names both under `extends`
+    )
+    v3Root = @(
+      acceptContractSet(
+        readFile(moduleDir / "contracts" / "v3.cddl"), [metricsSourceText]
+      )
+      .expect("contract v3").primary.root
+    ) ## [G469, G393] v4 extends all three, so the record names them under `extends`
+    interfaceRoots = @[metricsSourceRoot, publicReadRoot, publicSendRoot]
     keystore = devnetKeystore(loadModule(lib).firstKeystore())
       ## the devnet keystore, from a keystore the library generated in this
       ## process (T6): the node then holds the standalone deployment's stake
@@ -252,9 +266,9 @@ else:
   proc providerAccess(
       instance: string,
       actions: seq[LcnApAction],
-      roots = @[contractRoot, v2Root, v1Root, metricsSourceRoot],
+      roots = @[contractRoot, v3Root, v2Root, v1Root] & interfaceRoots,
   ): LcnApRule =
-    ## `actions` on each of `roots`: v3's, and v2's and v1's, which v3 extends.
+    ## `actions` on each of `roots`: v4's, those it extends, its interfaces'.
     ## The Runtime describes a provider only if every one of its contracts may
     ## be discovered (RUNTIME l.428), and a name sits in the same policy class
     ## under every root (README, "Policy classes").
@@ -338,7 +352,7 @@ else:
       result = providerAccess(instance, acts, @[root])
       result.arm_lcn_Ap_allow.scopes[0].arm_lcn_Ap_provider_access.access = Opt.some(a)
 
-    for (version, root) in [("v3", contractRoot), ("v2", v2Root), ("v1", v1Root)]:
+    for (version, root) in [("v3", v3Root), ("v2", v2Root), ("v1", v1Root)]:
       var methods, events: seq[LcnApDecl]
       for cls in classes:
         let (m, e) = classRoots(cls, version)
@@ -366,8 +380,11 @@ else:
           @[A.Establish_route, A.Renew_route, A.Subscribe_event],
           LcnApAccess(subscribe_events: Opt.some(events)),
         )
+    # v4 has no class of its own: `discover` only, as on the interfaces.
     result.add providerAccess(
-      instance, @[LcnApAction(kind: LcnApActionKind.Discover)], @[metricsSourceRoot]
+      instance,
+      @[LcnApAction(kind: LcnApActionKind.Discover)],
+      @[contractRoot] & interfaceRoots,
     )
 
   proc daemonConfig(
@@ -392,11 +409,12 @@ else:
           instance: Hosted,
           module: moduleName,
           primary_contract: Opt.some(SchemaCommitment(schema_root: contractRoot)),
-          implements: Opt.some(@[SchemaCommitment(schema_root: metricsSourceRoot)]),
+          implements: Opt.some(interfaceRoots.mapIt(SchemaCommitment(schema_root: it))),
           extends: Opt.some(
             @[
               SchemaCommitment(schema_root: v1Root),
               SchemaCommitment(schema_root: v2Root),
+              SchemaCommitment(schema_root: v3Root),
             ]
           ),
           implementation: LcnAppImplementation(
@@ -455,7 +473,9 @@ else:
         # [SPEC CA l.244-247] A delivery needs the provider's own
         # `publish-event` as well as the subscriber's `subscribe-event`.
         providerAccess(
-          Hosted, @[LcnApAction(kind: LcnApActionKind.Publish_event)], @[contractRoot]
+          Hosted,
+          @[LcnApAction(kind: LcnApActionKind.Publish_event)],
+          @[contractRoot, v3Root, v2Root, v1Root, publicReadRoot],
         )
       ]
     sortSet(result.policy.arm_Capability_authority.rules)
@@ -608,6 +628,39 @@ else:
       # [G469] v1 and v2 stay exact contract views of the provider: a call and
       # the description through each, with that contract's methods only.
       check "pow_start_mining" in described.stdout
+      # [G469] So does v3, whose methods are v4's.
+      let third = c.ctl("call", moduleName, "node_info", "--contract", toHex(v3Root))
+      check third.code == 0 and third.parsed{"result", "status"}.getStr == "ok"
+      # The public interfaces, each on its own root: terms to read, and nothing
+      # to send, since this configuration sets no `public_send`.
+      let terms = c.ctl(
+        "call", moduleName, "transaction_terms", "--contract", toHex(publicReadRoot)
+      )
+      check terms.code == 0 and terms.parsed{"result", "status"}.getStr == "ok"
+      let offer =
+        c.ctl("call", moduleName, "send_terms", "--contract", toHex(publicSendRoot))
+      check offer.code == 0 and offer.parsed{"result", "kinds"}.len == 0
+      let moved = runOnce(
+        ctlExe,
+        [
+          "--session-dir",
+          c.s.dir,
+          "--json",
+          "--timeout",
+          $ReplyMs,
+          "subscribe",
+          moduleName,
+          "chain_moved",
+          "--contract",
+          toHex(publicReadRoot),
+          "--count",
+          "1",
+        ],
+        c.dir,
+        timeoutMs = EventsMs,
+      )
+      checkpoint("subscribe: " & $moved.code & "\n" & moved.stdout & moved.stderr)
+      check moved.code == 0
       for root in [v1Root, v2Root]:
         let view = toHex(root)
         check view in described.stdout
@@ -706,9 +759,14 @@ else:
       check c.initCase(classes = @["chain-read"]).code == 0
       let d = c.launch()
       check c.startHosted()
-      let info = c.ctl("call", moduleName, "cryptarchia_info")
+      # The classes are of the frozen contracts: a call names one of them.
+      # Without `--contract` it goes to v4's root, on which nothing is granted.
+      let view = toHex(v3Root)
+      let info = c.ctl("call", moduleName, "cryptarchia_info", "--contract", view)
       checkpoint("cryptarchia_info: " & $info.code & " " & info.stdout & info.stderr)
       check info.code == 0 and info.parsed{"result", "status"}.getStr == "ok"
+      let bare = c.ctl("call", moduleName, "cryptarchia_info")
+      check bare.code == 4 and "NOT_AUTHORISED" in bare.stdout & bare.stderr
       # chain-read's event, through its subscription scope.
       let sub = runOnce(
         ctlExe,
@@ -721,6 +779,8 @@ else:
           "subscribe",
           moduleName,
           "chain_progress",
+          "--contract",
+          view,
           "--count",
           "1",
         ],
@@ -736,7 +796,7 @@ else:
         @["call", moduleName, "leader_claim", id],
         @["call", moduleName, "generate_key", "title=T9Key", "key_type=zk"],
       ]:
-        let r = c.ctl(args)
+        let r = c.ctl(args & @["--contract", view])
         check r.code == 4
         check "NOT_AUTHORISED" in r.stdout & r.stderr
       check c.stopHosted(d)
