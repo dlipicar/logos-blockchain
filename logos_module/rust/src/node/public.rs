@@ -668,7 +668,10 @@ pub fn send_transaction(
                         desk.let_go(&hash);
                         SendAnswer::Refused(refusal)
                     }
-                    None => SendAnswer::Submitted(hash.0),
+                    None => {
+                        desk.handed_again(&hash, Instant::now());
+                        SendAnswer::Submitted(hash.0)
+                    }
                 })
             }
             Verdict::Pass(passed) => {

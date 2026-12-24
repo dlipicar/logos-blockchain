@@ -92,8 +92,9 @@ own repository unchanged (§3.1).
     name "leader-claim" only where apps need it.
   - The same bytes again are `submitted` without another check while they wait.
     After a minute, and then after twice as long each time, they also make the
-    node try to send them again. That helps only if it found no peer before:
-    the network layer does not send the same transaction twice.
+    node try to send them again. That helps only if no try before it found a
+    peer: the network layer does not send the same transaction twice while it
+    remembers it, a day by default.
   - From a chain upgrade to its first block the ledger still has the old rules
     and the network the new ones. `transaction_terms` then gives the new ones,
     and `send_transaction` answers "fork-pending". The first block of the new

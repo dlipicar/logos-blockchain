@@ -453,6 +453,13 @@ fn a_transaction_no_block_has_room_for_is_refused_before_its_proofs() {
         verdict,
         Verdict::Answer(SendAnswer::Refused(Refusal::NotValid))
     ));
+    // What is no transaction keeps its own code, whatever its size.
+    let more = [bytes.as_slice(), &[0]].concat();
+    let verdict = desk.check(&limits(), &small(bytes.len() - 1), &more, now, |_| ());
+    assert!(matches!(
+        verdict,
+        Verdict::Answer(SendAnswer::Refused(Refusal::Malformed))
+    ));
     let verdict = desk.check(&limits(), &small(bytes.len()), &bytes, now, |_| ());
     assert!(matches!(verdict, Verdict::Pass(_)));
 }
@@ -599,6 +606,12 @@ fn the_same_bytes_are_handed_on_again_after_a_while() {
         (again.0, again.1.encode_to_vec()),
         (tx.hash(), bytes.clone())
     );
+    // A try that did not reach the node is not counted.
+    assert!(matches!(
+        check(&mut desk, &limits(), &bytes, later),
+        Verdict::Again(_)
+    ));
+    desk.handed_again(&tx.hash(), later);
     // The next time after twice as long, and so on: each may cost a line in
     // the log.
     let next = later + 2 * sending::HAND_ON_AGAIN;
@@ -613,6 +626,7 @@ fn the_same_bytes_are_handed_on_again_after_a_while() {
     let mut times = 1;
     while at < nine_hours {
         if matches!(check(&mut desk, &limits(), &bytes, at), Verdict::Again(_)) {
+            desk.handed_again(&tx.hash(), at);
             times += 1;
         }
         at += Duration::from_secs(10);
@@ -634,8 +648,14 @@ fn one_the_node_refuses_later_is_let_go() {
     desk.let_go(&first.hash());
     assert!(desk.waiting().is_empty());
     assert!(!desk.is_at(tip), "the ledger is built again");
+    // Until then nothing is judged: the old one still has the payment applied.
+    let second = payment(&a, &owner, 9, FEE);
+    assert_eq!(
+        answer(&mut desk, &limits(), &second.encode_to_vec()),
+        SendAnswer::Unavailable(NoJudgement::NotOnline)
+    );
     desk.move_to(tip, ledger(&[a]), &RULES, |_| true);
-    pass(&mut desk, &limits(), &payment(&a, &owner, 9, FEE));
+    pass(&mut desk, &limits(), &second);
 }
 
 /// Two eras with the same rules, so that a transaction applies in both.

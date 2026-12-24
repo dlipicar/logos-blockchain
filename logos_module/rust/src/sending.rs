@@ -49,9 +49,9 @@ pub const MAX_SEND_HELD: u64 = 256 * 1024 * 1024;
 /// node try again; after each time the wait doubles. The node sends a
 /// transaction when it is handed in, and gives up when it finds no peer in half
 /// a minute. Only then does a repeat send anything: the network library refuses
-/// a message it sent before, with a warning in the log. Strangers cause those
-/// warnings, so the wait grows: nine for a transaction in the nine hours the
-/// node keeps it.
+/// a message while it remembers sending it, a day by default, with a warning in
+/// the log. Strangers cause those warnings, so the wait grows: nine for a
+/// transaction in the nine hours that the node keeps it by default.
 pub const HAND_ON_AGAIN: Duration = Duration::from_secs(60);
 
 pub type CheckedTx = SignedOps<Preverified, StandardMode>;
@@ -397,7 +397,8 @@ pub struct Passed {
 pub enum Verdict {
     /// Give it to the node, then [`Desk::keep`] it.
     Pass(Box<Passed>),
-    /// Held already, and handed on a while ago: give it to the node again.
+    /// Held already, and handed on a while ago: give it to the node again, then
+    /// [`Desk::handed_again`] or [`Desk::let_go`].
     Again(Box<(TxHash, CheckedTx)>),
     Answer(SendAnswer),
 }
@@ -563,28 +564,24 @@ impl Desk {
         log: &impl Fn(&str),
     ) -> Result<Verdict, Refusal> {
         let not_now = |why| Ok(Verdict::Answer(SendAnswer::Unavailable(why)));
-        let (Some(base), Some(after)) = (self.base.as_ref(), self.after.as_ref()) else {
+        // After `let_go` there is no tip, and `after` still has the one let go.
+        let (Some(_), Some(base), Some(after)) =
+            (self.tip, self.base.as_ref(), self.after.as_ref())
+        else {
             return not_now(NoJudgement::NotOnline);
         };
         if bytes.len() > limits.max_size as usize {
             return Err(Refusal::TooLarge);
         }
         let digest: [u8; 32] = Sha256::digest(bytes).into();
-        if let Some(h) = self.held.iter_mut().find(|h| h.bytes == digest) {
+        if let Some(h) = self.held.iter().find(|h| h.bytes == digest) {
             if now < h.again_at {
                 return Ok(Verdict::Answer(SendAnswer::Submitted(h.hash.0)));
             }
-            h.wait *= 2;
-            h.again_at = now + h.wait;
             return Ok(Verdict::Again(Box::new((h.hash, h.tx.clone()))));
         }
 
         let config = config_for_slot(eras, base.slot());
-        // No block has room for it. The node's list says so too, but only
-        // after the proofs.
-        if bytes.len() > config.max_transactions_size as usize {
-            return Err(Refusal::NotValid);
-        }
         let context = TxDecodeContext {
             era: config.tx_era,
             max_op_data_size: config.max_op_data_size,
@@ -608,6 +605,11 @@ impl Desk {
             .any(|op| !limits.kinds.contains(&kind_of(&op)))
         {
             return Err(Refusal::KindRefused);
+        }
+        // No block has room for it. The node's list says so too, but only
+        // after the proofs.
+        if bytes.len() > config.max_transactions_size as usize {
+            return Err(Refusal::NotValid);
         }
         // The same operations with other signatures or proofs: the chain takes
         // them once, so they are checked, and neither kept nor passed on.
@@ -695,6 +697,15 @@ impl Desk {
             wait: HAND_ON_AGAIN,
         });
         self.after = Some(after);
+    }
+
+    /// The node took it again: the next time is after twice as long. A try that
+    /// did not reach the node is not counted.
+    pub fn handed_again(&mut self, hash: &TxHash, now: Instant) {
+        if let Some(h) = self.held.iter_mut().find(|h| h.hash == *hash) {
+            h.wait *= 2;
+            h.again_at = now + h.wait;
+        }
     }
 
     /// Lets go of one that the node took once and now refuses. The ledger with
