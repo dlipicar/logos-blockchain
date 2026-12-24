@@ -8,7 +8,7 @@
 //! [`Desk`] holds the state for it and asks the node nothing; `node/public.rs`
 //! gives it the tip's ledger and does the sending.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ::logos_sdk::typed::BoundedText;
 use lb_binary_codec::canonical::{BinaryDecode as _, BinaryEncode as _};
@@ -17,7 +17,7 @@ use lb_core::{
     mantle::{
         SignedOps, TxHash, channel,
         ledger::{InputsError, verification_mode::StandardMode},
-        ops::{leader_claim::LeaderClaimError, sdp::SdpError, transfer::TransferError},
+        ops::{OpRef, leader_claim::LeaderClaimError, sdp::SdpError, transfer::TransferError},
         traits::{Hashable as _, MantleTx as _},
         transactions::{
             TxDecodeContext, VerificationError,
@@ -44,6 +44,10 @@ pub const MAX_SEND_WAITING: u16 = 4096;
 pub const MAX_PROOFS_PER_SECOND: u16 = 1000;
 /// [IMPL] the most bytes all waiting transactions together may take.
 pub const MAX_SEND_HELD: u64 = 256 * 1024 * 1024;
+/// [IMPL] how old the last handing on of a held transaction is before the same
+/// bytes make the node hand it on again. The node's list sends a transaction
+/// to the network when it is handed in, and not by itself later.
+pub const HAND_ON_AGAIN: Duration = Duration::from_secs(60);
 
 pub type CheckedTx = SignedOps<Preverified, StandardMode>;
 
@@ -165,6 +169,10 @@ impl Refusal {
 pub enum NoJudgement {
     NotOffered,
     NotOnline,
+    /// The chain's rules have just changed and no block has them yet: the
+    /// ledger judges by the rules of the tip's slot, the node's own list by
+    /// those of now.
+    ForkPending,
     QueueFull,
     Busy,
 }
@@ -174,6 +182,7 @@ impl NoJudgement {
         match self {
             Self::NotOffered => "not-offered",
             Self::NotOnline => "not-online",
+            Self::ForkPending => "fork-pending",
             Self::QueueFull => "queue-full",
             Self::Busy => "busy",
         }
@@ -183,6 +192,7 @@ impl NoJudgement {
         match self {
             Self::NotOffered => "this provider takes no transactions",
             Self::NotOnline => "the node is not in step with the network",
+            Self::ForkPending => "the chain's rules have just changed: wait for the next block",
             Self::QueueFull => "this provider holds as many transactions as it takes",
             Self::Busy => "the module is busy",
         }
@@ -365,6 +375,7 @@ struct Held {
     bytes: [u8; 32],
     hash: TxHash,
     tx: CheckedTx,
+    handed_on: Instant,
 }
 
 /// A transaction that passed, to be given to the node and then kept.
@@ -378,18 +389,43 @@ pub struct Passed {
 pub enum Verdict {
     /// Give it to the node, then [`Desk::keep`] it.
     Pass(Box<Passed>),
+    /// Held already, and handed on a while ago: give it to the node again.
+    Again(Box<(TxHash, CheckedTx)>),
     Answer(SendAnswer),
 }
 
-/// How many transactions a second may reach the proofs: a full second's worth
-/// at once, refilled as time passes.
+/// The proofs the library checks for one operation, each at a cost of its own.
+/// A leader's claim is checked twice, the first time by the static checks
+/// (`core/src/mantle/ops/leader_claim.rs`). The signatures of the other
+/// channel operations and a mining claim's work are cheap.
+const fn proofs_of(op: &OpRef<'_>) -> u32 {
+    match op {
+        OpRef::Transfer(_)
+        | OpRef::ChannelDeposit(_)
+        | OpRef::SDPDeclare(_)
+        | OpRef::SDPWithdraw(_)
+        | OpRef::SDPActive(_) => 1,
+        OpRef::LeaderClaim(_) => 2,
+        OpRef::ChannelConfig(_)
+        | OpRef::ChannelInscribe(_)
+        | OpRef::ChannelWithdraw(_)
+        | OpRef::ChannelTransfer(_)
+        | OpRef::ClaimPowReward(_) => 0,
+    }
+}
+
+/// How many proofs a second are checked: a full second's worth at once,
+/// refilled as time passes. The proofs of one transaction are checked together,
+/// so it may go over what is left; those after it wait until time has made up
+/// for that. So the operator's number holds over time, whatever a transaction
+/// holds.
 struct ProofBudget {
     left: f64,
     at: Option<Instant>,
 }
 
 impl ProofBudget {
-    fn take(&mut self, per_second: u16, now: Instant) -> bool {
+    fn take(&mut self, proofs: u32, per_second: u16, now: Instant) -> bool {
         let full = f64::from(per_second);
         self.left = match self.at {
             None => full,
@@ -402,7 +438,7 @@ impl ProofBudget {
         if self.left < 1.0 {
             return false;
         }
-        self.left -= 1.0;
+        self.left -= f64::from(proofs);
         true
     }
 }
@@ -446,7 +482,16 @@ impl Desk {
 
     /// Goes to a new tip. Everything held is applied again, in the order it
     /// came; what no longer fits, or no longer waits at the node, is dropped.
-    /// The proofs were checked when it came: they do not depend on the tip.
+    ///
+    /// The proofs are not checked again: what each is checked against follows
+    /// from the transaction, once it applies at the new tip. A note's id is a
+    /// hash over its key (transfer, channel-deposit, sdp-declare); a
+    /// declaration's id is a hash over its `zk_id` (sdp-active, sdp-withdraw,
+    /// whose nonce also names the epoch of the declaration); a leader's claim
+    /// carries all three of its inputs. The other channel kinds and pow-claim
+    /// have nothing here: their signatures and work are checked in the apply,
+    /// each time. Under other rules none of this is known, so the first tip of
+    /// another era drops everything held.
     pub fn move_to(
         &mut self,
         tip: HeaderId,
@@ -454,6 +499,10 @@ impl Desk {
         eras: &EraScheduledConfig,
         waits: impl Fn(&TxHash) -> bool,
     ) {
+        let era = |ledger: &LedgerState| eras.at_slot(ledger.slot()).era;
+        if self.base.as_ref().is_some_and(|b| era(b) != era(&base)) {
+            self.held.clear();
+        }
         let mut after = base.clone();
         self.held.retain(|h| {
             if !waits(&h.hash) {
@@ -507,8 +556,12 @@ impl Desk {
             return Err(Refusal::TooLarge);
         }
         let digest: [u8; 32] = Sha256::digest(bytes).into();
-        if let Some(h) = self.held.iter().find(|h| h.bytes == digest) {
-            return Ok(Verdict::Answer(SendAnswer::Submitted(h.hash.0)));
+        if let Some(h) = self.held.iter_mut().find(|h| h.bytes == digest) {
+            if now.saturating_duration_since(h.handed_on) < HAND_ON_AGAIN {
+                return Ok(Verdict::Answer(SendAnswer::Submitted(h.hash.0)));
+            }
+            h.handed_on = now;
+            return Ok(Verdict::Again(Box::new((h.hash, h.tx.clone()))));
         }
 
         let config = config_for_slot(eras, base.slot());
@@ -540,12 +593,26 @@ impl Desk {
             return not_now(NoJudgement::QueueFull);
         }
 
+        // One proof at least, so that a transaction without any counts too. The
+        // static checks verify a leader's claim, so with one it is taken here.
+        let proofs = tx
+            .op_refs_iter()
+            .map(|op| proofs_of(&op))
+            .sum::<u32>()
+            .max(1);
+        let claims = tx
+            .op_refs_iter()
+            .any(|op| matches!(op, OpRef::LeaderClaim(_)));
+        if claims && !self.budget.take(proofs, limits.proofs_per_second, now) {
+            return not_now(NoJudgement::Busy);
+        }
+
         let tx = tx.preverify().map_err(|e| {
             log(&format!("the static checks: {e}"));
             verification_refusal(&e)
         })?;
         let hash = tx.hash();
-        let (_, gas, _, proofs) = base
+        let (_, gas, _, batch) = base
             .clone()
             .try_apply_transaction::<_, HeaderId>(eras, &tx)
             .map_err(|e| {
@@ -574,10 +641,10 @@ impl Desk {
             Some(next)
         };
 
-        if !self.budget.take(limits.proofs_per_second, now) {
+        if !claims && !self.budget.take(proofs, limits.proofs_per_second, now) {
             return not_now(NoJudgement::Busy);
         }
-        proofs.verify().map_err(|e| {
+        batch.verify().map_err(|e| {
             log(&format!("the proofs: {e}"));
             Refusal::BadSignature
         })?;
@@ -593,14 +660,19 @@ impl Desk {
     }
 
     /// Keeps a transaction the node has taken.
-    pub fn keep(&mut self, passed: Passed) {
+    pub fn keep(&mut self, passed: Passed, now: Instant) {
         let Passed {
             hash,
             tx,
             bytes,
             after,
         } = passed;
-        self.held.push(Held { bytes, hash, tx });
+        self.held.push(Held {
+            bytes,
+            hash,
+            tx,
+            handed_on: now,
+        });
         self.after = Some(after);
     }
 }

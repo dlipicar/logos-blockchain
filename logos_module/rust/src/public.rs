@@ -24,9 +24,15 @@ use lb_key_management_system_keys::keys::ZkPublicKey;
 use crate::convert::ReadError;
 use crate::generated::blockchain_module_types::blockchain_public_read as r;
 
-/// [IMPL] the encoded blocks of one `chain_effects` answer, as `blocks` has it
-/// (`convert::BLOCKS_BUDGET`). One block is given whatever its size.
-pub const EFFECTS_BUDGET: usize = 8 * 1024 * 1024;
+/// [IMPL] the most one answer of `chain_effects` holds, but for the one block it
+/// always has. The module's loop encodes the answer, and the operator's calls
+/// wait for that loop: so half of what `blocks` gives the operator's own apps.
+pub const EFFECTS_BUDGET: usize = 4 * 1024 * 1024;
+/// The most a frame is sure to carry (TRANSPORT l.421).
+pub const FRAME: u64 = 16 * 1024 * 1024;
+/// A block's effects are at most this many times the bytes of its
+/// transactions. The unit tests hold it, for the kinds that grow most.
+pub const EFFECTS_GROWTH: u64 = 4;
 /// [IMPL] the most blocks one `chain_effects` answer looks at.
 pub const EFFECTS_BLOCKS: usize = 512;
 /// [IMPL] `raw_transaction`'s bound for one answer. The chain's own bound for
@@ -483,4 +489,11 @@ pub fn effects_of(d: EffectsData) -> r::ChainEffectsResponse_Ok {
         next_slot: d.next_slot,
         tip: r::Hash(d.tip),
     }
+}
+
+/// Whether the effects of an era's largest block fit an answer. No reader ever
+/// gets beyond a block that does not. A quarter of the frame is left for what
+/// the block itself did: its rewards and unlocks.
+pub const fn largest_block_fits(max_transactions_size: u64) -> bool {
+    max_transactions_size.saturating_mul(EFFECTS_GROWTH) <= FRAME / 4 * 3
 }

@@ -64,13 +64,14 @@ own repository unchanged (§3.1).
   how the module gives them.
   - The reads touch neither the wallet nor the keys, and none takes an address:
     an app reads what each block did to every note (`chain_effects`) and picks
-    out its own. An answer holds at most 512 blocks or 8 MiB, one block at
+    out its own. An answer holds at most 512 blocks or 4 MiB, one block at
     least, and `next_slot` says where to go on. Before it answers, the module
     checks that every block names the one before it and that the last one is
     the tip; if the chain moved meanwhile it reads again, once, and then
     answers `library-error`. It never leaves out a block.
   - They have two worker threads of their own and at most 32 calls waiting
-    (then `busy`), so strangers never hold up the operator's own calls.
+    (then `busy`), so strangers do not take the workers of the operator's own
+    calls. The module's one loop, which encodes every answer, is shared.
   - `chain_moved_event` comes once per block from when the node is online.
   - `send_transaction` checks a transaction as a block at the node's tip would,
     the cheap checks first and the proofs last, and beside the ones it handed
@@ -80,8 +81,15 @@ own repository unchanged (§3.1).
     transaction from before it.
   - **Nothing can be handed in until the operator says what**
     (`public_send` in the configuration): the kinds of operations, the bytes
-    and operations of one transaction, how many wait, and how many a second
-    may reach the proofs. None of the five has a default.
+    and operations of one transaction, how many wait, and how many proofs are
+    checked a second (a leader's claim counts as two, and before anything of it
+    is checked). None of the five has a default.
+  - The same bytes again are `submitted` without another check while they wait;
+    after a minute the node also hands them on again.
+  - From a chain upgrade to its first block the ledger still has the old rules
+    and the network the new ones. `transaction_terms` then gives the new ones,
+    and `send_transaction` answers "fork-pending". The first block of the new
+    rules drops what was held.
   - A refusal's `reason` is a fixed sentence for its code. The library's own
     words go to the log, at most one line a second.
 - **`deployment_info`** asks the library's `get_deployment_info` with the

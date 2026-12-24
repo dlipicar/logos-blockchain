@@ -660,6 +660,14 @@ pub fn start_lb_node(config_path: &str, deployment_path: Option<&str>) -> LibRes
         let run_config = resolve_run_config(config_path, deployment_path)?;
         let deployment = run_config.deployment.clone();
         let ledger_rules = public::ledger_rules(&run_config);
+        for era in ledger_rules.iter() {
+            if !crate::public::largest_block_fits(u64::from(era.parameters.max_transactions_size)) {
+                crate::module::log(&format!(
+                    "{:?}: chain_effects may have no room for the largest block",
+                    era.era
+                ));
+            }
+        }
         let runtime = Runtime::new().map_err(|e| {
             LibError::new(STATUS_RUNTIME_ERROR, format!("Failed to create Tokio runtime: {e}"))
         })?;

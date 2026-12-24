@@ -617,9 +617,10 @@ pub fn send_transaction(
         let eras = node.ledger_rules.as_ref();
         // Between a fork and its first block the tip still has the rules
         // before the fork, by which nothing new can be judged.
+        // `transaction_terms` gives the rules of now in that time.
         let now = node.current_tick().await?;
         if eras.at_slot(now.slot).era != eras.at_slot(info.slot).era {
-            return Ok(SendAnswer::Unavailable(NoJudgement::NotOnline));
+            return Ok(SendAnswer::Unavailable(NoJudgement::ForkPending));
         }
         if !desk.is_at(info.tip) {
             let Some(ledger) = chain
@@ -656,12 +657,19 @@ pub fn send_transaction(
         };
         match desk.check(limits, eras, bytes, Instant::now(), log) {
             Verdict::Answer(answer) => Ok(answer),
+            Verdict::Again(held) => {
+                let (hash, tx) = *held;
+                Ok(match hand_on(node, hash, tx).await? {
+                    Some(refusal) => SendAnswer::Refused(refusal),
+                    None => SendAnswer::Submitted(hash.0),
+                })
+            }
             Verdict::Pass(passed) => {
                 Ok(match hand_on(node, passed.hash, passed.tx.clone()).await? {
                     Some(refusal) => SendAnswer::Refused(refusal),
                     None => {
                         let hash = passed.hash.0;
-                        desk.keep(*passed);
+                        desk.keep(*passed, Instant::now());
                         SendAnswer::Submitted(hash)
                     }
                 })

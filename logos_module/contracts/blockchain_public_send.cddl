@@ -75,7 +75,7 @@ blockchain_public_send.send_terms_response = {
 ; holds one with the same `tx_hash`, the answer is `submitted` as well, since
 ; the chain takes the operations once.
 ;
-; `submitted` says the provider took the transaction and passed it on to the
+; `submitted` says the provider took the transaction and handed it on for the
 ; network, not that it is in a block: `chain_effects` of
 ; `blockchain_public_read` shows its `tx_hash` once it is. Handing in the same
 ; transaction again is safe: the chain takes it once, and while the provider
@@ -110,8 +110,10 @@ blockchain_public_send.send_terms_response = {
 ;
 ; Codes the `unavailable` arm adds here: "not-offered" (the provider takes no
 ; transactions: its operator has set no kinds or no limits), "not-online" (the
-; node is not in step with the network, so it cannot check a transaction) and
-; "queue-full" (the provider holds as many transactions as it takes).
+; node is not in step with the network, so it cannot check a transaction),
+; "fork-pending" (the chain's rules have just changed and no block has them
+; yet: the same bytes can be judged after the next block) and "queue-full" (the
+; provider holds as many transactions as it takes).
 
 blockchain_public_send.send_transaction_request = {
   transaction: bstr,

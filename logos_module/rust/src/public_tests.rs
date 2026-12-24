@@ -6,8 +6,9 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use lb_binary_codec::canonical::{BinaryDecode as _, BinaryEncode as _};
+use lb_core::proofs::leader_claim_proof::Groth16LeaderClaimProof;
 use lb_core::{
-    events::{Event, Events, HeaderEvent, TxEvent, TxEventPayload},
+    events::{DepositNote, Event, Events, HeaderEvent, TxEvent, TxEventPayload},
     header::HeaderId,
     mantle::{
         Note, NoteId, Op, OpProof, SignedOps, Utxo,
@@ -15,7 +16,13 @@ use lb_core::{
             Inputs, Outputs,
             verification_mode::{GenesisMode, StandardMode},
         },
-        ops::{NoOpProof, OpId as _, OpRef, pow::ClaimPowRewardOp, transfer::TransferOp},
+        ops::{
+            NoOpProof, OpId as _, OpRef,
+            channel::deposit::{DepositOp, Metadata},
+            leader_claim::LeaderClaimOp,
+            pow::ClaimPowRewardOp,
+            transfer::TransferOp,
+        },
         traits::{GenesisTx as _, Hashable as _, MantleTx as _},
         transactions::{OpProofs, Ops, TxDecodeContext, TxHash, TxList, states::Unverified},
     },
@@ -161,6 +168,7 @@ fn answer(desk: &mut Desk, limits: &SendLimits, bytes: &[u8]) -> SendAnswer {
     match check(desk, limits, bytes, Instant::now()) {
         Verdict::Answer(a) => a,
         Verdict::Pass(_) => panic!("the transaction passed"),
+        Verdict::Again(_) => panic!("the transaction is handed on again"),
     }
 }
 
@@ -168,8 +176,9 @@ fn pass(desk: &mut Desk, limits: &SendLimits, tx: &SignedTx) {
     match check(desk, limits, &tx.encode_to_vec(), Instant::now()) {
         Verdict::Pass(p) => {
             assert_eq!(p.hash, tx.hash());
-            desk.keep(*p);
+            desk.keep(*p, Instant::now());
         }
+        Verdict::Again(_) => panic!("the transaction is held"),
         Verdict::Answer(a) => panic!("the transaction did not pass: {a:?}"),
     }
 }
@@ -411,7 +420,7 @@ fn the_provider_holds_no_more_and_checks_no_faster_than_it_says() {
     let Verdict::Pass(p) = check(&mut desk, &l, &good, later) else {
         panic!("a second later there is room for a proof");
     };
-    desk.keep(*p);
+    desk.keep(*p, later);
 
     l.proofs_per_second = 100;
     l.max_waiting = 1;
@@ -420,6 +429,114 @@ fn the_provider_holds_no_more_and_checks_no_faster_than_it_says() {
         answer(&mut desk, &l, &next),
         SendAnswer::Unavailable(NoJudgement::QueueFull)
     );
+}
+
+/// The number is of proofs, not of transactions: a payment of two parts has
+/// two, so the next waits until time has made up for both.
+#[test]
+fn a_transaction_counts_for_each_of_its_proofs() {
+    let owner = key(7);
+    let (a, b, c) = (utxo(1, &owner), utxo(2, &owner), utxo(3, &owner));
+    let mut desk = desk_at(1, ledger(&[a, b, c]));
+    let mut l = limits();
+    l.proofs_per_second = 1;
+    let start = Instant::now();
+    let to = |v: u64| Note::new(v, key(8).to_public_key());
+    let two = payments(
+        fork_digest(),
+        &[
+            (&[a.id()], &[to(VALUE - FEE)]),
+            (&[b.id()], &[to(VALUE - FEE)]),
+        ],
+        &owner,
+    )
+    .encode_to_vec();
+    let Verdict::Pass(p) = check(&mut desk, &l, &two, start) else {
+        panic!("the first may go over the number");
+    };
+    desk.keep(*p, start);
+    let one = payment(&c, &owner, 8, FEE).encode_to_vec();
+    assert!(matches!(
+        check(&mut desk, &l, &one, start + Duration::from_millis(1500)),
+        Verdict::Answer(SendAnswer::Unavailable(NoJudgement::Busy))
+    ));
+    assert!(matches!(
+        check(&mut desk, &l, &one, start + Duration::from_millis(2100)),
+        Verdict::Pass(_)
+    ));
+}
+
+/// The library verifies a leader's claim among the static checks. So the
+/// number has to hold before those, or one call has the node check as many
+/// proofs as a transaction has operations.
+#[test]
+fn a_leaders_claim_counts_before_its_proof_is_checked() {
+    let owner = key(7);
+    let a = utxo(1, &owner);
+    let mut desk = desk_at(1, ledger(&[a]));
+    let mut l = limits();
+    l.kinds.push("leader-claim");
+    l.proofs_per_second = 1;
+    let (_, proof) = Groth16LeaderClaimProof::decode(&[0; 128], &()).expect("a proof's bytes");
+    let ops = Ops::new(
+        fork_digest(),
+        TxList::try_from(vec![Op::LeaderClaim(LeaderClaimOp {
+            rewards_root: Fr::from(1u64).into(),
+            voucher_nullifier: Fr::from(2u64).into(),
+            pk: owner.to_public_key(),
+        })])
+        .expect("operations"),
+    );
+    let claim: SignedTx = SignedOps::from_parts(
+        ops,
+        OpProofs::try_from(vec![OpProof::PoC(proof)]).expect("proofs"),
+    )
+    .expect("a transaction");
+    let claim = claim.encode_to_vec();
+    let start = Instant::now();
+    assert!(matches!(
+        check(&mut desk, &l, &claim, start),
+        Verdict::Answer(SendAnswer::Refused(Refusal::BadSignature))
+    ));
+    // It counted twice, as often as the library checks it.
+    let not_yet = start + Duration::from_millis(1500);
+    assert!(matches!(
+        check(&mut desk, &l, &claim, not_yet),
+        Verdict::Answer(SendAnswer::Unavailable(NoJudgement::Busy))
+    ));
+}
+
+/// The node's list sends a transaction to the network when it is handed in.
+/// So the same bytes after a while go to the node again, once in that time.
+#[test]
+fn the_same_bytes_are_handed_on_again_after_a_while() {
+    let owner = key(7);
+    let a = utxo(1, &owner);
+    let mut desk = desk_at(1, ledger(&[a]));
+    let tx = payment(&a, &owner, 8, FEE);
+    let bytes = tx.encode_to_vec();
+    let start = Instant::now();
+    let Verdict::Pass(p) = check(&mut desk, &limits(), &bytes, start) else {
+        panic!("it passes");
+    };
+    desk.keep(*p, start);
+    let submitted =
+        |v: &Verdict| matches!(v, Verdict::Answer(SendAnswer::Submitted(h)) if *h == tx.hash().0);
+    let later = start + sending::HAND_ON_AGAIN;
+    assert!(submitted(&check(
+        &mut desk,
+        &limits(),
+        &bytes,
+        later - Duration::from_millis(1)
+    )));
+    let Verdict::Again(again) = check(&mut desk, &limits(), &bytes, later) else {
+        panic!("after a while it is handed on again");
+    };
+    assert_eq!(
+        (again.0, again.1.encode_to_vec()),
+        (tx.hash(), bytes.clone())
+    );
+    assert!(submitted(&check(&mut desk, &limits(), &bytes, later)));
 }
 
 #[test]
@@ -678,18 +795,57 @@ fn full_block(
     )
     .expect("effects");
     let size = encoded_size(&block);
-    println!("{name}: {count} transactions in {room} bytes, an answer of {size} bytes");
-    assert!(size < public::EFFECTS_BUDGET, "{size}");
+    let growth = size as f64 / (count * tx.encode_to_vec().len()) as f64;
+    println!(
+        "{name}: {count} transactions in {room} bytes, an answer of {size} ({growth:.2} times)"
+    );
+    assert!(growth < public::EFFECTS_GROWTH as f64);
+    assert!(public::largest_block_fits(room as u64));
 }
 
-/// Two shapes grow most from the chain's encoding to an answer's: notes made,
-/// and mining claims, which carry no proof.
+/// What grows most from the chain's encoding to an answer's: a deposit, whose
+/// every input is told as spent and as made again; notes made; and mining
+/// claims, which carry no proof.
 #[test]
 fn a_full_blocks_effects_fit_an_answer() {
     let owner = key(7);
     let notes = vec![Note::new(u64::MAX / 256, owner.to_public_key()); 255];
     let tx = payments(fork_digest(), &[(&[utxo(1, &owner).id()], &notes)], &owner);
     full_block("payments", &tx, |_| None);
+
+    let inputs: Vec<NoteId> = (0..255).map(|i| utxo(i, &owner).id()).collect();
+    let deposit = Op::ChannelDeposit(DepositOp {
+        channel_id: [9; 32].into(),
+        inputs: Inputs::try_new(inputs.clone()).expect("inputs"),
+        metadata: Metadata::new_unchecked(Vec::new()),
+    });
+    let ops = Ops::new(
+        fork_digest(),
+        TxList::try_from(vec![deposit]).expect("operations"),
+    );
+    let sig = ZkKey::multi_sign(std::slice::from_ref(&owner), &ops.hash().to_fr()).expect("sign");
+    let proofs = OpProofs::try_from(vec![OpProof::ZkSig(sig)]).expect("proofs");
+    let tx: SignedTx = SignedOps::from_parts(ops, proofs).expect("a transaction");
+    full_block("deposits", &tx, |op| {
+        let OpRef::ChannelDeposit(deposit) = op else {
+            return None;
+        };
+        let notes: Vec<DepositNote> = inputs
+            .iter()
+            .map(|id| DepositNote {
+                note_id: *id,
+                value: u64::MAX / 256,
+                pk: owner.to_public_key(),
+            })
+            .collect();
+        let event = TxEventPayload::Deposit {
+            channel_id: [9; 32].into(),
+            amount: u64::MAX / 2,
+            metadata: Metadata::new_unchecked(Vec::new()),
+            notes: notes.try_into().expect("255 notes"),
+        };
+        Some((deposit.op_id(), event))
+    });
 
     let claims: Vec<Op> = (0..255)
         .map(|i| {

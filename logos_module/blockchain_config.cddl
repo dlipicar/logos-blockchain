@@ -127,6 +127,8 @@ blockchain_config.public_send = {
   ; How many wait for a block at once, 1 to 4096. `max_size` times this is at
   ; most 268435456 bytes.
   max_waiting: uint16,
-  ; How many transactions a second may reach the proofs, 1 to 1000.
+  ; How many proofs of such transactions the node checks a second, 1 to 1000.
+  ; An operation has one at most; a leader's claim counts as two. One
+  ; transaction may go over the number, and those after it wait for that.
   proofs_per_second: uint16,
 }
