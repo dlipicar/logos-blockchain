@@ -20,6 +20,8 @@ pub mod libenv;
 pub mod module;
 pub mod node;
 pub mod participation;
+pub mod public;
+pub mod sending;
 pub mod spends;
 #[allow(unsafe_code)]
 pub mod sys;
@@ -27,3 +29,5 @@ pub mod userconfig;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod public_tests;

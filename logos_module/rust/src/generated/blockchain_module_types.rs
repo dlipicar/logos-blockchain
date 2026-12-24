@@ -8,11 +8,11 @@ pub static CONTEXT: ::logos_sdk::schema::Context = ::logos_sdk::schema::Context 
 
 /// The primary contract's schema root (COMMITMENT §9.1).
 #[rustfmt::skip]
-pub const PRIMARY_ROOT: [u8; 32] = [0xfb, 0x77, 0x6f, 0xef, 0x9a, 0x6b, 0x27, 0xcf, 0x6e, 0xcc, 0x64, 0x6d, 0xbf, 0x7a, 0xf8, 0x2d, 0xd2, 0x43, 0x32, 0x19, 0x08, 0xba, 0xc4, 0x39, 0x4c, 0x3a, 0x92, 0xad, 0xc5, 0xbe, 0x6f, 0xc2];
+pub const PRIMARY_ROOT: [u8; 32] = [0x62, 0xb5, 0x2e, 0x95, 0x16, 0xae, 0x74, 0xb3, 0x80, 0x89, 0x32, 0xc1, 0x12, 0x81, 0xe3, 0x42, 0x05, 0x9d, 0x0b, 0x44, 0xf9, 0xbd, 0xf4, 0x47, 0x08, 0x39, 0x0b, 0x45, 0xa7, 0xd1, 0x93, 0x9e];
 
 /// The module blockchain_module's exported symbols, by kind, in order (INTERFACE §2.4, §2.6).
 #[rustfmt::skip]
-pub const EXPORTS: &[(&str, &str)] = &[("name", "logos_blockchain_module_MODULE_name"), ("init", "logos_blockchain_module_MODULE_init"), ("destroy", "logos_blockchain_module_MODULE_destroy"), ("call_surface", "logos_blockchain_module_MODULE_call_surface"), ("free", "logos_blockchain_module_MODULE_free"), ("dispatch", "logos_blockchain_module_MODULE_dispatch"), ("call", "logos_blockchain_module_CALL_blockchain_Add_placed_key"), ("call", "logos_blockchain_module_CALL_blockchain_Balance"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_info"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_join_as_core_node"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_requirements"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_rewards"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_status"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_withdraw"), ("call", "logos_blockchain_module_CALL_blockchain_Block"), ("call", "logos_blockchain_module_CALL_blockchain_Block_events"), ("call", "logos_blockchain_module_CALL_blockchain_Blocks"), ("call", "logos_blockchain_module_CALL_blockchain_Channel_deposit"), ("call", "logos_blockchain_module_CALL_blockchain_Channel_deposit_with_notes"), ("call", "logos_blockchain_module_CALL_blockchain_Channel_state"), ("call", "logos_blockchain_module_CALL_blockchain_Claimable_vouchers"), ("call", "logos_blockchain_module_CALL_blockchain_Cryptarchia_info"), ("call", "logos_blockchain_module_CALL_blockchain_Deployment_info"), ("call", "logos_blockchain_module_CALL_blockchain_Fork_digest"), ("call", "logos_blockchain_module_CALL_blockchain_Generate_key"), ("call", "logos_blockchain_module_CALL_blockchain_Known_addresses"), ("call", "logos_blockchain_module_CALL_blockchain_Leader_aged_notes"), ("call", "logos_blockchain_module_CALL_blockchain_Leader_claim"), ("call", "logos_blockchain_module_CALL_blockchain_Network_info"), ("call", "logos_blockchain_module_CALL_blockchain_Node_info"), ("call", "logos_blockchain_module_CALL_blockchain_Open_metrics"), ("call", "logos_blockchain_module_CALL_blockchain_Participation_data"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_claim"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_claimable_rewards"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_start_mining"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_status"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_stop_mining"), ("call", "logos_blockchain_module_CALL_blockchain_Spend_status"), ("call", "logos_blockchain_module_CALL_blockchain_Submit_signed_transaction"), ("call", "logos_blockchain_module_CALL_blockchain_Time_info"), ("call", "logos_blockchain_module_CALL_blockchain_Transaction"), ("call", "logos_blockchain_module_CALL_blockchain_Transfer_funds"), ("call", "logos_blockchain_module_CALL_blockchain_Wallet_fund_tx"), ("call", "logos_blockchain_module_CALL_blockchain_Wallet_notes"), ("call", "logos_blockchain_module_CALL_lcn_NS_metrics_source_Collect_metrics"), ("call", "logos_blockchain_module_CALL_lcn_NS_metrics_source_Collect_open_metrics_text")];
+pub const EXPORTS: &[(&str, &str)] = &[("name", "logos_blockchain_module_MODULE_name"), ("init", "logos_blockchain_module_MODULE_init"), ("destroy", "logos_blockchain_module_MODULE_destroy"), ("call_surface", "logos_blockchain_module_MODULE_call_surface"), ("free", "logos_blockchain_module_MODULE_free"), ("dispatch", "logos_blockchain_module_MODULE_dispatch"), ("call", "logos_blockchain_module_CALL_blockchain_Add_placed_key"), ("call", "logos_blockchain_module_CALL_blockchain_Balance"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_info"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_join_as_core_node"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_requirements"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_rewards"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_status"), ("call", "logos_blockchain_module_CALL_blockchain_Blend_withdraw"), ("call", "logos_blockchain_module_CALL_blockchain_Block"), ("call", "logos_blockchain_module_CALL_blockchain_Block_events"), ("call", "logos_blockchain_module_CALL_blockchain_Blocks"), ("call", "logos_blockchain_module_CALL_blockchain_Channel_deposit"), ("call", "logos_blockchain_module_CALL_blockchain_Channel_deposit_with_notes"), ("call", "logos_blockchain_module_CALL_blockchain_Channel_state"), ("call", "logos_blockchain_module_CALL_blockchain_Claimable_vouchers"), ("call", "logos_blockchain_module_CALL_blockchain_Cryptarchia_info"), ("call", "logos_blockchain_module_CALL_blockchain_Deployment_info"), ("call", "logos_blockchain_module_CALL_blockchain_Fork_digest"), ("call", "logos_blockchain_module_CALL_blockchain_Generate_key"), ("call", "logos_blockchain_module_CALL_blockchain_Known_addresses"), ("call", "logos_blockchain_module_CALL_blockchain_Leader_aged_notes"), ("call", "logos_blockchain_module_CALL_blockchain_Leader_claim"), ("call", "logos_blockchain_module_CALL_blockchain_Network_info"), ("call", "logos_blockchain_module_CALL_blockchain_Node_info"), ("call", "logos_blockchain_module_CALL_blockchain_Open_metrics"), ("call", "logos_blockchain_module_CALL_blockchain_Participation_data"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_claim"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_claimable_rewards"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_start_mining"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_status"), ("call", "logos_blockchain_module_CALL_blockchain_Pow_stop_mining"), ("call", "logos_blockchain_module_CALL_blockchain_Spend_status"), ("call", "logos_blockchain_module_CALL_blockchain_Submit_signed_transaction"), ("call", "logos_blockchain_module_CALL_blockchain_Time_info"), ("call", "logos_blockchain_module_CALL_blockchain_Transaction"), ("call", "logos_blockchain_module_CALL_blockchain_Transfer_funds"), ("call", "logos_blockchain_module_CALL_blockchain_Wallet_fund_tx"), ("call", "logos_blockchain_module_CALL_blockchain_Wallet_notes"), ("call", "logos_blockchain_module_CALL_lcn_NS_metrics_source_Collect_metrics"), ("call", "logos_blockchain_module_CALL_lcn_NS_metrics_source_Collect_open_metrics_text"), ("call", "logos_blockchain_module_CALL_blockchain_public_send_Send_terms"), ("call", "logos_blockchain_module_CALL_blockchain_public_send_Send_transaction"), ("call", "logos_blockchain_module_CALL_blockchain_public_read_Chain_effects"), ("call", "logos_blockchain_module_CALL_blockchain_public_read_Channel_view"), ("call", "logos_blockchain_module_CALL_blockchain_public_read_Raw_transaction"), ("call", "logos_blockchain_module_CALL_blockchain_public_read_Transaction_terms")];
 
 #[rustfmt::skip]
 pub mod blockchain {
@@ -3161,6 +3161,570 @@ static N__703: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema:
 static F__704: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "kind", optional: false, node: &N__703 }, sdk__::schema::Field { name: "signature", optional: false, node: &S__Groth16Proof }];
 }
 #[rustfmt::skip]
+pub mod blockchain_public_read {
+use ::logos_sdk as sdk__;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlockEffects {
+    pub block: ::std::vec::Vec<OperationEffects>,
+    pub header_id: Hash,
+    pub parent_id: Hash,
+    pub slot: u64,
+    pub transactions: ::std::vec::Vec<TransactionEffects>,
+}
+impl sdk__::typed::Encode for BlockEffects { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 5usize); sdk__::cbor::write_text(s__, "slot"); sdk__::cbor::write_uint(s__, *(&self.slot)); sdk__::cbor::write_text(s__, "block"); { let l1__ = &self.block; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "header_id"); sdk__::typed::Encode::encode(&self.header_id, s__); sdk__::cbor::write_text(s__, "parent_id"); sdk__::typed::Encode::encode(&self.parent_id, s__); sdk__::cbor::write_text(s__, "transactions"); { let l1__ = &self.transactions; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } }  } }
+impl sdk__::typed::FromValid for BlockEffects { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { block: { let xs1__ = (v__.get("block")?).as_array()?; let mut o1__: ::std::vec::Vec<OperationEffects> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<OperationEffects as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, header_id: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("header_id")?)?, parent_id: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("parent_id")?)?, slot: (v__.get("slot")?).as_u64()?, transactions: { let xs1__ = (v__.get("transactions")?).as_array()?; let mut o1__: ::std::vec::Vec<TransactionEffects> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<TransactionEffects as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, }) } }
+impl sdk__::wipe::Wipe for BlockEffects { fn wipe(&mut self) { { let l1__ = &mut self.block; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.header_id); sdk__::wipe::Wipe::wipe(&mut self.parent_id); sdk__::wipe::Wipe::wipe(&mut self.slot); { let l1__ = &mut self.transactions; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } } }
+impl sdk__::typed::Typed for BlockEffects { fn schema() -> &'static sdk__::schema::Node { &S__BlockEffects } }
+pub static S__BlockEffects: sdk__::schema::Node = sdk__::schema::Node::Map(&F__3);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChainEffectsRequest {
+    pub from_slot: u64,
+    pub tip: ::core::option::Option<Hash>,
+}
+impl sdk__::typed::Encode for ChainEffectsRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize + usize::from(self.tip.is_some())); if let ::core::option::Option::Some(x1__) = &self.tip { sdk__::cbor::write_text(s__, "tip"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "from_slot"); sdk__::cbor::write_uint(s__, *(&self.from_slot));  } }
+impl sdk__::typed::FromValid for ChainEffectsRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { from_slot: (v__.get("from_slot")?).as_u64()?, tip: match v__.get("tip") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Hash as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
+impl sdk__::wipe::Wipe for ChainEffectsRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.from_slot); if let ::core::option::Option::Some(x1__) = &mut self.tip { sdk__::wipe::Wipe::wipe(x1__); } self.tip = ::core::option::Option::None; } }
+impl sdk__::typed::Typed for ChainEffectsRequest { fn schema() -> &'static sdk__::schema::Node { &S__ChainEffectsRequest } }
+pub static S__ChainEffectsRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__4);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChainEffectsResponse {
+    NotFound(ChainEffectsResponse_NotFound),
+    Unavailable(ChainEffectsResponse_Unavailable),
+    Ok(ChainEffectsResponse_Ok),
+}
+impl sdk__::typed::Encode for ChainEffectsResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::NotFound(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Unavailable(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Ok(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for ChainEffectsResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__ChainEffectsResponse, v__)? { 0 => ::core::option::Option::Some(Self::NotFound(<ChainEffectsResponse_NotFound as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Unavailable(<ChainEffectsResponse_Unavailable as sdk__::typed::FromValid>::from_valid(v__)?)), 2 => ::core::option::Option::Some(Self::Ok(<ChainEffectsResponse_Ok as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for ChainEffectsResponse { fn wipe(&mut self) { match self { Self::NotFound(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Unavailable(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Ok(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for ChainEffectsResponse { fn schema() -> &'static sdk__::schema::Node { &S__ChainEffectsResponse } }
+pub static S__ChainEffectsResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__5, &P__12);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChainEffectsResponse_NotFound {
+}
+impl sdk__::typed::Encode for ChainEffectsResponse_NotFound { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "not-found");  } }
+impl sdk__::typed::FromValid for ChainEffectsResponse_NotFound { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
+impl sdk__::wipe::Wipe for ChainEffectsResponse_NotFound { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for ChainEffectsResponse_NotFound { fn schema() -> &'static sdk__::schema::Node { &S__ChainEffectsResponse_NotFound } }
+static S__ChainEffectsResponse_NotFound: sdk__::schema::Node = sdk__::schema::Node::Map(&F__14);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChainEffectsResponse_Unavailable {
+    pub code: Code,
+    pub reason: Reason,
+}
+impl sdk__::typed::Encode for ChainEffectsResponse_Unavailable { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "code"); sdk__::typed::Encode::encode(&self.code, s__); sdk__::cbor::write_text(s__, "reason"); sdk__::typed::Encode::encode(&self.reason, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "unavailable");  } }
+impl sdk__::typed::FromValid for ChainEffectsResponse_Unavailable { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <Code as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, reason: <Reason as sdk__::typed::FromValid>::from_valid(v__.get("reason")?)?, }) } }
+impl sdk__::wipe::Wipe for ChainEffectsResponse_Unavailable { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); sdk__::wipe::Wipe::wipe(&mut self.reason); } }
+impl sdk__::typed::Typed for ChainEffectsResponse_Unavailable { fn schema() -> &'static sdk__::schema::Node { &S__ChainEffectsResponse_Unavailable } }
+static S__ChainEffectsResponse_Unavailable: sdk__::schema::Node = sdk__::schema::Node::Map(&F__16);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChainEffectsResponse_Ok {
+    pub blocks: ::std::vec::Vec<BlockEffects>,
+    pub lib: Hash,
+    pub lib_slot: u64,
+    pub next_slot: ::core::option::Option<u64>,
+    pub tip: Hash,
+}
+impl sdk__::typed::Encode for ChainEffectsResponse_Ok { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 5usize + usize::from(self.next_slot.is_some())); sdk__::cbor::write_text(s__, "lib"); sdk__::typed::Encode::encode(&self.lib, s__); sdk__::cbor::write_text(s__, "tip"); sdk__::typed::Encode::encode(&self.tip, s__); sdk__::cbor::write_text(s__, "blocks"); { let l1__ = &self.blocks; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "ok"); sdk__::cbor::write_text(s__, "lib_slot"); sdk__::cbor::write_uint(s__, *(&self.lib_slot)); if let ::core::option::Option::Some(x1__) = &self.next_slot { sdk__::cbor::write_text(s__, "next_slot"); sdk__::cbor::write_uint(s__, *(x1__)); }  } }
+impl sdk__::typed::FromValid for ChainEffectsResponse_Ok { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { blocks: { let xs1__ = (v__.get("blocks")?).as_array()?; let mut o1__: ::std::vec::Vec<BlockEffects> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<BlockEffects as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, lib: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("lib")?)?, lib_slot: (v__.get("lib_slot")?).as_u64()?, next_slot: match v__.get("next_slot") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some((x1__).as_u64()?), ::core::option::Option::None => ::core::option::Option::None }, tip: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tip")?)?, }) } }
+impl sdk__::wipe::Wipe for ChainEffectsResponse_Ok { fn wipe(&mut self) { { let l1__ = &mut self.blocks; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.lib); sdk__::wipe::Wipe::wipe(&mut self.lib_slot); if let ::core::option::Option::Some(x1__) = &mut self.next_slot { sdk__::wipe::Wipe::wipe(x1__); } self.next_slot = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.tip); } }
+impl sdk__::typed::Typed for ChainEffectsResponse_Ok { fn schema() -> &'static sdk__::schema::Node { &S__ChainEffectsResponse_Ok } }
+static S__ChainEffectsResponse_Ok: sdk__::schema::Node = sdk__::schema::Node::Map(&F__19);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChainMovedEvent {
+    pub lib: Hash,
+    pub lib_slot: u64,
+    pub tip: Hash,
+    pub tip_slot: u64,
+}
+impl sdk__::typed::Encode for ChainMovedEvent { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize); sdk__::cbor::write_text(s__, "lib"); sdk__::typed::Encode::encode(&self.lib, s__); sdk__::cbor::write_text(s__, "tip"); sdk__::typed::Encode::encode(&self.tip, s__); sdk__::cbor::write_text(s__, "lib_slot"); sdk__::cbor::write_uint(s__, *(&self.lib_slot)); sdk__::cbor::write_text(s__, "tip_slot"); sdk__::cbor::write_uint(s__, *(&self.tip_slot));  } }
+impl sdk__::typed::FromValid for ChainMovedEvent { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { lib: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("lib")?)?, lib_slot: (v__.get("lib_slot")?).as_u64()?, tip: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tip")?)?, tip_slot: (v__.get("tip_slot")?).as_u64()?, }) } }
+impl sdk__::wipe::Wipe for ChainMovedEvent { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.lib); sdk__::wipe::Wipe::wipe(&mut self.lib_slot); sdk__::wipe::Wipe::wipe(&mut self.tip); sdk__::wipe::Wipe::wipe(&mut self.tip_slot); } }
+impl sdk__::typed::Typed for ChainMovedEvent { fn schema() -> &'static sdk__::schema::Node { &S__ChainMovedEvent } }
+impl sdk__::provider::Event for ChainMovedEvent { const EVENT_ID: &'static ::core::ffi::CStr = c"blockchain_public_read.chain_moved_event"; }
+pub static S__ChainMovedEvent: sdk__::schema::Node = sdk__::schema::Node::Map(&F__20);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChannelViewRequest {
+    pub channel_id: Hash,
+}
+impl sdk__::typed::Encode for ChannelViewRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "channel_id"); sdk__::typed::Encode::encode(&self.channel_id, s__);  } }
+impl sdk__::typed::FromValid for ChannelViewRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { channel_id: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("channel_id")?)?, }) } }
+impl sdk__::wipe::Wipe for ChannelViewRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.channel_id); } }
+impl sdk__::typed::Typed for ChannelViewRequest { fn schema() -> &'static sdk__::schema::Node { &S__ChannelViewRequest } }
+pub static S__ChannelViewRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__21);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChannelViewResponse {
+    NotFound(ChannelViewResponse_NotFound),
+    Unavailable(ChannelViewResponse_Unavailable),
+    Ok(ChannelViewResponse_Ok),
+}
+impl sdk__::typed::Encode for ChannelViewResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::NotFound(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Unavailable(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Ok(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for ChannelViewResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__ChannelViewResponse, v__)? { 0 => ::core::option::Option::Some(Self::NotFound(<ChannelViewResponse_NotFound as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Unavailable(<ChannelViewResponse_Unavailable as sdk__::typed::FromValid>::from_valid(v__)?)), 2 => ::core::option::Option::Some(Self::Ok(<ChannelViewResponse_Ok as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for ChannelViewResponse { fn wipe(&mut self) { match self { Self::NotFound(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Unavailable(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Ok(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for ChannelViewResponse { fn schema() -> &'static sdk__::schema::Node { &S__ChannelViewResponse } }
+pub static S__ChannelViewResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__22, &P__29);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChannelViewResponse_NotFound {
+}
+impl sdk__::typed::Encode for ChannelViewResponse_NotFound { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "not-found");  } }
+impl sdk__::typed::FromValid for ChannelViewResponse_NotFound { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
+impl sdk__::wipe::Wipe for ChannelViewResponse_NotFound { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for ChannelViewResponse_NotFound { fn schema() -> &'static sdk__::schema::Node { &S__ChannelViewResponse_NotFound } }
+static S__ChannelViewResponse_NotFound: sdk__::schema::Node = sdk__::schema::Node::Map(&F__31);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChannelViewResponse_Unavailable {
+    pub code: Code,
+    pub reason: Reason,
+}
+impl sdk__::typed::Encode for ChannelViewResponse_Unavailable { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "code"); sdk__::typed::Encode::encode(&self.code, s__); sdk__::cbor::write_text(s__, "reason"); sdk__::typed::Encode::encode(&self.reason, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "unavailable");  } }
+impl sdk__::typed::FromValid for ChannelViewResponse_Unavailable { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <Code as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, reason: <Reason as sdk__::typed::FromValid>::from_valid(v__.get("reason")?)?, }) } }
+impl sdk__::wipe::Wipe for ChannelViewResponse_Unavailable { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); sdk__::wipe::Wipe::wipe(&mut self.reason); } }
+impl sdk__::typed::Typed for ChannelViewResponse_Unavailable { fn schema() -> &'static sdk__::schema::Node { &S__ChannelViewResponse_Unavailable } }
+static S__ChannelViewResponse_Unavailable: sdk__::schema::Node = sdk__::schema::Node::Map(&F__33);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChannelViewResponse_Ok {
+    pub accredited_keys: ::std::vec::Vec<PublicKey>,
+    pub config_tip_hash: Hash,
+    pub configuration_threshold: u16,
+    pub posting_timeframe: u32,
+    pub posting_timeout: u32,
+    pub tip: Hash,
+    pub tip_message: Hash,
+    pub tip_sequencer: u16,
+    pub tip_sequencer_starting_slot: u64,
+    pub tip_slot: u64,
+    pub transfer_threshold: u16,
+}
+impl sdk__::typed::Encode for ChannelViewResponse_Ok { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 12usize); sdk__::cbor::write_text(s__, "tip"); sdk__::typed::Encode::encode(&self.tip, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "ok"); sdk__::cbor::write_text(s__, "tip_slot"); sdk__::cbor::write_uint(s__, *(&self.tip_slot)); sdk__::cbor::write_text(s__, "tip_message"); sdk__::typed::Encode::encode(&self.tip_message, s__); sdk__::cbor::write_text(s__, "tip_sequencer"); sdk__::cbor::write_uint(s__, u64::from(*(&self.tip_sequencer))); sdk__::cbor::write_text(s__, "accredited_keys"); { let l1__ = &self.accredited_keys; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "config_tip_hash"); sdk__::typed::Encode::encode(&self.config_tip_hash, s__); sdk__::cbor::write_text(s__, "posting_timeout"); sdk__::cbor::write_uint(s__, u64::from(*(&self.posting_timeout))); sdk__::cbor::write_text(s__, "posting_timeframe"); sdk__::cbor::write_uint(s__, u64::from(*(&self.posting_timeframe))); sdk__::cbor::write_text(s__, "transfer_threshold"); sdk__::cbor::write_uint(s__, u64::from(*(&self.transfer_threshold))); sdk__::cbor::write_text(s__, "configuration_threshold"); sdk__::cbor::write_uint(s__, u64::from(*(&self.configuration_threshold))); sdk__::cbor::write_text(s__, "tip_sequencer_starting_slot"); sdk__::cbor::write_uint(s__, *(&self.tip_sequencer_starting_slot));  } }
+impl sdk__::typed::FromValid for ChannelViewResponse_Ok { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { accredited_keys: { let xs1__ = (v__.get("accredited_keys")?).as_array()?; let mut o1__: ::std::vec::Vec<PublicKey> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<PublicKey as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, config_tip_hash: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("config_tip_hash")?)?, configuration_threshold: <u16>::try_from((v__.get("configuration_threshold")?).as_u64()?).ok()?, posting_timeframe: <u32>::try_from((v__.get("posting_timeframe")?).as_u64()?).ok()?, posting_timeout: <u32>::try_from((v__.get("posting_timeout")?).as_u64()?).ok()?, tip: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tip")?)?, tip_message: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tip_message")?)?, tip_sequencer: <u16>::try_from((v__.get("tip_sequencer")?).as_u64()?).ok()?, tip_sequencer_starting_slot: (v__.get("tip_sequencer_starting_slot")?).as_u64()?, tip_slot: (v__.get("tip_slot")?).as_u64()?, transfer_threshold: <u16>::try_from((v__.get("transfer_threshold")?).as_u64()?).ok()?, }) } }
+impl sdk__::wipe::Wipe for ChannelViewResponse_Ok { fn wipe(&mut self) { { let l1__ = &mut self.accredited_keys; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.config_tip_hash); sdk__::wipe::Wipe::wipe(&mut self.configuration_threshold); sdk__::wipe::Wipe::wipe(&mut self.posting_timeframe); sdk__::wipe::Wipe::wipe(&mut self.posting_timeout); sdk__::wipe::Wipe::wipe(&mut self.tip); sdk__::wipe::Wipe::wipe(&mut self.tip_message); sdk__::wipe::Wipe::wipe(&mut self.tip_sequencer); sdk__::wipe::Wipe::wipe(&mut self.tip_sequencer_starting_slot); sdk__::wipe::Wipe::wipe(&mut self.tip_slot); sdk__::wipe::Wipe::wipe(&mut self.transfer_threshold); } }
+impl sdk__::typed::Typed for ChannelViewResponse_Ok { fn schema() -> &'static sdk__::schema::Node { &S__ChannelViewResponse_Ok } }
+static S__ChannelViewResponse_Ok: sdk__::schema::Node = sdk__::schema::Node::Map(&F__36);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Code(pub sdk__::typed::BoundedText<1, 64>);
+impl sdk__::typed::Encode for Code { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for Code { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 64>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Code { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Code { fn schema() -> &'static sdk__::schema::Node { &S__Code } }
+pub static S__Code: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 64 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hash(pub [u8; 32]);
+impl sdk__::typed::Encode for Hash { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_bytes(s__, &self.0); } }
+impl sdk__::typed::FromValid for Hash { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<[u8; 32]>::try_from((v__).as_bytes()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Hash { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Hash { fn schema() -> &'static sdk__::schema::Node { &S__Hash } }
+pub static S__Hash: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kind(pub sdk__::typed::BoundedText<1, 64>);
+impl sdk__::typed::Encode for Kind { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for Kind { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 64>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Kind { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Kind { fn schema() -> &'static sdk__::schema::Node { &S__Kind } }
+pub static S__Kind: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 64 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MadeNote {
+    pub output_index: u64,
+    pub public_key: PublicKey,
+    pub value: u64,
+}
+impl sdk__::typed::Encode for MadeNote { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "value"); sdk__::cbor::write_uint(s__, *(&self.value)); sdk__::cbor::write_text(s__, "public_key"); sdk__::typed::Encode::encode(&self.public_key, s__); sdk__::cbor::write_text(s__, "output_index"); sdk__::cbor::write_uint(s__, *(&self.output_index));  } }
+impl sdk__::typed::FromValid for MadeNote { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { output_index: (v__.get("output_index")?).as_u64()?, public_key: <PublicKey as sdk__::typed::FromValid>::from_valid(v__.get("public_key")?)?, value: (v__.get("value")?).as_u64()?, }) } }
+impl sdk__::wipe::Wipe for MadeNote { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.output_index); sdk__::wipe::Wipe::wipe(&mut self.public_key); sdk__::wipe::Wipe::wipe(&mut self.value); } }
+impl sdk__::typed::Typed for MadeNote { fn schema() -> &'static sdk__::schema::Node { &S__MadeNote } }
+pub static S__MadeNote: sdk__::schema::Node = sdk__::schema::Node::Map(&F__37);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteId(pub [u8; 32]);
+impl sdk__::typed::Encode for NoteId { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_bytes(s__, &self.0); } }
+impl sdk__::typed::FromValid for NoteId { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<[u8; 32]>::try_from((v__).as_bytes()?).ok()?)) } }
+impl sdk__::wipe::Wipe for NoteId { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for NoteId { fn schema() -> &'static sdk__::schema::Node { &S__NoteId } }
+pub static S__NoteId: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OperationEffects {
+    pub channel_id: ::core::option::Option<Hash>,
+    pub freed: ::std::vec::Vec<NoteId>,
+    pub kind: Kind,
+    pub locked: ::std::vec::Vec<NoteId>,
+    pub made: ::std::vec::Vec<MadeNote>,
+    pub op_id: ::core::option::Option<Hash>,
+    pub spent: ::std::vec::Vec<NoteId>,
+}
+impl sdk__::typed::Encode for OperationEffects { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 5usize + usize::from(self.channel_id.is_some()) + usize::from(self.op_id.is_some())); sdk__::cbor::write_text(s__, "kind"); sdk__::typed::Encode::encode(&self.kind, s__); sdk__::cbor::write_text(s__, "made"); { let l1__ = &self.made; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "freed"); { let l1__ = &self.freed; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } if let ::core::option::Option::Some(x1__) = &self.op_id { sdk__::cbor::write_text(s__, "op_id"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "spent"); { let l1__ = &self.spent; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "locked"); { let l1__ = &self.locked; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } if let ::core::option::Option::Some(x1__) = &self.channel_id { sdk__::cbor::write_text(s__, "channel_id"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for OperationEffects { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { channel_id: match v__.get("channel_id") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Hash as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, freed: { let xs1__ = (v__.get("freed")?).as_array()?; let mut o1__: ::std::vec::Vec<NoteId> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<NoteId as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, kind: <Kind as sdk__::typed::FromValid>::from_valid(v__.get("kind")?)?, locked: { let xs1__ = (v__.get("locked")?).as_array()?; let mut o1__: ::std::vec::Vec<NoteId> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<NoteId as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, made: { let xs1__ = (v__.get("made")?).as_array()?; let mut o1__: ::std::vec::Vec<MadeNote> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<MadeNote as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, op_id: match v__.get("op_id") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Hash as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, spent: { let xs1__ = (v__.get("spent")?).as_array()?; let mut o1__: ::std::vec::Vec<NoteId> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<NoteId as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, }) } }
+impl sdk__::wipe::Wipe for OperationEffects { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.channel_id { sdk__::wipe::Wipe::wipe(x1__); } self.channel_id = ::core::option::Option::None; { let l1__ = &mut self.freed; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.kind); { let l1__ = &mut self.locked; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } { let l1__ = &mut self.made; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } if let ::core::option::Option::Some(x1__) = &mut self.op_id { sdk__::wipe::Wipe::wipe(x1__); } self.op_id = ::core::option::Option::None; { let l1__ = &mut self.spent; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } } }
+impl sdk__::typed::Typed for OperationEffects { fn schema() -> &'static sdk__::schema::Node { &S__OperationEffects } }
+pub static S__OperationEffects: sdk__::schema::Node = sdk__::schema::Node::Map(&F__42);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OperationGas {
+    pub gas: u64,
+    pub kind: Kind,
+    pub per_key: bool,
+}
+impl sdk__::typed::Encode for OperationGas { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "gas"); sdk__::cbor::write_uint(s__, *(&self.gas)); sdk__::cbor::write_text(s__, "kind"); sdk__::typed::Encode::encode(&self.kind, s__); sdk__::cbor::write_text(s__, "per_key"); sdk__::cbor::write_bool(s__, *(&self.per_key));  } }
+impl sdk__::typed::FromValid for OperationGas { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { gas: (v__.get("gas")?).as_u64()?, kind: <Kind as sdk__::typed::FromValid>::from_valid(v__.get("kind")?)?, per_key: (v__.get("per_key")?).as_bool()?, }) } }
+impl sdk__::wipe::Wipe for OperationGas { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.gas); sdk__::wipe::Wipe::wipe(&mut self.kind); sdk__::wipe::Wipe::wipe(&mut self.per_key); } }
+impl sdk__::typed::Typed for OperationGas { fn schema() -> &'static sdk__::schema::Node { &S__OperationGas } }
+pub static S__OperationGas: sdk__::schema::Node = sdk__::schema::Node::Map(&F__43);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PublicKey(pub [u8; 32]);
+impl sdk__::typed::Encode for PublicKey { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_bytes(s__, &self.0); } }
+impl sdk__::typed::FromValid for PublicKey { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<[u8; 32]>::try_from((v__).as_bytes()?).ok()?)) } }
+impl sdk__::wipe::Wipe for PublicKey { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for PublicKey { fn schema() -> &'static sdk__::schema::Node { &S__PublicKey } }
+pub static S__PublicKey: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawTransactionRequest {
+    pub header_id: ::core::option::Option<Hash>,
+    pub tx_hash: Hash,
+}
+impl sdk__::typed::Encode for RawTransactionRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize + usize::from(self.header_id.is_some())); sdk__::cbor::write_text(s__, "tx_hash"); sdk__::typed::Encode::encode(&self.tx_hash, s__); if let ::core::option::Option::Some(x1__) = &self.header_id { sdk__::cbor::write_text(s__, "header_id"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for RawTransactionRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { header_id: match v__.get("header_id") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Hash as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, tx_hash: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tx_hash")?)?, }) } }
+impl sdk__::wipe::Wipe for RawTransactionRequest { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.header_id { sdk__::wipe::Wipe::wipe(x1__); } self.header_id = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.tx_hash); } }
+impl sdk__::typed::Typed for RawTransactionRequest { fn schema() -> &'static sdk__::schema::Node { &S__RawTransactionRequest } }
+pub static S__RawTransactionRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__44);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RawTransactionResponse {
+    NotFound(RawTransactionResponse_NotFound),
+    Unavailable(RawTransactionResponse_Unavailable),
+    Ok(RawTransactionResponse_Ok),
+}
+impl sdk__::typed::Encode for RawTransactionResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::NotFound(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Unavailable(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Ok(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for RawTransactionResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__RawTransactionResponse, v__)? { 0 => ::core::option::Option::Some(Self::NotFound(<RawTransactionResponse_NotFound as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Unavailable(<RawTransactionResponse_Unavailable as sdk__::typed::FromValid>::from_valid(v__)?)), 2 => ::core::option::Option::Some(Self::Ok(<RawTransactionResponse_Ok as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for RawTransactionResponse { fn wipe(&mut self) { match self { Self::NotFound(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Unavailable(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Ok(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for RawTransactionResponse { fn schema() -> &'static sdk__::schema::Node { &S__RawTransactionResponse } }
+pub static S__RawTransactionResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__45, &P__52);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawTransactionResponse_NotFound {
+}
+impl sdk__::typed::Encode for RawTransactionResponse_NotFound { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "not-found");  } }
+impl sdk__::typed::FromValid for RawTransactionResponse_NotFound { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
+impl sdk__::wipe::Wipe for RawTransactionResponse_NotFound { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for RawTransactionResponse_NotFound { fn schema() -> &'static sdk__::schema::Node { &S__RawTransactionResponse_NotFound } }
+static S__RawTransactionResponse_NotFound: sdk__::schema::Node = sdk__::schema::Node::Map(&F__54);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawTransactionResponse_Unavailable {
+    pub code: Code,
+    pub reason: Reason,
+}
+impl sdk__::typed::Encode for RawTransactionResponse_Unavailable { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "code"); sdk__::typed::Encode::encode(&self.code, s__); sdk__::cbor::write_text(s__, "reason"); sdk__::typed::Encode::encode(&self.reason, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "unavailable");  } }
+impl sdk__::typed::FromValid for RawTransactionResponse_Unavailable { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <Code as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, reason: <Reason as sdk__::typed::FromValid>::from_valid(v__.get("reason")?)?, }) } }
+impl sdk__::wipe::Wipe for RawTransactionResponse_Unavailable { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); sdk__::wipe::Wipe::wipe(&mut self.reason); } }
+impl sdk__::typed::Typed for RawTransactionResponse_Unavailable { fn schema() -> &'static sdk__::schema::Node { &S__RawTransactionResponse_Unavailable } }
+static S__RawTransactionResponse_Unavailable: sdk__::schema::Node = sdk__::schema::Node::Map(&F__56);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawTransactionResponse_Ok {
+    pub fork_digest: ::core::option::Option<[u8; 32]>,
+    pub transaction: ::std::vec::Vec<u8>,
+}
+impl sdk__::typed::Encode for RawTransactionResponse_Ok { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize + usize::from(self.fork_digest.is_some())); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "ok"); if let ::core::option::Option::Some(x1__) = &self.fork_digest { sdk__::cbor::write_text(s__, "fork_digest"); sdk__::cbor::write_bytes(s__, x1__); } sdk__::cbor::write_text(s__, "transaction"); sdk__::cbor::write_bytes(s__, &self.transaction);  } }
+impl sdk__::typed::FromValid for RawTransactionResponse_Ok { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { fork_digest: match v__.get("fork_digest") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<[u8; 32]>::try_from((x1__).as_bytes()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, transaction: (v__.get("transaction")?).as_bytes()?.to_vec(), }) } }
+impl sdk__::wipe::Wipe for RawTransactionResponse_Ok { fn wipe(&mut self) { if let ::core::option::Option::Some(x1__) = &mut self.fork_digest { sdk__::wipe::Wipe::wipe(x1__); } self.fork_digest = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.transaction); } }
+impl sdk__::typed::Typed for RawTransactionResponse_Ok { fn schema() -> &'static sdk__::schema::Node { &S__RawTransactionResponse_Ok } }
+static S__RawTransactionResponse_Ok: sdk__::schema::Node = sdk__::schema::Node::Map(&F__59);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reason(pub sdk__::typed::BoundedText<0, 512>);
+impl sdk__::typed::Encode for Reason { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for Reason { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<0, 512>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Reason { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Reason { fn schema() -> &'static sdk__::schema::Node { &S__Reason } }
+pub static S__Reason: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 0, max: 512 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransactionEffects {
+    pub operations: ::std::vec::Vec<OperationEffects>,
+    pub tx_hash: Hash,
+}
+impl sdk__::typed::Encode for TransactionEffects { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize); sdk__::cbor::write_text(s__, "tx_hash"); sdk__::typed::Encode::encode(&self.tx_hash, s__); sdk__::cbor::write_text(s__, "operations"); { let l1__ = &self.operations; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } }  } }
+impl sdk__::typed::FromValid for TransactionEffects { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { operations: { let xs1__ = (v__.get("operations")?).as_array()?; let mut o1__: ::std::vec::Vec<OperationEffects> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<OperationEffects as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, tx_hash: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tx_hash")?)?, }) } }
+impl sdk__::wipe::Wipe for TransactionEffects { fn wipe(&mut self) { { let l1__ = &mut self.operations; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.tx_hash); } }
+impl sdk__::typed::Typed for TransactionEffects { fn schema() -> &'static sdk__::schema::Node { &S__TransactionEffects } }
+pub static S__TransactionEffects: sdk__::schema::Node = sdk__::schema::Node::Map(&F__61);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransactionTermsRequest {
+}
+impl sdk__::typed::Encode for TransactionTermsRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 0usize);  } }
+impl sdk__::typed::FromValid for TransactionTermsRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
+impl sdk__::wipe::Wipe for TransactionTermsRequest { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for TransactionTermsRequest { fn schema() -> &'static sdk__::schema::Node { &S__TransactionTermsRequest } }
+pub static S__TransactionTermsRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__62);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TransactionTermsResponse {
+    Unavailable(TransactionTermsResponse_Unavailable),
+    Ok(TransactionTermsResponse_Ok),
+}
+impl sdk__::typed::Encode for TransactionTermsResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::Unavailable(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Ok(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for TransactionTermsResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__TransactionTermsResponse, v__)? { 0 => ::core::option::Option::Some(Self::Unavailable(<TransactionTermsResponse_Unavailable as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Ok(<TransactionTermsResponse_Ok as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for TransactionTermsResponse { fn wipe(&mut self) { match self { Self::Unavailable(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Ok(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for TransactionTermsResponse { fn schema() -> &'static sdk__::schema::Node { &S__TransactionTermsResponse } }
+pub static S__TransactionTermsResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__63, &P__67);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransactionTermsResponse_Unavailable {
+    pub code: Code,
+    pub reason: Reason,
+}
+impl sdk__::typed::Encode for TransactionTermsResponse_Unavailable { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "code"); sdk__::typed::Encode::encode(&self.code, s__); sdk__::cbor::write_text(s__, "reason"); sdk__::typed::Encode::encode(&self.reason, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "unavailable");  } }
+impl sdk__::typed::FromValid for TransactionTermsResponse_Unavailable { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <Code as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, reason: <Reason as sdk__::typed::FromValid>::from_valid(v__.get("reason")?)?, }) } }
+impl sdk__::wipe::Wipe for TransactionTermsResponse_Unavailable { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); sdk__::wipe::Wipe::wipe(&mut self.reason); } }
+impl sdk__::typed::Typed for TransactionTermsResponse_Unavailable { fn schema() -> &'static sdk__::schema::Node { &S__TransactionTermsResponse_Unavailable } }
+static S__TransactionTermsResponse_Unavailable: sdk__::schema::Node = sdk__::schema::Node::Map(&F__69);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransactionTermsResponse_Ok {
+    pub chain_id: sdk__::typed::BoundedText<1, 256>,
+    pub execution_gas_price: u64,
+    pub fork_digest: ::core::option::Option<[u8; 32]>,
+    pub lib: Hash,
+    pub lib_slot: u64,
+    pub max_operation_data: u64,
+    pub mode: TransactionTermsResponse_Ok_Mode,
+    pub operation_gas: ::std::vec::Vec<OperationGas>,
+    pub storage_gas_price: u64,
+    pub tip: Hash,
+    pub tip_slot: u64,
+}
+impl sdk__::typed::Encode for TransactionTermsResponse_Ok { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 11usize + usize::from(self.fork_digest.is_some())); sdk__::cbor::write_text(s__, "lib"); sdk__::typed::Encode::encode(&self.lib, s__); sdk__::cbor::write_text(s__, "tip"); sdk__::typed::Encode::encode(&self.tip, s__); sdk__::cbor::write_text(s__, "mode"); sdk__::typed::Encode::encode(&self.mode, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "ok"); sdk__::cbor::write_text(s__, "chain_id"); sdk__::cbor::write_text(s__, (&self.chain_id).as_str()); sdk__::cbor::write_text(s__, "lib_slot"); sdk__::cbor::write_uint(s__, *(&self.lib_slot)); sdk__::cbor::write_text(s__, "tip_slot"); sdk__::cbor::write_uint(s__, *(&self.tip_slot)); if let ::core::option::Option::Some(x1__) = &self.fork_digest { sdk__::cbor::write_text(s__, "fork_digest"); sdk__::cbor::write_bytes(s__, x1__); } sdk__::cbor::write_text(s__, "operation_gas"); { let l1__ = &self.operation_gas; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "storage_gas_price"); sdk__::cbor::write_uint(s__, *(&self.storage_gas_price)); sdk__::cbor::write_text(s__, "max_operation_data"); sdk__::cbor::write_uint(s__, *(&self.max_operation_data)); sdk__::cbor::write_text(s__, "execution_gas_price"); sdk__::cbor::write_uint(s__, *(&self.execution_gas_price));  } }
+impl sdk__::typed::FromValid for TransactionTermsResponse_Ok { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { chain_id: <sdk__::typed::BoundedText<1, 256>>::new((v__.get("chain_id")?).as_str()?).ok()?, execution_gas_price: (v__.get("execution_gas_price")?).as_u64()?, fork_digest: match v__.get("fork_digest") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<[u8; 32]>::try_from((x1__).as_bytes()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, lib: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("lib")?)?, lib_slot: (v__.get("lib_slot")?).as_u64()?, max_operation_data: (v__.get("max_operation_data")?).as_u64()?, mode: <TransactionTermsResponse_Ok_Mode as sdk__::typed::FromValid>::from_valid(v__.get("mode")?)?, operation_gas: { let xs1__ = (v__.get("operation_gas")?).as_array()?; let mut o1__: ::std::vec::Vec<OperationGas> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<OperationGas as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, storage_gas_price: (v__.get("storage_gas_price")?).as_u64()?, tip: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tip")?)?, tip_slot: (v__.get("tip_slot")?).as_u64()?, }) } }
+impl sdk__::wipe::Wipe for TransactionTermsResponse_Ok { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.chain_id); sdk__::wipe::Wipe::wipe(&mut self.execution_gas_price); if let ::core::option::Option::Some(x1__) = &mut self.fork_digest { sdk__::wipe::Wipe::wipe(x1__); } self.fork_digest = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.lib); sdk__::wipe::Wipe::wipe(&mut self.lib_slot); sdk__::wipe::Wipe::wipe(&mut self.max_operation_data); sdk__::wipe::Wipe::wipe(&mut self.mode); { let l1__ = &mut self.operation_gas; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.storage_gas_price); sdk__::wipe::Wipe::wipe(&mut self.tip); sdk__::wipe::Wipe::wipe(&mut self.tip_slot); } }
+impl sdk__::typed::Typed for TransactionTermsResponse_Ok { fn schema() -> &'static sdk__::schema::Node { &S__TransactionTermsResponse_Ok } }
+static S__TransactionTermsResponse_Ok: sdk__::schema::Node = sdk__::schema::Node::Map(&F__74);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TransactionTermsResponse_Ok_Mode {
+    Other,
+    Online,
+    Bootstrapping,
+}
+impl sdk__::typed::Encode for TransactionTermsResponse_Ok_Mode { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::Other => { sdk__::cbor::write_text(s__, "other"); } Self::Online => { sdk__::cbor::write_text(s__, "online"); } Self::Bootstrapping => { sdk__::cbor::write_text(s__, "bootstrapping"); } } } }
+impl sdk__::typed::FromValid for TransactionTermsResponse_Ok_Mode { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__TransactionTermsResponse_Ok_Mode, v__)? { 0 => ::core::option::Option::Some(Self::Other), 1 => ::core::option::Option::Some(Self::Online), 2 => ::core::option::Option::Some(Self::Bootstrapping), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for TransactionTermsResponse_Ok_Mode { fn wipe(&mut self) { match self { Self::Other => {} Self::Online => {} Self::Bootstrapping => {} }} }
+impl sdk__::typed::Typed for TransactionTermsResponse_Ok_Mode { fn schema() -> &'static sdk__::schema::Node { &S__TransactionTermsResponse_Ok_Mode } }
+static S__TransactionTermsResponse_Ok_Mode: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__78, &P__83);
+static N__1: sdk__::schema::Node = sdk__::schema::Node::List(&S__OperationEffects);
+static N__2: sdk__::schema::Node = sdk__::schema::Node::List(&S__TransactionEffects);
+static F__3: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "block", optional: false, node: &N__1 }, sdk__::schema::Field { name: "header_id", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "parent_id", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "slot", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "transactions", optional: false, node: &N__2 }];
+static F__4: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "from_slot", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "tip", optional: true, node: &S__Hash }];
+static I__5: [&sdk__::schema::Node; 3] = [&S__ChainEffectsResponse_NotFound, &S__ChainEffectsResponse_Unavailable, &S__ChainEffectsResponse_Ok];
+static P__6: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__7: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__8: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__6) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__7) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__9: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "code", &B__8);
+static P__10: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static B__11: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__9) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__10) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__12: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "blocks", &B__11);
+static N__13: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("not-found"));
+static F__14: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "status", optional: false, node: &N__13 }];
+static N__15: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unavailable"));
+static F__16: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "code", optional: false, node: &S__Code }, sdk__::schema::Field { name: "reason", optional: false, node: &S__Reason }, sdk__::schema::Field { name: "status", optional: false, node: &N__15 }];
+static N__17: sdk__::schema::Node = sdk__::schema::Node::List(&S__BlockEffects);
+static N__18: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ok"));
+static F__19: [sdk__::schema::Field; 6] = [sdk__::schema::Field { name: "blocks", optional: false, node: &N__17 }, sdk__::schema::Field { name: "lib", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "lib_slot", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "next_slot", optional: true, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "status", optional: false, node: &N__18 }, sdk__::schema::Field { name: "tip", optional: false, node: &S__Hash }];
+static F__20: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "lib", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "lib_slot", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "tip", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "tip_slot", optional: false, node: &sdk__::schema::UINT64 }];
+static F__21: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "channel_id", optional: false, node: &S__Hash }];
+static I__22: [&sdk__::schema::Node; 3] = [&S__ChannelViewResponse_NotFound, &S__ChannelViewResponse_Unavailable, &S__ChannelViewResponse_Ok];
+static P__23: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__24: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__25: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__23) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__24) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__26: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "code", &B__25);
+static P__27: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static B__28: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__26) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__27) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__29: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "accredited_keys", &B__28);
+static N__30: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("not-found"));
+static F__31: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "status", optional: false, node: &N__30 }];
+static N__32: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unavailable"));
+static F__33: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "code", optional: false, node: &S__Code }, sdk__::schema::Field { name: "reason", optional: false, node: &S__Reason }, sdk__::schema::Field { name: "status", optional: false, node: &N__32 }];
+static N__34: sdk__::schema::Node = sdk__::schema::Node::List(&S__PublicKey);
+static N__35: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ok"));
+static F__36: [sdk__::schema::Field; 12] = [sdk__::schema::Field { name: "accredited_keys", optional: false, node: &N__34 }, sdk__::schema::Field { name: "config_tip_hash", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "configuration_threshold", optional: false, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "posting_timeframe", optional: false, node: &sdk__::schema::UINT32 }, sdk__::schema::Field { name: "posting_timeout", optional: false, node: &sdk__::schema::UINT32 }, sdk__::schema::Field { name: "status", optional: false, node: &N__35 }, sdk__::schema::Field { name: "tip", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "tip_message", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "tip_sequencer", optional: false, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "tip_sequencer_starting_slot", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "tip_slot", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "transfer_threshold", optional: false, node: &sdk__::schema::UINT16 }];
+static F__37: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "output_index", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "public_key", optional: false, node: &S__PublicKey }, sdk__::schema::Field { name: "value", optional: false, node: &sdk__::schema::UINT64 }];
+static N__38: sdk__::schema::Node = sdk__::schema::Node::List(&S__NoteId);
+static N__39: sdk__::schema::Node = sdk__::schema::Node::List(&S__NoteId);
+static N__40: sdk__::schema::Node = sdk__::schema::Node::List(&S__MadeNote);
+static N__41: sdk__::schema::Node = sdk__::schema::Node::List(&S__NoteId);
+static F__42: [sdk__::schema::Field; 7] = [sdk__::schema::Field { name: "channel_id", optional: true, node: &S__Hash }, sdk__::schema::Field { name: "freed", optional: false, node: &N__38 }, sdk__::schema::Field { name: "kind", optional: false, node: &S__Kind }, sdk__::schema::Field { name: "locked", optional: false, node: &N__39 }, sdk__::schema::Field { name: "made", optional: false, node: &N__40 }, sdk__::schema::Field { name: "op_id", optional: true, node: &S__Hash }, sdk__::schema::Field { name: "spent", optional: false, node: &N__41 }];
+static F__43: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "gas", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "kind", optional: false, node: &S__Kind }, sdk__::schema::Field { name: "per_key", optional: false, node: &sdk__::schema::BOOL }];
+static F__44: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "header_id", optional: true, node: &S__Hash }, sdk__::schema::Field { name: "tx_hash", optional: false, node: &S__Hash }];
+static I__45: [&sdk__::schema::Node; 3] = [&S__RawTransactionResponse_NotFound, &S__RawTransactionResponse_Unavailable, &S__RawTransactionResponse_Ok];
+static P__46: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static P__47: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__48: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("ok")), next: ::core::option::Option::Some(&P__46) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("not-found")), next: ::core::option::Option::Some(&P__47) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__49: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "status", &B__48);
+static P__50: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__51: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__49) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__50) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__52: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "code", &B__51);
+static N__53: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("not-found"));
+static F__54: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "status", optional: false, node: &N__53 }];
+static N__55: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unavailable"));
+static F__56: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "code", optional: false, node: &S__Code }, sdk__::schema::Field { name: "reason", optional: false, node: &S__Reason }, sdk__::schema::Field { name: "status", optional: false, node: &N__55 }];
+static N__57: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static N__58: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ok"));
+static F__59: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "fork_digest", optional: true, node: &N__57 }, sdk__::schema::Field { name: "status", optional: false, node: &N__58 }, sdk__::schema::Field { name: "transaction", optional: false, node: &sdk__::schema::BSTR }];
+static N__60: sdk__::schema::Node = sdk__::schema::Node::List(&S__OperationEffects);
+static F__61: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "operations", optional: false, node: &N__60 }, sdk__::schema::Field { name: "tx_hash", optional: false, node: &S__Hash }];
+static F__62: [sdk__::schema::Field; 0] = [];
+static I__63: [&sdk__::schema::Node; 2] = [&S__TransactionTermsResponse_Unavailable, &S__TransactionTermsResponse_Ok];
+static P__64: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__65: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static B__66: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__64) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__65) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__67: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "chain_id", &B__66);
+static N__68: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unavailable"));
+static F__69: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "code", optional: false, node: &S__Code }, sdk__::schema::Field { name: "reason", optional: false, node: &S__Reason }, sdk__::schema::Field { name: "status", optional: false, node: &N__68 }];
+static N__70: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 256 });
+static N__71: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+static N__72: sdk__::schema::Node = sdk__::schema::Node::List(&S__OperationGas);
+static N__73: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ok"));
+static F__74: [sdk__::schema::Field; 12] = [sdk__::schema::Field { name: "chain_id", optional: false, node: &N__70 }, sdk__::schema::Field { name: "execution_gas_price", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "fork_digest", optional: true, node: &N__71 }, sdk__::schema::Field { name: "lib", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "lib_slot", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "max_operation_data", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "mode", optional: false, node: &S__TransactionTermsResponse_Ok_Mode }, sdk__::schema::Field { name: "operation_gas", optional: false, node: &N__72 }, sdk__::schema::Field { name: "status", optional: false, node: &N__73 }, sdk__::schema::Field { name: "storage_gas_price", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "tip", optional: false, node: &S__Hash }, sdk__::schema::Field { name: "tip_slot", optional: false, node: &sdk__::schema::UINT64 }];
+static N__75: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("other"));
+static N__76: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("online"));
+static N__77: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("bootstrapping"));
+static I__78: [&sdk__::schema::Node; 3] = [&N__75, &N__76, &N__77];
+static P__79: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__80: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__81: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static B__82: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("other")), next: ::core::option::Option::Some(&P__79) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("online")), next: ::core::option::Option::Some(&P__80) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("bootstrapping")), next: ::core::option::Option::Some(&P__81) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__83: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__82);
+}
+#[rustfmt::skip]
+pub mod blockchain_public_send {
+use ::logos_sdk as sdk__;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Code(pub sdk__::typed::BoundedText<1, 64>);
+impl sdk__::typed::Encode for Code { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for Code { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 64>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Code { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Code { fn schema() -> &'static sdk__::schema::Node { &S__Code } }
+pub static S__Code: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 64 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hash(pub [u8; 32]);
+impl sdk__::typed::Encode for Hash { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_bytes(s__, &self.0); } }
+impl sdk__::typed::FromValid for Hash { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<[u8; 32]>::try_from((v__).as_bytes()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Hash { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Hash { fn schema() -> &'static sdk__::schema::Node { &S__Hash } }
+pub static S__Hash: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kind(pub sdk__::typed::BoundedText<1, 64>);
+impl sdk__::typed::Encode for Kind { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for Kind { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<1, 64>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Kind { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Kind { fn schema() -> &'static sdk__::schema::Node { &S__Kind } }
+pub static S__Kind: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 64 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reason(pub sdk__::typed::BoundedText<0, 512>);
+impl sdk__::typed::Encode for Reason { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_text(s__, (&self.0).as_str()); } }
+impl sdk__::typed::FromValid for Reason { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self(<sdk__::typed::BoundedText<0, 512>>::new((v__).as_str()?).ok()?)) } }
+impl sdk__::wipe::Wipe for Reason { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.0);} }
+impl sdk__::typed::Typed for Reason { fn schema() -> &'static sdk__::schema::Node { &S__Reason } }
+pub static S__Reason: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 0, max: 512 });
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendTermsRequest {
+}
+impl sdk__::typed::Encode for SendTermsRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 0usize);  } }
+impl sdk__::typed::FromValid for SendTermsRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { }) } }
+impl sdk__::wipe::Wipe for SendTermsRequest { fn wipe(&mut self) { } }
+impl sdk__::typed::Typed for SendTermsRequest { fn schema() -> &'static sdk__::schema::Node { &S__SendTermsRequest } }
+pub static S__SendTermsRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__1);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SendTermsResponse {
+    Unavailable(SendTermsResponse_Unavailable),
+    Ok(SendTermsResponse_Ok),
+}
+impl sdk__::typed::Encode for SendTermsResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::Unavailable(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Ok(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for SendTermsResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__SendTermsResponse, v__)? { 0 => ::core::option::Option::Some(Self::Unavailable(<SendTermsResponse_Unavailable as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Ok(<SendTermsResponse_Ok as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for SendTermsResponse { fn wipe(&mut self) { match self { Self::Unavailable(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Ok(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for SendTermsResponse { fn schema() -> &'static sdk__::schema::Node { &S__SendTermsResponse } }
+pub static S__SendTermsResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__2, &P__6);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendTermsResponse_Unavailable {
+    pub code: Code,
+    pub reason: Reason,
+}
+impl sdk__::typed::Encode for SendTermsResponse_Unavailable { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "code"); sdk__::typed::Encode::encode(&self.code, s__); sdk__::cbor::write_text(s__, "reason"); sdk__::typed::Encode::encode(&self.reason, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "unavailable");  } }
+impl sdk__::typed::FromValid for SendTermsResponse_Unavailable { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <Code as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, reason: <Reason as sdk__::typed::FromValid>::from_valid(v__.get("reason")?)?, }) } }
+impl sdk__::wipe::Wipe for SendTermsResponse_Unavailable { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); sdk__::wipe::Wipe::wipe(&mut self.reason); } }
+impl sdk__::typed::Typed for SendTermsResponse_Unavailable { fn schema() -> &'static sdk__::schema::Node { &S__SendTermsResponse_Unavailable } }
+static S__SendTermsResponse_Unavailable: sdk__::schema::Node = sdk__::schema::Node::Map(&F__8);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendTermsResponse_Ok {
+    pub kinds: ::std::vec::Vec<Kind>,
+    pub max_operations: u64,
+    pub max_size: u64,
+}
+impl sdk__::typed::Encode for SendTermsResponse_Ok { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize); sdk__::cbor::write_text(s__, "kinds"); { let l1__ = &self.kinds; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::typed::Encode::encode(x1__, s__); } } sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "ok"); sdk__::cbor::write_text(s__, "max_size"); sdk__::cbor::write_uint(s__, *(&self.max_size)); sdk__::cbor::write_text(s__, "max_operations"); sdk__::cbor::write_uint(s__, *(&self.max_operations));  } }
+impl sdk__::typed::FromValid for SendTermsResponse_Ok { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { kinds: { let xs1__ = (v__.get("kinds")?).as_array()?; let mut o1__: ::std::vec::Vec<Kind> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<Kind as sdk__::typed::FromValid>::from_valid(x1__)?); } o1__ }, max_operations: (v__.get("max_operations")?).as_u64()?, max_size: (v__.get("max_size")?).as_u64()?, }) } }
+impl sdk__::wipe::Wipe for SendTermsResponse_Ok { fn wipe(&mut self) { { let l1__ = &mut self.kinds; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.max_operations); sdk__::wipe::Wipe::wipe(&mut self.max_size); } }
+impl sdk__::typed::Typed for SendTermsResponse_Ok { fn schema() -> &'static sdk__::schema::Node { &S__SendTermsResponse_Ok } }
+static S__SendTermsResponse_Ok: sdk__::schema::Node = sdk__::schema::Node::Map(&F__11);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendTransactionRequest {
+    pub transaction: ::std::vec::Vec<u8>,
+}
+impl sdk__::typed::Encode for SendTransactionRequest { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 1usize); sdk__::cbor::write_text(s__, "transaction"); sdk__::cbor::write_bytes(s__, &self.transaction);  } }
+impl sdk__::typed::FromValid for SendTransactionRequest { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { transaction: (v__.get("transaction")?).as_bytes()?.to_vec(), }) } }
+impl sdk__::wipe::Wipe for SendTransactionRequest { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.transaction); } }
+impl sdk__::typed::Typed for SendTransactionRequest { fn schema() -> &'static sdk__::schema::Node { &S__SendTransactionRequest } }
+pub static S__SendTransactionRequest: sdk__::schema::Node = sdk__::schema::Node::Map(&F__12);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SendTransactionResponse {
+    Submitted(SendTransactionResponse_Submitted),
+    Refused(SendTransactionResponse_Refused),
+    Unavailable(SendTransactionResponse_Unavailable),
+}
+impl sdk__::typed::Encode for SendTransactionResponse { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { match self { Self::Submitted(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Refused(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } Self::Unavailable(x1__) => { sdk__::typed::Encode::encode(x1__, s__); } } } }
+impl sdk__::typed::FromValid for SendTransactionResponse { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__SendTransactionResponse, v__)? { 0 => ::core::option::Option::Some(Self::Submitted(<SendTransactionResponse_Submitted as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Refused(<SendTransactionResponse_Refused as sdk__::typed::FromValid>::from_valid(v__)?)), 2 => ::core::option::Option::Some(Self::Unavailable(<SendTransactionResponse_Unavailable as sdk__::typed::FromValid>::from_valid(v__)?)), _ => ::core::option::Option::None } } }
+impl sdk__::wipe::Wipe for SendTransactionResponse { fn wipe(&mut self) { match self { Self::Submitted(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Refused(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Unavailable(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } }} }
+impl sdk__::typed::Typed for SendTransactionResponse { fn schema() -> &'static sdk__::schema::Node { &S__SendTransactionResponse } }
+pub static S__SendTransactionResponse: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__13, &P__20);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendTransactionResponse_Submitted {
+    pub tx_hash: Hash,
+}
+impl sdk__::typed::Encode for SendTransactionResponse_Submitted { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 2usize); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "submitted"); sdk__::cbor::write_text(s__, "tx_hash"); sdk__::typed::Encode::encode(&self.tx_hash, s__);  } }
+impl sdk__::typed::FromValid for SendTransactionResponse_Submitted { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { tx_hash: <Hash as sdk__::typed::FromValid>::from_valid(v__.get("tx_hash")?)?, }) } }
+impl sdk__::wipe::Wipe for SendTransactionResponse_Submitted { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.tx_hash); } }
+impl sdk__::typed::Typed for SendTransactionResponse_Submitted { fn schema() -> &'static sdk__::schema::Node { &S__SendTransactionResponse_Submitted } }
+static S__SendTransactionResponse_Submitted: sdk__::schema::Node = sdk__::schema::Node::Map(&F__22);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendTransactionResponse_Refused {
+    pub code: Code,
+    pub reason: Reason,
+}
+impl sdk__::typed::Encode for SendTransactionResponse_Refused { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "code"); sdk__::typed::Encode::encode(&self.code, s__); sdk__::cbor::write_text(s__, "reason"); sdk__::typed::Encode::encode(&self.reason, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "refused");  } }
+impl sdk__::typed::FromValid for SendTransactionResponse_Refused { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <Code as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, reason: <Reason as sdk__::typed::FromValid>::from_valid(v__.get("reason")?)?, }) } }
+impl sdk__::wipe::Wipe for SendTransactionResponse_Refused { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); sdk__::wipe::Wipe::wipe(&mut self.reason); } }
+impl sdk__::typed::Typed for SendTransactionResponse_Refused { fn schema() -> &'static sdk__::schema::Node { &S__SendTransactionResponse_Refused } }
+static S__SendTransactionResponse_Refused: sdk__::schema::Node = sdk__::schema::Node::Map(&F__24);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendTransactionResponse_Unavailable {
+    pub code: Code,
+    pub reason: Reason,
+}
+impl sdk__::typed::Encode for SendTransactionResponse_Unavailable { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 3usize); sdk__::cbor::write_text(s__, "code"); sdk__::typed::Encode::encode(&self.code, s__); sdk__::cbor::write_text(s__, "reason"); sdk__::typed::Encode::encode(&self.reason, s__); sdk__::cbor::write_text(s__, "status"); sdk__::cbor::write_text(s__, "unavailable");  } }
+impl sdk__::typed::FromValid for SendTransactionResponse_Unavailable { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { code: <Code as sdk__::typed::FromValid>::from_valid(v__.get("code")?)?, reason: <Reason as sdk__::typed::FromValid>::from_valid(v__.get("reason")?)?, }) } }
+impl sdk__::wipe::Wipe for SendTransactionResponse_Unavailable { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.code); sdk__::wipe::Wipe::wipe(&mut self.reason); } }
+impl sdk__::typed::Typed for SendTransactionResponse_Unavailable { fn schema() -> &'static sdk__::schema::Node { &S__SendTransactionResponse_Unavailable } }
+static S__SendTransactionResponse_Unavailable: sdk__::schema::Node = sdk__::schema::Node::Map(&F__26);
+static F__1: [sdk__::schema::Field; 0] = [];
+static I__2: [&sdk__::schema::Node; 2] = [&S__SendTermsResponse_Unavailable, &S__SendTermsResponse_Ok];
+static P__3: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__4: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__5: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__3) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__4) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__6: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "code", &B__5);
+static N__7: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unavailable"));
+static F__8: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "code", optional: false, node: &S__Code }, sdk__::schema::Field { name: "reason", optional: false, node: &S__Reason }, sdk__::schema::Field { name: "status", optional: false, node: &N__7 }];
+static N__9: sdk__::schema::Node = sdk__::schema::Node::List(&S__Kind);
+static N__10: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("ok"));
+static F__11: [sdk__::schema::Field; 4] = [sdk__::schema::Field { name: "kinds", optional: false, node: &N__9 }, sdk__::schema::Field { name: "max_operations", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "max_size", optional: false, node: &sdk__::schema::UINT64 }, sdk__::schema::Field { name: "status", optional: false, node: &N__10 }];
+static F__12: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "transaction", optional: false, node: &sdk__::schema::BSTR }];
+static I__13: [&sdk__::schema::Node; 3] = [&S__SendTransactionResponse_Submitted, &S__SendTransactionResponse_Refused, &S__SendTransactionResponse_Unavailable];
+static P__14: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static P__15: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__16: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(2);
+static B__17: [sdk__::schema::Branch; 5] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("refused")), next: ::core::option::Option::Some(&P__15) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("unavailable")), next: ::core::option::Option::Some(&P__16) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__18: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "status", &B__17);
+static B__19: [sdk__::schema::Branch; 3] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Absent, next: ::core::option::Option::Some(&P__14) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::Some(&P__18) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
+static P__20: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::FieldLiteral, "code", &B__19);
+static N__21: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("submitted"));
+static F__22: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "status", optional: false, node: &N__21 }, sdk__::schema::Field { name: "tx_hash", optional: false, node: &S__Hash }];
+static N__23: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("refused"));
+static F__24: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "code", optional: false, node: &S__Code }, sdk__::schema::Field { name: "reason", optional: false, node: &S__Reason }, sdk__::schema::Field { name: "status", optional: false, node: &N__23 }];
+static N__25: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("unavailable"));
+static F__26: [sdk__::schema::Field; 3] = [sdk__::schema::Field { name: "code", optional: false, node: &S__Code }, sdk__::schema::Field { name: "reason", optional: false, node: &S__Reason }, sdk__::schema::Field { name: "status", optional: false, node: &N__25 }];
+}
+#[rustfmt::skip]
 pub mod lcn {
 #[rustfmt::skip]
 pub mod metrics_source {
@@ -3361,7 +3925,7 @@ static P__58: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Tes
 /// The module's configuration types and commitment roots (CONFIG §2, §6).
 #[rustfmt::skip]
 pub mod configuration {
-pub static ROOTS: ::logos_sdk::provider::ConfigurationRoots = ::logos_sdk::provider::ConfigurationRoots { schema_root: [0x63, 0x58, 0x82, 0x38, 0x31, 0x16, 0x66, 0x44, 0x79, 0xbf, 0x5b, 0x29, 0x78, 0x8e, 0x09, 0xb9, 0x0a, 0x14, 0xec, 0xc0, 0x3c, 0xc4, 0x87, 0x94, 0x3a, 0xf7, 0xe8, 0x71, 0xc7, 0x19, 0x14, 0x03], subtree_root: [0xf9, 0xeb, 0x0b, 0x2c, 0x57, 0xbb, 0x5b, 0x7d, 0x52, 0xf7, 0x33, 0x11, 0x98, 0x91, 0x8a, 0xdf, 0x9a, 0x8b, 0xb0, 0xa4, 0x98, 0x0f, 0x03, 0x72, 0x66, 0xc9, 0x72, 0x8b, 0x5d, 0xf1, 0xe2, 0x49] };
+pub static ROOTS: ::logos_sdk::provider::ConfigurationRoots = ::logos_sdk::provider::ConfigurationRoots { schema_root: [0xe5, 0x34, 0xfa, 0xe0, 0x47, 0x15, 0x2a, 0xcc, 0x52, 0xa6, 0x36, 0xd5, 0x11, 0x2c, 0xad, 0x3c, 0x96, 0x5c, 0xe9, 0xb9, 0xf8, 0xa7, 0x5f, 0x30, 0xa2, 0x50, 0x2f, 0x78, 0xf5, 0x24, 0xfa, 0xa8], subtree_root: [0xdb, 0x59, 0xf1, 0x79, 0x5a, 0x61, 0x11, 0x83, 0x31, 0xa9, 0xb1, 0xd6, 0x5d, 0x47, 0x65, 0x42, 0x34, 0x0b, 0x73, 0x34, 0x92, 0xfd, 0xf5, 0x13, 0x18, 0xbf, 0x17, 0xd9, 0xd5, 0x4f, 0x4c, 0x55] };
 #[rustfmt::skip]
 pub mod blockchain_config {
 use ::logos_sdk as sdk__;
@@ -3469,6 +4033,19 @@ impl sdk__::wipe::Wipe for Pow { fn wipe(&mut self) { if let ::core::option::Opt
 impl sdk__::typed::Typed for Pow { fn schema() -> &'static sdk__::schema::Node { &S__Pow } }
 pub static S__Pow: sdk__::schema::Node = sdk__::schema::Node::Map(&F__33);
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PublicSend {
+    pub kinds: ::std::vec::Vec<sdk__::typed::BoundedText<1, 64>>,
+    pub max_operations: u16,
+    pub max_size: u32,
+    pub max_waiting: u16,
+    pub proofs_per_second: u16,
+}
+impl sdk__::typed::Encode for PublicSend { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 5usize); sdk__::cbor::write_text(s__, "kinds"); { let l1__ = &self.kinds; sdk__::cbor::write_array_head(s__, l1__.len()); for x1__ in l1__.iter() { sdk__::cbor::write_text(s__, (x1__).as_str()); } } sdk__::cbor::write_text(s__, "max_size"); sdk__::cbor::write_uint(s__, u64::from(*(&self.max_size))); sdk__::cbor::write_text(s__, "max_waiting"); sdk__::cbor::write_uint(s__, u64::from(*(&self.max_waiting))); sdk__::cbor::write_text(s__, "max_operations"); sdk__::cbor::write_uint(s__, u64::from(*(&self.max_operations))); sdk__::cbor::write_text(s__, "proofs_per_second"); sdk__::cbor::write_uint(s__, u64::from(*(&self.proofs_per_second)));  } }
+impl sdk__::typed::FromValid for PublicSend { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { kinds: { let xs1__ = (v__.get("kinds")?).as_array()?; let mut o1__: ::std::vec::Vec<sdk__::typed::BoundedText<1, 64>> = ::std::vec::Vec::with_capacity(xs1__.len()); for x1__ in xs1__ { o1__.push(<sdk__::typed::BoundedText<1, 64>>::new((x1__).as_str()?).ok()?); } o1__ }, max_operations: <u16>::try_from((v__.get("max_operations")?).as_u64()?).ok()?, max_size: <u32>::try_from((v__.get("max_size")?).as_u64()?).ok()?, max_waiting: <u16>::try_from((v__.get("max_waiting")?).as_u64()?).ok()?, proofs_per_second: <u16>::try_from((v__.get("proofs_per_second")?).as_u64()?).ok()?, }) } }
+impl sdk__::wipe::Wipe for PublicSend { fn wipe(&mut self) { { let l1__ = &mut self.kinds; for x1__ in l1__.iter_mut() { sdk__::wipe::Wipe::wipe(x1__); } sdk__::typed::wipe_storage(l1__); } sdk__::wipe::Wipe::wipe(&mut self.max_operations); sdk__::wipe::Wipe::wipe(&mut self.max_size); sdk__::wipe::Wipe::wipe(&mut self.max_waiting); sdk__::wipe::Wipe::wipe(&mut self.proofs_per_second); } }
+impl sdk__::typed::Typed for PublicSend { fn schema() -> &'static sdk__::schema::Node { &S__PublicSend } }
+pub static S__PublicSend: sdk__::schema::Node = sdk__::schema::Node::Map(&F__36);
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Root {
     pub blend: Blend,
     pub cryptarchia: ::core::option::Option<Cryptarchia>,
@@ -3477,13 +4054,14 @@ pub struct Root {
     pub metrics: ::core::option::Option<Metrics>,
     pub network: Network,
     pub pow: ::core::option::Option<Pow>,
+    pub public_send: ::core::option::Option<PublicSend>,
     pub time: Time,
 }
-impl sdk__::typed::Encode for Root { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize + usize::from(self.cryptarchia.is_some()) + usize::from(self.log.is_some()) + usize::from(self.metrics.is_some()) + usize::from(self.pow.is_some())); if let ::core::option::Option::Some(x1__) = &self.log { sdk__::cbor::write_text(s__, "log"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.pow { sdk__::cbor::write_text(s__, "pow"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "time"); sdk__::typed::Encode::encode(&self.time, s__); sdk__::cbor::write_text(s__, "blend"); sdk__::typed::Encode::encode(&self.blend, s__); if let ::core::option::Option::Some(x1__) = &self.metrics { sdk__::cbor::write_text(s__, "metrics"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "network"); sdk__::typed::Encode::encode(&self.network, s__); sdk__::cbor::write_text(s__, "deployment"); sdk__::typed::Encode::encode(&self.deployment, s__); if let ::core::option::Option::Some(x1__) = &self.cryptarchia { sdk__::cbor::write_text(s__, "cryptarchia"); sdk__::typed::Encode::encode(x1__, s__); }  } }
-impl sdk__::typed::FromValid for Root { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { blend: <Blend as sdk__::typed::FromValid>::from_valid(v__.get("blend")?)?, cryptarchia: match v__.get("cryptarchia") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cryptarchia as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, deployment: <Root_Deployment as sdk__::typed::FromValid>::from_valid(v__.get("deployment")?)?, log: match v__.get("log") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Log as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, metrics: match v__.get("metrics") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Metrics as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, network: <Network as sdk__::typed::FromValid>::from_valid(v__.get("network")?)?, pow: match v__.get("pow") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Pow as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, time: <Time as sdk__::typed::FromValid>::from_valid(v__.get("time")?)?, }) } }
-impl sdk__::wipe::Wipe for Root { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.blend); if let ::core::option::Option::Some(x1__) = &mut self.cryptarchia { sdk__::wipe::Wipe::wipe(x1__); } self.cryptarchia = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.deployment); if let ::core::option::Option::Some(x1__) = &mut self.log { sdk__::wipe::Wipe::wipe(x1__); } self.log = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.metrics { sdk__::wipe::Wipe::wipe(x1__); } self.metrics = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.network); if let ::core::option::Option::Some(x1__) = &mut self.pow { sdk__::wipe::Wipe::wipe(x1__); } self.pow = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.time); } }
+impl sdk__::typed::Encode for Root { fn encode(&self, s__: &mut dyn sdk__::cbor::Sink) { sdk__::cbor::write_map_head(s__, 4usize + usize::from(self.cryptarchia.is_some()) + usize::from(self.log.is_some()) + usize::from(self.metrics.is_some()) + usize::from(self.pow.is_some()) + usize::from(self.public_send.is_some())); if let ::core::option::Option::Some(x1__) = &self.log { sdk__::cbor::write_text(s__, "log"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.pow { sdk__::cbor::write_text(s__, "pow"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "time"); sdk__::typed::Encode::encode(&self.time, s__); sdk__::cbor::write_text(s__, "blend"); sdk__::typed::Encode::encode(&self.blend, s__); if let ::core::option::Option::Some(x1__) = &self.metrics { sdk__::cbor::write_text(s__, "metrics"); sdk__::typed::Encode::encode(x1__, s__); } sdk__::cbor::write_text(s__, "network"); sdk__::typed::Encode::encode(&self.network, s__); sdk__::cbor::write_text(s__, "deployment"); sdk__::typed::Encode::encode(&self.deployment, s__); if let ::core::option::Option::Some(x1__) = &self.cryptarchia { sdk__::cbor::write_text(s__, "cryptarchia"); sdk__::typed::Encode::encode(x1__, s__); } if let ::core::option::Option::Some(x1__) = &self.public_send { sdk__::cbor::write_text(s__, "public_send"); sdk__::typed::Encode::encode(x1__, s__); }  } }
+impl sdk__::typed::FromValid for Root { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { blend: <Blend as sdk__::typed::FromValid>::from_valid(v__.get("blend")?)?, cryptarchia: match v__.get("cryptarchia") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Cryptarchia as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, deployment: <Root_Deployment as sdk__::typed::FromValid>::from_valid(v__.get("deployment")?)?, log: match v__.get("log") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Log as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, metrics: match v__.get("metrics") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Metrics as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, network: <Network as sdk__::typed::FromValid>::from_valid(v__.get("network")?)?, pow: match v__.get("pow") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<Pow as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, public_send: match v__.get("public_send") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<PublicSend as sdk__::typed::FromValid>::from_valid(x1__)?), ::core::option::Option::None => ::core::option::Option::None }, time: <Time as sdk__::typed::FromValid>::from_valid(v__.get("time")?)?, }) } }
+impl sdk__::wipe::Wipe for Root { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.blend); if let ::core::option::Option::Some(x1__) = &mut self.cryptarchia { sdk__::wipe::Wipe::wipe(x1__); } self.cryptarchia = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.deployment); if let ::core::option::Option::Some(x1__) = &mut self.log { sdk__::wipe::Wipe::wipe(x1__); } self.log = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.metrics { sdk__::wipe::Wipe::wipe(x1__); } self.metrics = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.network); if let ::core::option::Option::Some(x1__) = &mut self.pow { sdk__::wipe::Wipe::wipe(x1__); } self.pow = ::core::option::Option::None; if let ::core::option::Option::Some(x1__) = &mut self.public_send { sdk__::wipe::Wipe::wipe(x1__); } self.public_send = ::core::option::Option::None; sdk__::wipe::Wipe::wipe(&mut self.time); } }
 impl sdk__::typed::Typed for Root { fn schema() -> &'static sdk__::schema::Node { &S__Root } }
-pub static S__Root: sdk__::schema::Node = sdk__::schema::Node::Map(&F__34);
+pub static S__Root: sdk__::schema::Node = sdk__::schema::Node::Map(&F__37);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Root_Deployment {
     Arm0(DeploymentFile),
@@ -3493,7 +4071,7 @@ impl sdk__::typed::Encode for Root_Deployment { fn encode(&self, s__: &mut dyn s
 impl sdk__::typed::FromValid for Root_Deployment { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { match sdk__::schema::select_arm(&S__Root_Deployment, v__)? { 0 => ::core::option::Option::Some(Self::Arm0(<DeploymentFile as sdk__::typed::FromValid>::from_valid(v__)?)), 1 => ::core::option::Option::Some(Self::Arm1), _ => ::core::option::Option::None } } }
 impl sdk__::wipe::Wipe for Root_Deployment { fn wipe(&mut self) { match self { Self::Arm0(x1__) => { sdk__::wipe::Wipe::wipe(x1__); } Self::Arm1 => {} }} }
 impl sdk__::typed::Typed for Root_Deployment { fn schema() -> &'static sdk__::schema::Node { &S__Root_Deployment } }
-static S__Root_Deployment: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__36, &P__40);
+static S__Root_Deployment: sdk__::schema::Node = sdk__::schema::Node::Choice(&I__39, &P__43);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Time {
     pub ntp_server: sdk__::typed::BoundedText<1, 255>,
@@ -3503,7 +4081,7 @@ impl sdk__::typed::Encode for Time { fn encode(&self, s__: &mut dyn sdk__::cbor:
 impl sdk__::typed::FromValid for Time { fn from_valid(v__: &sdk__::cbor::Value) -> ::core::option::Option<Self> { ::core::option::Option::Some(Self { ntp_server: <sdk__::typed::BoundedText<1, 255>>::new((v__.get("ntp_server")?).as_str()?).ok()?, update_interval: match v__.get("update_interval") { ::core::option::Option::Some(x1__) => ::core::option::Option::Some(<u32>::try_from((x1__).as_u64()?).ok()?), ::core::option::Option::None => ::core::option::Option::None }, }) } }
 impl sdk__::wipe::Wipe for Time { fn wipe(&mut self) { sdk__::wipe::Wipe::wipe(&mut self.ntp_server); if let ::core::option::Option::Some(x1__) = &mut self.update_interval { sdk__::wipe::Wipe::wipe(x1__); } self.update_interval = ::core::option::Option::None; } }
 impl sdk__::typed::Typed for Time { fn schema() -> &'static sdk__::schema::Node { &S__Time } }
-pub static S__Time: sdk__::schema::Node = sdk__::schema::Node::Map(&F__42);
+pub static S__Time: sdk__::schema::Node = sdk__::schema::Node::Map(&F__45);
 static F__1: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "port", optional: false, node: &sdk__::schema::UINT16 }];
 static F__2: [sdk__::schema::Field; 1] = [sdk__::schema::Field { name: "prolonged_bootstrap_period", optional: false, node: &sdk__::schema::UINT32 }];
 static N__3: sdk__::schema::Node = sdk__::schema::Node::Bytes(sdk__::schema::Size { min: 32, max: 32 });
@@ -3537,15 +4115,18 @@ static P__30: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
 static B__31: [sdk__::schema::Branch; 4] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("static")), next: ::core::option::Option::Some(&P__29) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Literal(sdk__::schema::Literal::Text("traversal")), next: ::core::option::Option::Some(&P__30) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Other, next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::NotApplicable, next: ::core::option::Option::None }];
 static P__32: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::ScalarLiteral, "", &B__31);
 static F__33: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "auto_claim", optional: true, node: &sdk__::schema::BOOL }, sdk__::schema::Field { name: "claim_tick_seconds", optional: true, node: &sdk__::schema::UINT32 }, sdk__::schema::Field { name: "max_threads", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "max_tickets_per_block", optional: true, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "mining", optional: true, node: &sdk__::schema::BOOL }];
-static F__34: [sdk__::schema::Field; 8] = [sdk__::schema::Field { name: "blend", optional: false, node: &S__Blend }, sdk__::schema::Field { name: "cryptarchia", optional: true, node: &S__Cryptarchia }, sdk__::schema::Field { name: "deployment", optional: false, node: &S__Root_Deployment }, sdk__::schema::Field { name: "log", optional: true, node: &S__Log }, sdk__::schema::Field { name: "metrics", optional: true, node: &S__Metrics }, sdk__::schema::Field { name: "network", optional: false, node: &S__Network }, sdk__::schema::Field { name: "pow", optional: true, node: &S__Pow }, sdk__::schema::Field { name: "time", optional: false, node: &S__Time }];
-static N__35: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("built-in"));
-static I__36: [&sdk__::schema::Node; 2] = [&S__DeploymentFile, &N__35];
-static P__37: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
-static P__38: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
-static B__39: [sdk__::schema::Branch; 8] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(0), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(1), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(2), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(3), next: ::core::option::Option::Some(&P__37) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(4), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(5), next: ::core::option::Option::Some(&P__38) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(6), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(7), next: ::core::option::Option::None }];
-static P__40: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::MajorType, "", &B__39);
-static N__41: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 255 });
-static F__42: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "ntp_server", optional: false, node: &N__41 }, sdk__::schema::Field { name: "update_interval", optional: true, node: &sdk__::schema::UINT32 }];
+static N__34: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 64 });
+static N__35: sdk__::schema::Node = sdk__::schema::Node::List(&N__34);
+static F__36: [sdk__::schema::Field; 5] = [sdk__::schema::Field { name: "kinds", optional: false, node: &N__35 }, sdk__::schema::Field { name: "max_operations", optional: false, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "max_size", optional: false, node: &sdk__::schema::UINT32 }, sdk__::schema::Field { name: "max_waiting", optional: false, node: &sdk__::schema::UINT16 }, sdk__::schema::Field { name: "proofs_per_second", optional: false, node: &sdk__::schema::UINT16 }];
+static F__37: [sdk__::schema::Field; 9] = [sdk__::schema::Field { name: "blend", optional: false, node: &S__Blend }, sdk__::schema::Field { name: "cryptarchia", optional: true, node: &S__Cryptarchia }, sdk__::schema::Field { name: "deployment", optional: false, node: &S__Root_Deployment }, sdk__::schema::Field { name: "log", optional: true, node: &S__Log }, sdk__::schema::Field { name: "metrics", optional: true, node: &S__Metrics }, sdk__::schema::Field { name: "network", optional: false, node: &S__Network }, sdk__::schema::Field { name: "pow", optional: true, node: &S__Pow }, sdk__::schema::Field { name: "public_send", optional: true, node: &S__PublicSend }, sdk__::schema::Field { name: "time", optional: false, node: &S__Time }];
+static N__38: sdk__::schema::Node = sdk__::schema::Node::Literal(sdk__::schema::Literal::Text("built-in"));
+static I__39: [&sdk__::schema::Node; 2] = [&S__DeploymentFile, &N__38];
+static P__40: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(1);
+static P__41: sdk__::schema::Plan = sdk__::schema::Plan::Leaf(0);
+static B__42: [sdk__::schema::Branch; 8] = [sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(0), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(1), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(2), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(3), next: ::core::option::Option::Some(&P__40) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(4), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(5), next: ::core::option::Option::Some(&P__41) }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(6), next: ::core::option::Option::None }, sdk__::schema::Branch { outcome: sdk__::schema::Outcome::Major(7), next: ::core::option::Option::None }];
+static P__43: sdk__::schema::Plan = sdk__::schema::Plan::Test(sdk__::schema::Test::MajorType, "", &B__42);
+static N__44: sdk__::schema::Node = sdk__::schema::Node::Text(sdk__::schema::Size { min: 1, max: 255 });
+static F__45: [sdk__::schema::Field; 2] = [sdk__::schema::Field { name: "ntp_server", optional: false, node: &N__44 }, sdk__::schema::Field { name: "update_interval", optional: true, node: &sdk__::schema::UINT32 }];
 }
 }
 /// The C mirror of blockchain_module_types.h: its declarations, laid out as the C compiler lays them out.
@@ -3820,6 +4401,65 @@ pub struct logos_blockchain_Transaction_response_AR_Not_found_t {
 pub struct logos_blockchain_Wallet_notes_response_AR_Not_found_t {
     pub status: *const ::std::ffi::c_char,
 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t {
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Channel_view_response_AR_Not_found_t {
+    pub status: *const ::std::ffi::c_char,
+}
+pub type logos_blockchain_public_read_Code_t = logos_tstr_size_1_64_t;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Hash_t {
+    pub data: [u8; 32],
+}
+pub type logos_blockchain_public_read_Kind_t = logos_tstr_size_1_64_t;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Note_id_t {
+    pub data: [u8; 32],
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Public_key_t {
+    pub data: [u8; 32],
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t {
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t {
+    pub has_fork_digest: bool,
+    pub fork_digest: [u8; 32],
+    pub status: *const ::std::ffi::c_char,
+    pub transaction: *const u8,
+    pub transaction_len: usize,
+}
+pub type logos_blockchain_public_read_Reason_t = logos_tstr_size_0_512_t;
+pub type logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_KIND_t = u32;
+pub const LOGOS_ARM_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_CASE_Bootstrapping: logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_KIND_t = 0;
+pub const LOGOS_ARM_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_CASE_Online: logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_KIND_t = 1;
+pub const LOGOS_ARM_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_CASE_Other: logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_KIND_t = 2;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t {
+    pub kind: logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_KIND_t,
+}
+pub type logos_blockchain_public_send_Code_t = logos_tstr_size_1_64_t;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Hash_t {
+    pub data: [u8; 32],
+}
+pub type logos_blockchain_public_send_Kind_t = logos_tstr_size_1_64_t;
+pub type logos_blockchain_public_send_Reason_t = logos_tstr_size_0_512_t;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_lcn_NS_metrics_source_Collect_open_metrics_text_response_AR_Map_text_t {
@@ -4522,6 +5162,109 @@ pub struct logos_blockchain_Zk_proof_t {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t {
+    pub code: logos_blockchain_public_read_Code_t,
+    pub reason: logos_blockchain_public_read_Reason_t,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Chain_moved_event_t {
+    pub lib: logos_blockchain_public_read_Hash_t,
+    pub lib_slot: u64,
+    pub tip: logos_blockchain_public_read_Hash_t,
+    pub tip_slot: u64,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Channel_view_response_AR_Ok_t {
+    pub accredited_keys: *const logos_blockchain_public_read_Public_key_t,
+    pub accredited_keys_count: usize,
+    pub config_tip_hash: logos_blockchain_public_read_Hash_t,
+    pub configuration_threshold: u16,
+    pub posting_timeframe: u32,
+    pub posting_timeout: u32,
+    pub status: *const ::std::ffi::c_char,
+    pub tip: logos_blockchain_public_read_Hash_t,
+    pub tip_message: logos_blockchain_public_read_Hash_t,
+    pub tip_sequencer: u16,
+    pub tip_sequencer_starting_slot: u64,
+    pub tip_slot: u64,
+    pub transfer_threshold: u16,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t {
+    pub code: logos_blockchain_public_read_Code_t,
+    pub reason: logos_blockchain_public_read_Reason_t,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Made_note_t {
+    pub output_index: u64,
+    pub public_key: logos_blockchain_public_read_Public_key_t,
+    pub value: u64,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Operation_gas_t {
+    pub gas: u64,
+    pub kind: logos_blockchain_public_read_Kind_t,
+    pub per_key: bool,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t {
+    pub code: logos_blockchain_public_read_Code_t,
+    pub reason: logos_blockchain_public_read_Reason_t,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t {
+    pub code: logos_blockchain_public_read_Code_t,
+    pub reason: logos_blockchain_public_read_Reason_t,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Send_terms_response_AR_Ok_t {
+    pub kinds: *const logos_blockchain_public_send_Kind_t,
+    pub kinds_count: usize,
+    pub max_operations: u64,
+    pub max_size: u64,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t {
+    pub code: logos_blockchain_public_send_Code_t,
+    pub reason: logos_blockchain_public_send_Reason_t,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Send_transaction_response_AR_Refused_t {
+    pub code: logos_blockchain_public_send_Code_t,
+    pub reason: logos_blockchain_public_send_Reason_t,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t {
+    pub status: *const ::std::ffi::c_char,
+    pub tx_hash: logos_blockchain_public_send_Hash_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t {
+    pub code: logos_blockchain_public_send_Code_t,
+    pub reason: logos_blockchain_public_send_Reason_t,
+    pub status: *const ::std::ffi::c_char,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct logos_lcn_NS_metrics_source_Failure_t {
     pub code: logos_lcn_NS_metrics_source_Failure_Code_t,
     pub has_detail: bool,
@@ -5075,6 +5818,107 @@ pub struct logos_blockchain_Wallet_notes_response_AR_Ok_t {
     pub status: *const ::std::ffi::c_char,
     pub tip: logos_blockchain_Header_id_t,
 }
+pub type logos_blockchain_public_read_Channel_view_response_KIND_t = u32;
+pub const LOGOS_ARM_blockchain_public_read_Channel_view_response_CASE_Not_found: logos_blockchain_public_read_Channel_view_response_KIND_t = 0;
+pub const LOGOS_ARM_blockchain_public_read_Channel_view_response_CASE_Ok: logos_blockchain_public_read_Channel_view_response_KIND_t = 1;
+pub const LOGOS_ARM_blockchain_public_read_Channel_view_response_CASE_Unavailable: logos_blockchain_public_read_Channel_view_response_KIND_t = 2;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_blockchain_public_read_Channel_view_response_t_value {
+    pub arm_Not_found: logos_blockchain_public_read_Channel_view_response_AR_Not_found_t,
+    pub arm_Ok: logos_blockchain_public_read_Channel_view_response_AR_Ok_t,
+    pub arm_Unavailable: logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Channel_view_response_t {
+    pub kind: logos_blockchain_public_read_Channel_view_response_KIND_t,
+    pub value: logos_blockchain_public_read_Channel_view_response_t_value,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Operation_effects_t {
+    pub has_channel_id: bool,
+    pub channel_id: logos_blockchain_public_read_Hash_t,
+    pub freed: *const logos_blockchain_public_read_Note_id_t,
+    pub freed_count: usize,
+    pub kind: logos_blockchain_public_read_Kind_t,
+    pub locked: *const logos_blockchain_public_read_Note_id_t,
+    pub locked_count: usize,
+    pub made: *const logos_blockchain_public_read_Made_note_t,
+    pub made_count: usize,
+    pub has_op_id: bool,
+    pub op_id: logos_blockchain_public_read_Hash_t,
+    pub spent: *const logos_blockchain_public_read_Note_id_t,
+    pub spent_count: usize,
+}
+pub type logos_blockchain_public_read_Raw_transaction_response_KIND_t = u32;
+pub const LOGOS_ARM_blockchain_public_read_Raw_transaction_response_CASE_Not_found: logos_blockchain_public_read_Raw_transaction_response_KIND_t = 0;
+pub const LOGOS_ARM_blockchain_public_read_Raw_transaction_response_CASE_Ok: logos_blockchain_public_read_Raw_transaction_response_KIND_t = 1;
+pub const LOGOS_ARM_blockchain_public_read_Raw_transaction_response_CASE_Unavailable: logos_blockchain_public_read_Raw_transaction_response_KIND_t = 2;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_blockchain_public_read_Raw_transaction_response_t_value {
+    pub arm_Not_found: logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t,
+    pub arm_Ok: logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t,
+    pub arm_Unavailable: logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Raw_transaction_response_t {
+    pub kind: logos_blockchain_public_read_Raw_transaction_response_KIND_t,
+    pub value: logos_blockchain_public_read_Raw_transaction_response_t_value,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t {
+    pub chain_id: logos_tstr_size_1_256_t,
+    pub execution_gas_price: u64,
+    pub has_fork_digest: bool,
+    pub fork_digest: [u8; 32],
+    pub lib: logos_blockchain_public_read_Hash_t,
+    pub lib_slot: u64,
+    pub max_operation_data: u64,
+    pub mode: logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t,
+    pub operation_gas: *const logos_blockchain_public_read_Operation_gas_t,
+    pub operation_gas_count: usize,
+    pub status: *const ::std::ffi::c_char,
+    pub storage_gas_price: u64,
+    pub tip: logos_blockchain_public_read_Hash_t,
+    pub tip_slot: u64,
+}
+pub type logos_blockchain_public_send_Send_terms_response_KIND_t = u32;
+pub const LOGOS_ARM_blockchain_public_send_Send_terms_response_CASE_Ok: logos_blockchain_public_send_Send_terms_response_KIND_t = 0;
+pub const LOGOS_ARM_blockchain_public_send_Send_terms_response_CASE_Unavailable: logos_blockchain_public_send_Send_terms_response_KIND_t = 1;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_blockchain_public_send_Send_terms_response_t_value {
+    pub arm_Ok: logos_blockchain_public_send_Send_terms_response_AR_Ok_t,
+    pub arm_Unavailable: logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Send_terms_response_t {
+    pub kind: logos_blockchain_public_send_Send_terms_response_KIND_t,
+    pub value: logos_blockchain_public_send_Send_terms_response_t_value,
+}
+pub type logos_blockchain_public_send_Send_transaction_response_KIND_t = u32;
+pub const LOGOS_ARM_blockchain_public_send_Send_transaction_response_CASE_Refused: logos_blockchain_public_send_Send_transaction_response_KIND_t = 0;
+pub const LOGOS_ARM_blockchain_public_send_Send_transaction_response_CASE_Submitted: logos_blockchain_public_send_Send_transaction_response_KIND_t = 1;
+pub const LOGOS_ARM_blockchain_public_send_Send_transaction_response_CASE_Unavailable: logos_blockchain_public_send_Send_transaction_response_KIND_t = 2;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_blockchain_public_send_Send_transaction_response_t_value {
+    pub arm_Refused: logos_blockchain_public_send_Send_transaction_response_AR_Refused_t,
+    pub arm_Submitted: logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t,
+    pub arm_Unavailable: logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_send_Send_transaction_response_t {
+    pub kind: logos_blockchain_public_send_Send_transaction_response_KIND_t,
+    pub value: logos_blockchain_public_send_Send_transaction_response_t_value,
+}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct logos_lcn_NS_metrics_source_Collect_metrics_response_AR_Map_failure_t {
@@ -5271,6 +6115,28 @@ pub struct logos_blockchain_Wallet_notes_response_t {
     pub kind: logos_blockchain_Wallet_notes_response_KIND_t,
     pub value: logos_blockchain_Wallet_notes_response_t_value,
 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Transaction_effects_t {
+    pub operations: *const logos_blockchain_public_read_Operation_effects_t,
+    pub operations_count: usize,
+    pub tx_hash: logos_blockchain_public_read_Hash_t,
+}
+pub type logos_blockchain_public_read_Transaction_terms_response_KIND_t = u32;
+pub const LOGOS_ARM_blockchain_public_read_Transaction_terms_response_CASE_Ok: logos_blockchain_public_read_Transaction_terms_response_KIND_t = 0;
+pub const LOGOS_ARM_blockchain_public_read_Transaction_terms_response_CASE_Unavailable: logos_blockchain_public_read_Transaction_terms_response_KIND_t = 1;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_blockchain_public_read_Transaction_terms_response_t_value {
+    pub arm_Ok: logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t,
+    pub arm_Unavailable: logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Transaction_terms_response_t {
+    pub kind: logos_blockchain_public_read_Transaction_terms_response_KIND_t,
+    pub value: logos_blockchain_public_read_Transaction_terms_response_t_value,
+}
 pub type logos_lcn_NS_metrics_source_Collect_metrics_response_KIND_t = u32;
 pub const LOGOS_ARM_lcn_NS_metrics_source_Collect_metrics_response_CASE_Map_failure: logos_lcn_NS_metrics_source_Collect_metrics_response_KIND_t = 0;
 pub const LOGOS_ARM_lcn_NS_metrics_source_Collect_metrics_response_CASE_Map_metrics: logos_lcn_NS_metrics_source_Collect_metrics_response_KIND_t = 1;
@@ -5371,6 +6237,17 @@ pub struct logos_blockchain_Wallet_fund_tx_response_AR_Ok_t {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Block_effects_t {
+    pub block: *const logos_blockchain_public_read_Operation_effects_t,
+    pub block_count: usize,
+    pub header_id: logos_blockchain_public_read_Hash_t,
+    pub parent_id: logos_blockchain_public_read_Hash_t,
+    pub slot: u64,
+    pub transactions: *const logos_blockchain_public_read_Transaction_effects_t,
+    pub transactions_count: usize,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct logos_blockchain_Block_events_response_AR_Ok_t {
     pub events: *const logos_blockchain_Block_event_item_t,
     pub events_count: usize,
@@ -5397,6 +6274,18 @@ pub union logos_blockchain_Wallet_fund_tx_response_t_value {
 pub struct logos_blockchain_Wallet_fund_tx_response_t {
     pub kind: logos_blockchain_Wallet_fund_tx_response_KIND_t,
     pub value: logos_blockchain_Wallet_fund_tx_response_t_value,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Chain_effects_response_AR_Ok_t {
+    pub blocks: *const logos_blockchain_public_read_Block_effects_t,
+    pub blocks_count: usize,
+    pub lib: logos_blockchain_public_read_Hash_t,
+    pub lib_slot: u64,
+    pub has_next_slot: bool,
+    pub next_slot: u64,
+    pub status: *const ::std::ffi::c_char,
+    pub tip: logos_blockchain_public_read_Hash_t,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -5430,6 +6319,23 @@ pub struct logos_blockchain_Block_events_response_t {
 pub struct logos_blockchain_Transaction_response_AR_Ok_t {
     pub status: *const ::std::ffi::c_char,
     pub transaction: logos_blockchain_Transaction_data_t,
+}
+pub type logos_blockchain_public_read_Chain_effects_response_KIND_t = u32;
+pub const LOGOS_ARM_blockchain_public_read_Chain_effects_response_CASE_Not_found: logos_blockchain_public_read_Chain_effects_response_KIND_t = 0;
+pub const LOGOS_ARM_blockchain_public_read_Chain_effects_response_CASE_Ok: logos_blockchain_public_read_Chain_effects_response_KIND_t = 1;
+pub const LOGOS_ARM_blockchain_public_read_Chain_effects_response_CASE_Unavailable: logos_blockchain_public_read_Chain_effects_response_KIND_t = 2;
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union logos_blockchain_public_read_Chain_effects_response_t_value {
+    pub arm_Not_found: logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t,
+    pub arm_Ok: logos_blockchain_public_read_Chain_effects_response_AR_Ok_t,
+    pub arm_Unavailable: logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct logos_blockchain_public_read_Chain_effects_response_t {
+    pub kind: logos_blockchain_public_read_Chain_effects_response_KIND_t,
+    pub value: logos_blockchain_public_read_Chain_effects_response_t_value,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -5557,4 +6463,10 @@ pub type logos_blockchain_Wallet_fund_tx_FN_t = unsafe extern "C" fn(*mut sdk__:
 pub type logos_blockchain_Wallet_notes_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *const logos_blockchain_Key_t, bool, *const logos_blockchain_Header_id_t, *mut logos_blockchain_Wallet_notes_response_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_lcn_NS_metrics_source_Collect_metrics_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *mut logos_lcn_NS_metrics_source_Collect_metrics_response_t) -> sdk__::abi::c::logos_result_t;
 pub type logos_lcn_NS_metrics_source_Collect_open_metrics_text_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *mut logos_lcn_NS_metrics_source_Collect_open_metrics_text_response_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_blockchain_public_send_Send_terms_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *mut logos_blockchain_public_send_Send_terms_response_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_blockchain_public_send_Send_transaction_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *const u8, usize, *mut logos_blockchain_public_send_Send_transaction_response_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_blockchain_public_read_Chain_effects_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, u64, bool, *const logos_blockchain_public_read_Hash_t, *mut logos_blockchain_public_read_Chain_effects_response_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_blockchain_public_read_Channel_view_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *const logos_blockchain_public_read_Hash_t, *mut logos_blockchain_public_read_Channel_view_response_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_blockchain_public_read_Raw_transaction_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, bool, *const logos_blockchain_public_read_Hash_t, *const logos_blockchain_public_read_Hash_t, *mut logos_blockchain_public_read_Raw_transaction_response_t) -> sdk__::abi::c::logos_result_t;
+pub type logos_blockchain_public_read_Transaction_terms_FN_t = unsafe extern "C" fn(*mut sdk__::abi::c::logos_module_context_t, *mut sdk__::abi::c::logos_response_owner_t, *mut logos_blockchain_public_read_Transaction_terms_response_t) -> sdk__::abi::c::logos_result_t;
 }

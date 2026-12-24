@@ -35,12 +35,16 @@ pub trait Provider: Send + Sync + 'static {
     fn block_events(&self, request: t__::blockchain::BlockEventsRequest) -> ::core::result::Result<t__::blockchain::BlockEventsResponse, sdk__::failure::Failure>;
     /// Handles `blocks` (`blockchain.blocks`).
     fn blocks(&self, request: t__::blockchain::BlocksRequest) -> ::core::result::Result<t__::blockchain::BlocksResponse, sdk__::failure::Failure>;
+    /// Handles `chain_effects` (`blockchain_public_read.chain_effects`).
+    fn chain_effects(&self, request: t__::blockchain_public_read::ChainEffectsRequest) -> ::core::result::Result<t__::blockchain_public_read::ChainEffectsResponse, sdk__::failure::Failure>;
     /// Handles `channel_deposit` (`blockchain.channel_deposit`).
     fn channel_deposit(&self, request: t__::blockchain::ChannelDepositRequest) -> ::core::result::Result<t__::blockchain::ChannelDepositResponse, sdk__::failure::Failure>;
     /// Handles `channel_deposit_with_notes` (`blockchain.channel_deposit_with_notes`).
     fn channel_deposit_with_notes(&self, request: t__::blockchain::ChannelDepositWithNotesRequest) -> ::core::result::Result<t__::blockchain::ChannelDepositWithNotesResponse, sdk__::failure::Failure>;
     /// Handles `channel_state` (`blockchain.channel_state`).
     fn channel_state(&self, request: t__::blockchain::ChannelStateRequest) -> ::core::result::Result<t__::blockchain::ChannelStateResponse, sdk__::failure::Failure>;
+    /// Handles `channel_view` (`blockchain_public_read.channel_view`).
+    fn channel_view(&self, request: t__::blockchain_public_read::ChannelViewRequest) -> ::core::result::Result<t__::blockchain_public_read::ChannelViewResponse, sdk__::failure::Failure>;
     /// Handles `claimable_vouchers` (`blockchain.claimable_vouchers`).
     fn claimable_vouchers(&self, request: t__::blockchain::ClaimableVouchersRequest) -> ::core::result::Result<t__::blockchain::ClaimableVouchersResponse, sdk__::failure::Failure>;
     /// Handles `collect_metrics` (`lcn.metrics_source.collect_metrics`).
@@ -79,6 +83,12 @@ pub trait Provider: Send + Sync + 'static {
     fn pow_status(&self, request: t__::blockchain::PowStatusRequest) -> ::core::result::Result<t__::blockchain::PowStatusResponse, sdk__::failure::Failure>;
     /// Handles `pow_stop_mining` (`blockchain.pow_stop_mining`).
     fn pow_stop_mining(&self, request: t__::blockchain::PowStopMiningRequest) -> ::core::result::Result<t__::blockchain::PowStopMiningResponse, sdk__::failure::Failure>;
+    /// Handles `raw_transaction` (`blockchain_public_read.raw_transaction`).
+    fn raw_transaction(&self, request: t__::blockchain_public_read::RawTransactionRequest) -> ::core::result::Result<t__::blockchain_public_read::RawTransactionResponse, sdk__::failure::Failure>;
+    /// Handles `send_terms` (`blockchain_public_send.send_terms`).
+    fn send_terms(&self, request: t__::blockchain_public_send::SendTermsRequest) -> ::core::result::Result<t__::blockchain_public_send::SendTermsResponse, sdk__::failure::Failure>;
+    /// Handles `send_transaction` (`blockchain_public_send.send_transaction`).
+    fn send_transaction(&self, request: t__::blockchain_public_send::SendTransactionRequest) -> ::core::result::Result<t__::blockchain_public_send::SendTransactionResponse, sdk__::failure::Failure>;
     /// Handles `spend_status` (`blockchain.spend_status`).
     fn spend_status(&self, request: t__::blockchain::SpendStatusRequest) -> ::core::result::Result<t__::blockchain::SpendStatusResponse, sdk__::failure::Failure>;
     /// Handles `submit_signed_transaction` (`blockchain.submit_signed_transaction`).
@@ -87,6 +97,8 @@ pub trait Provider: Send + Sync + 'static {
     fn time_info(&self, request: t__::blockchain::TimeInfoRequest) -> ::core::result::Result<t__::blockchain::TimeInfoResponse, sdk__::failure::Failure>;
     /// Handles `transaction` (`blockchain.transaction`).
     fn transaction(&self, request: t__::blockchain::TransactionRequest) -> ::core::result::Result<t__::blockchain::TransactionResponse, sdk__::failure::Failure>;
+    /// Handles `transaction_terms` (`blockchain_public_read.transaction_terms`).
+    fn transaction_terms(&self, request: t__::blockchain_public_read::TransactionTermsRequest) -> ::core::result::Result<t__::blockchain_public_read::TransactionTermsResponse, sdk__::failure::Failure>;
     /// Handles `transfer_funds` (`blockchain.transfer_funds`).
     fn transfer_funds(&self, request: t__::blockchain::TransferFundsRequest) -> ::core::result::Result<t__::blockchain::TransferFundsResponse, sdk__::failure::Failure>;
     /// Handles `wallet_fund_tx` (`blockchain.wallet_fund_tx`).
@@ -126,12 +138,16 @@ pub trait ConfinedProvider: ::core::marker::Sized + 'static {
     fn block_events(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::BlockEventsRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::BlockEventsResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `blocks` (`blockchain.blocks`) asynchronously on the confined module thread.
     fn blocks(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::BlocksRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::BlocksResponse, sdk__::failure::Failure>> + 'static>>;
+    /// Handles `chain_effects` (`blockchain_public_read.chain_effects`) asynchronously on the confined module thread.
+    fn chain_effects(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain_public_read::ChainEffectsRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain_public_read::ChainEffectsResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `channel_deposit` (`blockchain.channel_deposit`) asynchronously on the confined module thread.
     fn channel_deposit(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::ChannelDepositRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::ChannelDepositResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `channel_deposit_with_notes` (`blockchain.channel_deposit_with_notes`) asynchronously on the confined module thread.
     fn channel_deposit_with_notes(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::ChannelDepositWithNotesRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::ChannelDepositWithNotesResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `channel_state` (`blockchain.channel_state`) asynchronously on the confined module thread.
     fn channel_state(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::ChannelStateRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::ChannelStateResponse, sdk__::failure::Failure>> + 'static>>;
+    /// Handles `channel_view` (`blockchain_public_read.channel_view`) asynchronously on the confined module thread.
+    fn channel_view(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain_public_read::ChannelViewRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain_public_read::ChannelViewResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `claimable_vouchers` (`blockchain.claimable_vouchers`) asynchronously on the confined module thread.
     fn claimable_vouchers(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::ClaimableVouchersRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::ClaimableVouchersResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `collect_metrics` (`lcn.metrics_source.collect_metrics`) asynchronously on the confined module thread.
@@ -170,6 +186,12 @@ pub trait ConfinedProvider: ::core::marker::Sized + 'static {
     fn pow_status(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::PowStatusRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::PowStatusResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `pow_stop_mining` (`blockchain.pow_stop_mining`) asynchronously on the confined module thread.
     fn pow_stop_mining(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::PowStopMiningRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::PowStopMiningResponse, sdk__::failure::Failure>> + 'static>>;
+    /// Handles `raw_transaction` (`blockchain_public_read.raw_transaction`) asynchronously on the confined module thread.
+    fn raw_transaction(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain_public_read::RawTransactionRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain_public_read::RawTransactionResponse, sdk__::failure::Failure>> + 'static>>;
+    /// Handles `send_terms` (`blockchain_public_send.send_terms`) asynchronously on the confined module thread.
+    fn send_terms(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain_public_send::SendTermsRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain_public_send::SendTermsResponse, sdk__::failure::Failure>> + 'static>>;
+    /// Handles `send_transaction` (`blockchain_public_send.send_transaction`) asynchronously on the confined module thread.
+    fn send_transaction(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain_public_send::SendTransactionRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain_public_send::SendTransactionResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `spend_status` (`blockchain.spend_status`) asynchronously on the confined module thread.
     fn spend_status(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::SpendStatusRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::SpendStatusResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `submit_signed_transaction` (`blockchain.submit_signed_transaction`) asynchronously on the confined module thread.
@@ -178,6 +200,8 @@ pub trait ConfinedProvider: ::core::marker::Sized + 'static {
     fn time_info(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::TimeInfoRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::TimeInfoResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `transaction` (`blockchain.transaction`) asynchronously on the confined module thread.
     fn transaction(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::TransactionRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::TransactionResponse, sdk__::failure::Failure>> + 'static>>;
+    /// Handles `transaction_terms` (`blockchain_public_read.transaction_terms`) asynchronously on the confined module thread.
+    fn transaction_terms(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain_public_read::TransactionTermsRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain_public_read::TransactionTermsResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `transfer_funds` (`blockchain.transfer_funds`) asynchronously on the confined module thread.
     fn transfer_funds(self: ::std::rc::Rc<Self>, inv: sdk__::async_provider::Invocation, request: t__::blockchain::TransferFundsRequest) -> ::std::pin::Pin<::std::boxed::Box<dyn ::core::future::Future<Output = ::core::result::Result<t__::blockchain::TransferFundsResponse, sdk__::failure::Failure>> + 'static>>;
     /// Handles `wallet_fund_tx` (`blockchain.wallet_fund_tx`) asynchronously on the confined module thread.
@@ -1024,6 +1048,174 @@ unsafe fn c_out_logos_blockchain_Wallet_notes_response_AR_Not_found_t<'v>(a__: &
         0 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Channel_view_response_AR_Not_found_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_AR_Not_found_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Channel_view_response_AR_Not_found_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_AR_Not_found_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Hash_t(f__: &mut sdk__::convert::InFrame, _inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Hash_t>() };
+    ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Bytes(s__.data.to_vec())))
+}
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Hash_t<'v>(_a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Hash_t>() };
+    sdk__::convert::out_exact_bytes(f__.v, &mut d__.data)?;
+    ::core::result::Result::Ok(::core::option::Option::None)
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Note_id_t(f__: &mut sdk__::convert::InFrame, _inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Note_id_t>() };
+    ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Bytes(s__.data.to_vec())))
+}
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Note_id_t<'v>(_a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Note_id_t>() };
+    sdk__::convert::out_exact_bytes(f__.v, &mut d__.data)?;
+    ::core::result::Result::Ok(::core::option::Option::None)
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Public_key_t(f__: &mut sdk__::convert::InFrame, _inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Public_key_t>() };
+    ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Bytes(s__.data.to_vec())))
+}
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Public_key_t<'v>(_a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Public_key_t>() };
+    sdk__::convert::out_exact_bytes(f__.v, &mut d__.data)?;
+    ::core::result::Result::Ok(::core::option::Option::None)
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { if !s__.has_fork_digest { f__.pc = 1; continue; } f__.entries.push((sdk__::cbor::Value::text("fork_digest"), sdk__::cbor::Value::Bytes(s__.fork_digest[..32].to_vec()))); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 2; }
+        2 => { let v__ = unsafe { sdk__::arena::in_bytes(s__.transaction, s__.transaction_len)? }; f__.entries.push((sdk__::cbor::Value::text("transaction"), v__)); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let ::core::option::Option::Some(fv__) = f__.v.get("fork_digest") else { d__.has_fork_digest = false; f__.pc = 1; continue; }; d__.has_fork_digest = true; sdk__::convert::out_exact_bytes(fv__, &mut d__.fork_digest)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("transaction").ok_or_else(|| ::std::string::String::from("missing field"))?; let (p__, n__) = sdk__::convert::out_bytes(a__, fv__)?; d__.transaction = p__; d__.transaction_len = n__; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t>() };
+    match s__.kind {
+        0 => ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::text("bootstrapping"))),
+        1 => ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::text("online"))),
+        2 => ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::text("other"))),
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::blockchain_public_read::TransactionTermsResponse_Ok_Mode as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        2 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::None) }
+        1 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::None) }
+        0 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::None) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Hash_t(f__: &mut sdk__::convert::InFrame, _inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Hash_t>() };
+    ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Bytes(s__.data.to_vec())))
+}
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Hash_t<'v>(_a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Hash_t>() };
+    sdk__::convert::out_exact_bytes(f__.v, &mut d__.data)?;
+    ::core::result::Result::Ok(::core::option::Option::None)
 }
 
 #[rustfmt::skip]
@@ -3405,6 +3597,347 @@ unsafe fn c_out_logos_blockchain_Zk_proof_t<'v>(a__: &mut sdk__::arena::CallAren
 }
 
 #[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("code"), unsafe { sdk__::arena::in_text(s__.code)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("reason"), unsafe { sdk__::arena::in_text(s__.reason)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("reason").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.reason = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Chain_moved_event_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Chain_moved_event_t>() };
+    loop { match f__.pc {
+        0 => { f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.lib).cast(), f__.depth + 1))); }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("lib"), inc__.take().unwrap())); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("lib_slot"), sdk__::cbor::Value::Uint(s__.lib_slot))); f__.pc = 3; }
+        3 => { f__.pc = 4; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.tip).cast(), f__.depth + 1))); }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("tip"), inc__.take().unwrap())); f__.pc = 5; }
+        5 => { f__.entries.push((sdk__::cbor::Value::text("tip_slot"), sdk__::cbor::Value::Uint(s__.tip_slot))); f__.pc = 6; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Chain_moved_event_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Chain_moved_event_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("lib").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.lib).cast(), f__.depth + 1))); }
+        1 => { let fv__ = f__.v.get("lib_slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.lib_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("tip").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.tip).cast(), f__.depth + 1))); }
+        3 => { let fv__ = f__.v.get("tip_slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.tip_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Channel_view_response_AR_Ok_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let n__ = sdk__::arena::counted(s__.accredited_keys, s__.accredited_keys_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("accredited_keys"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 2; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Public_key_t, s__.accredited_keys.cast(), f__.depth + 2))); } }
+        1 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.accredited_keys_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Public_key_t, unsafe { s__.accredited_keys.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("accredited_keys"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 2; }
+        2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.config_tip_hash).cast(), f__.depth + 1))); }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("config_tip_hash"), inc__.take().unwrap())); f__.pc = 4; }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("configuration_threshold"), sdk__::cbor::Value::Uint(u64::from(s__.configuration_threshold)))); f__.pc = 5; }
+        5 => { f__.entries.push((sdk__::cbor::Value::text("posting_timeframe"), sdk__::cbor::Value::Uint(u64::from(s__.posting_timeframe)))); f__.pc = 6; }
+        6 => { f__.entries.push((sdk__::cbor::Value::text("posting_timeout"), sdk__::cbor::Value::Uint(u64::from(s__.posting_timeout)))); f__.pc = 7; }
+        7 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 8; }
+        8 => { f__.pc = 9; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.tip).cast(), f__.depth + 1))); }
+        9 => { f__.entries.push((sdk__::cbor::Value::text("tip"), inc__.take().unwrap())); f__.pc = 10; }
+        10 => { f__.pc = 11; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.tip_message).cast(), f__.depth + 1))); }
+        11 => { f__.entries.push((sdk__::cbor::Value::text("tip_message"), inc__.take().unwrap())); f__.pc = 12; }
+        12 => { f__.entries.push((sdk__::cbor::Value::text("tip_sequencer"), sdk__::cbor::Value::Uint(u64::from(s__.tip_sequencer)))); f__.pc = 13; }
+        13 => { f__.entries.push((sdk__::cbor::Value::text("tip_sequencer_starting_slot"), sdk__::cbor::Value::Uint(s__.tip_sequencer_starting_slot))); f__.pc = 14; }
+        14 => { f__.entries.push((sdk__::cbor::Value::text("tip_slot"), sdk__::cbor::Value::Uint(s__.tip_slot))); f__.pc = 15; }
+        15 => { f__.entries.push((sdk__::cbor::Value::text("transfer_threshold"), sdk__::cbor::Value::Uint(u64::from(s__.transfer_threshold)))); f__.pc = 16; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Channel_view_response_AR_Ok_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("accredited_keys").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Public_key_t>(xs__.len())?; d__.accredited_keys = buf__.cast_const(); d__.accredited_keys_count = xs__.len(); if xs__.is_empty() { f__.pc = 2; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Public_key_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        1 => { let xs__ = f__.v.get("accredited_keys").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Public_key_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Public_key_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("config_tip_hash").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.config_tip_hash).cast(), f__.depth + 1))); }
+        3 => { let fv__ = f__.v.get("configuration_threshold").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.configuration_threshold = sdk__::convert::out_u16(fv__)?; f__.pc = 4; }
+        4 => { let fv__ = f__.v.get("posting_timeframe").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.posting_timeframe = sdk__::convert::out_u32(fv__)?; f__.pc = 5; }
+        5 => { let fv__ = f__.v.get("posting_timeout").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.posting_timeout = sdk__::convert::out_u32(fv__)?; f__.pc = 6; }
+        6 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 7; }
+        7 => { let fv__ = f__.v.get("tip").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 8; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.tip).cast(), f__.depth + 1))); }
+        8 => { let fv__ = f__.v.get("tip_message").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 9; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.tip_message).cast(), f__.depth + 1))); }
+        9 => { let fv__ = f__.v.get("tip_sequencer").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.tip_sequencer = sdk__::convert::out_u16(fv__)?; f__.pc = 10; }
+        10 => { let fv__ = f__.v.get("tip_sequencer_starting_slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.tip_sequencer_starting_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 11; }
+        11 => { let fv__ = f__.v.get("tip_slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.tip_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 12; }
+        12 => { let fv__ = f__.v.get("transfer_threshold").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.transfer_threshold = sdk__::convert::out_u16(fv__)?; f__.pc = 13; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("code"), unsafe { sdk__::arena::in_text(s__.code)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("reason"), unsafe { sdk__::arena::in_text(s__.reason)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("reason").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.reason = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Made_note_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Made_note_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("output_index"), sdk__::cbor::Value::Uint(s__.output_index))); f__.pc = 1; }
+        1 => { f__.pc = 2; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Public_key_t, (&raw const s__.public_key).cast(), f__.depth + 1))); }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("public_key"), inc__.take().unwrap())); f__.pc = 3; }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("value"), sdk__::cbor::Value::Uint(s__.value))); f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Made_note_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Made_note_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("output_index").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.output_index = sdk__::convert::out_u64(fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("public_key").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Public_key_t, fv__, (&raw mut d__.public_key).cast(), f__.depth + 1))); }
+        2 => { let fv__ = f__.v.get("value").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.value = sdk__::convert::out_u64(fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Operation_gas_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Operation_gas_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("gas"), sdk__::cbor::Value::Uint(s__.gas))); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("kind"), unsafe { sdk__::arena::in_text(s__.kind)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("per_key"), sdk__::cbor::Value::Bool(s__.per_key))); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Operation_gas_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Operation_gas_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("gas").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.gas = sdk__::convert::out_u64(fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("kind").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.kind = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("per_key").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.per_key = sdk__::convert::out_bool(fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("code"), unsafe { sdk__::arena::in_text(s__.code)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("reason"), unsafe { sdk__::arena::in_text(s__.reason)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("reason").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.reason = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("code"), unsafe { sdk__::arena::in_text(s__.code)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("reason"), unsafe { sdk__::arena::in_text(s__.reason)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("reason").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.reason = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Send_terms_response_AR_Ok_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Send_terms_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let n__ = sdk__::arena::counted(s__.kinds, s__.kinds_count)?; let mut out__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.kinds.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("kinds"), out__.finish())); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("max_operations"), sdk__::cbor::Value::Uint(s__.max_operations))); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("max_size"), sdk__::cbor::Value::Uint(s__.max_size))); f__.pc = 3; }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Send_terms_response_AR_Ok_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Send_terms_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("kinds").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_send_Kind_t>(xs__.len())?; for (i__, x__) in xs__.iter().enumerate() { unsafe { *buf__.add(i__) = sdk__::convert::out_text(a__, x__)?; } } d__.kinds = buf__.cast_const(); d__.kinds_count = xs__.len(); f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("max_operations").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.max_operations = sdk__::convert::out_u64(fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("max_size").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.max_size = sdk__::convert::out_u64(fv__)?; f__.pc = 3; }
+        3 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("code"), unsafe { sdk__::arena::in_text(s__.code)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("reason"), unsafe { sdk__::arena::in_text(s__.reason)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("reason").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.reason = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Send_transaction_response_AR_Refused_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_AR_Refused_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("code"), unsafe { sdk__::arena::in_text(s__.code)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("reason"), unsafe { sdk__::arena::in_text(s__.reason)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Send_transaction_response_AR_Refused_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_AR_Refused_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("reason").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.reason = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 1; }
+        1 => { f__.pc = 2; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_send_Hash_t, (&raw const s__.tx_hash).cast(), f__.depth + 1))); }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("tx_hash"), inc__.take().unwrap())); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("tx_hash").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Hash_t, fv__, (&raw mut d__.tx_hash).cast(), f__.depth + 1))); }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("code"), unsafe { sdk__::arena::in_text(s__.code)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("reason"), unsafe { sdk__::arena::in_text(s__.reason)? })); f__.pc = 2; }
+        2 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("code").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.code = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("reason").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.reason = sdk__::convert::out_text(a__, fv__)?; f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 3; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
 unsafe fn c_in_logos_lcn_NS_metrics_source_Failure_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_lcn_NS_metrics_source_Failure_t>() };
@@ -4562,6 +5095,205 @@ unsafe fn c_out_logos_blockchain_Wallet_notes_response_AR_Ok_t<'v>(a__: &mut sdk
 }
 
 #[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Channel_view_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Channel_view_response_AR_Not_found_t, (unsafe { &raw const s__.value.arm_Not_found }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Channel_view_response_AR_Ok_t, (unsafe { &raw const s__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        2 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t, (unsafe { &raw const s__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_blockchain_public_read_Channel_view_response_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Channel_view_response_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Channel_view_response_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::blockchain_public_read::ChannelViewResponse as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Channel_view_response_AR_Not_found_t, f__.v, (unsafe { &raw mut d__.value.arm_Not_found }).cast(), f__.depth + 1))) }
+        2 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Channel_view_response_AR_Ok_t, f__.v, (unsafe { &raw mut d__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        1 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Channel_view_response_AR_Unavailable_t, f__.v, (unsafe { &raw mut d__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Operation_effects_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Operation_effects_t>() };
+    loop { match f__.pc {
+        0 => { if !s__.has_channel_id { f__.pc = 2; continue; } f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.channel_id).cast(), f__.depth + 1))); }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("channel_id"), inc__.take().unwrap())); f__.pc = 2; }
+        2 => { let n__ = sdk__::arena::counted(s__.freed, s__.freed_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("freed"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 4; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Note_id_t, s__.freed.cast(), f__.depth + 2))); } }
+        3 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.freed_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Note_id_t, unsafe { s__.freed.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("freed"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 4; }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("kind"), unsafe { sdk__::arena::in_text(s__.kind)? })); f__.pc = 5; }
+        5 => { let n__ = sdk__::arena::counted(s__.locked, s__.locked_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("locked"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 7; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 6; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Note_id_t, s__.locked.cast(), f__.depth + 2))); } }
+        6 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.locked_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Note_id_t, unsafe { s__.locked.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("locked"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 7; }
+        7 => { let n__ = sdk__::arena::counted(s__.made, s__.made_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("made"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 9; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 8; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Made_note_t, s__.made.cast(), f__.depth + 2))); } }
+        8 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.made_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Made_note_t, unsafe { s__.made.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("made"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 9; }
+        9 => { if !s__.has_op_id { f__.pc = 11; continue; } f__.pc = 10; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.op_id).cast(), f__.depth + 1))); }
+        10 => { f__.entries.push((sdk__::cbor::Value::text("op_id"), inc__.take().unwrap())); f__.pc = 11; }
+        11 => { let n__ = sdk__::arena::counted(s__.spent, s__.spent_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("spent"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 13; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 12; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Note_id_t, s__.spent.cast(), f__.depth + 2))); } }
+        12 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.spent_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Note_id_t, unsafe { s__.spent.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("spent"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 13; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Operation_effects_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Operation_effects_t>() };
+    loop { match f__.pc {
+        0 => { let ::core::option::Option::Some(fv__) = f__.v.get("channel_id") else { d__.has_channel_id = false; f__.pc = 1; continue; }; d__.has_channel_id = true; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.channel_id).cast(), f__.depth + 1))); }
+        1 => { let fv__ = f__.v.get("freed").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Note_id_t>(xs__.len())?; d__.freed = buf__.cast_const(); d__.freed_count = xs__.len(); if xs__.is_empty() { f__.pc = 3; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Note_id_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        2 => { let xs__ = f__.v.get("freed").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Note_id_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Note_id_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 3; }
+        3 => { let fv__ = f__.v.get("kind").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.kind = sdk__::convert::out_text(a__, fv__)?; f__.pc = 4; }
+        4 => { let fv__ = f__.v.get("locked").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Note_id_t>(xs__.len())?; d__.locked = buf__.cast_const(); d__.locked_count = xs__.len(); if xs__.is_empty() { f__.pc = 6; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 5; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Note_id_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        5 => { let xs__ = f__.v.get("locked").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Note_id_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Note_id_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 6; }
+        6 => { let fv__ = f__.v.get("made").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Made_note_t>(xs__.len())?; d__.made = buf__.cast_const(); d__.made_count = xs__.len(); if xs__.is_empty() { f__.pc = 8; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 7; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Made_note_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        7 => { let xs__ = f__.v.get("made").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Made_note_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Made_note_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 8; }
+        8 => { let ::core::option::Option::Some(fv__) = f__.v.get("op_id") else { d__.has_op_id = false; f__.pc = 9; continue; }; d__.has_op_id = true; f__.pc = 9; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.op_id).cast(), f__.depth + 1))); }
+        9 => { let fv__ = f__.v.get("spent").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Note_id_t>(xs__.len())?; d__.spent = buf__.cast_const(); d__.spent_count = xs__.len(); if xs__.is_empty() { f__.pc = 11; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 10; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Note_id_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        10 => { let xs__ = f__.v.get("spent").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Note_id_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Note_id_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 11; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Raw_transaction_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t, (unsafe { &raw const s__.value.arm_Not_found }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t, (unsafe { &raw const s__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        2 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t, (unsafe { &raw const s__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_blockchain_public_read_Raw_transaction_response_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Raw_transaction_response_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Raw_transaction_response_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::blockchain_public_read::RawTransactionResponse as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Raw_transaction_response_AR_Not_found_t, f__.v, (unsafe { &raw mut d__.value.arm_Not_found }).cast(), f__.depth + 1))) }
+        2 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Raw_transaction_response_AR_Ok_t, f__.v, (unsafe { &raw mut d__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        1 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Raw_transaction_response_AR_Unavailable_t, f__.v, (unsafe { &raw mut d__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { f__.entries.push((sdk__::cbor::Value::text("chain_id"), unsafe { sdk__::arena::in_text(s__.chain_id)? })); f__.pc = 1; }
+        1 => { f__.entries.push((sdk__::cbor::Value::text("execution_gas_price"), sdk__::cbor::Value::Uint(s__.execution_gas_price))); f__.pc = 2; }
+        2 => { if !s__.has_fork_digest { f__.pc = 3; continue; } f__.entries.push((sdk__::cbor::Value::text("fork_digest"), sdk__::cbor::Value::Bytes(s__.fork_digest[..32].to_vec()))); f__.pc = 3; }
+        3 => { f__.pc = 4; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.lib).cast(), f__.depth + 1))); }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("lib"), inc__.take().unwrap())); f__.pc = 5; }
+        5 => { f__.entries.push((sdk__::cbor::Value::text("lib_slot"), sdk__::cbor::Value::Uint(s__.lib_slot))); f__.pc = 6; }
+        6 => { f__.entries.push((sdk__::cbor::Value::text("max_operation_data"), sdk__::cbor::Value::Uint(s__.max_operation_data))); f__.pc = 7; }
+        7 => { f__.pc = 8; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t, (&raw const s__.mode).cast(), f__.depth + 1))); }
+        8 => { f__.entries.push((sdk__::cbor::Value::text("mode"), inc__.take().unwrap())); f__.pc = 9; }
+        9 => { let n__ = sdk__::arena::counted(s__.operation_gas, s__.operation_gas_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("operation_gas"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 11; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 10; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Operation_gas_t, s__.operation_gas.cast(), f__.depth + 2))); } }
+        10 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.operation_gas_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Operation_gas_t, unsafe { s__.operation_gas.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("operation_gas"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 11; }
+        11 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 12; }
+        12 => { f__.entries.push((sdk__::cbor::Value::text("storage_gas_price"), sdk__::cbor::Value::Uint(s__.storage_gas_price))); f__.pc = 13; }
+        13 => { f__.pc = 14; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.tip).cast(), f__.depth + 1))); }
+        14 => { f__.entries.push((sdk__::cbor::Value::text("tip"), inc__.take().unwrap())); f__.pc = 15; }
+        15 => { f__.entries.push((sdk__::cbor::Value::text("tip_slot"), sdk__::cbor::Value::Uint(s__.tip_slot))); f__.pc = 16; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("chain_id").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.chain_id = sdk__::convert::out_text(a__, fv__)?; f__.pc = 1; }
+        1 => { let fv__ = f__.v.get("execution_gas_price").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.execution_gas_price = sdk__::convert::out_u64(fv__)?; f__.pc = 2; }
+        2 => { let ::core::option::Option::Some(fv__) = f__.v.get("fork_digest") else { d__.has_fork_digest = false; f__.pc = 3; continue; }; d__.has_fork_digest = true; sdk__::convert::out_exact_bytes(fv__, &mut d__.fork_digest)?; f__.pc = 3; }
+        3 => { let fv__ = f__.v.get("lib").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 4; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.lib).cast(), f__.depth + 1))); }
+        4 => { let fv__ = f__.v.get("lib_slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.lib_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 5; }
+        5 => { let fv__ = f__.v.get("max_operation_data").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.max_operation_data = sdk__::convert::out_u64(fv__)?; f__.pc = 6; }
+        6 => { let fv__ = f__.v.get("mode").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 7; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_Mode_t, fv__, (&raw mut d__.mode).cast(), f__.depth + 1))); }
+        7 => { let fv__ = f__.v.get("operation_gas").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Operation_gas_t>(xs__.len())?; d__.operation_gas = buf__.cast_const(); d__.operation_gas_count = xs__.len(); if xs__.is_empty() { f__.pc = 9; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 8; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Operation_gas_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        8 => { let xs__ = f__.v.get("operation_gas").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Operation_gas_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Operation_gas_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 9; }
+        9 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 10; }
+        10 => { let fv__ = f__.v.get("storage_gas_price").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.storage_gas_price = sdk__::convert::out_u64(fv__)?; f__.pc = 11; }
+        11 => { let fv__ = f__.v.get("tip").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 12; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.tip).cast(), f__.depth + 1))); }
+        12 => { let fv__ = f__.v.get("tip_slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.tip_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 13; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Send_terms_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Send_terms_response_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_send_Send_terms_response_AR_Ok_t, (unsafe { &raw const s__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t, (unsafe { &raw const s__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_blockchain_public_send_Send_terms_response_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Send_terms_response_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Send_terms_response_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::blockchain_public_send::SendTermsResponse as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        1 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_terms_response_AR_Ok_t, f__.v, (unsafe { &raw mut d__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        0 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_terms_response_AR_Unavailable_t, f__.v, (unsafe { &raw mut d__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_send_Send_transaction_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_send_Send_transaction_response_AR_Refused_t, (unsafe { &raw const s__.value.arm_Refused }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t, (unsafe { &raw const s__.value.arm_Submitted }).cast(), f__.depth + 1))) }
+        2 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t, (unsafe { &raw const s__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_blockchain_public_send_Send_transaction_response_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_send_Send_transaction_response_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_send_Send_transaction_response_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::blockchain_public_send::SendTransactionResponse as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        1 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_transaction_response_AR_Refused_t, f__.v, (unsafe { &raw mut d__.value.arm_Refused }).cast(), f__.depth + 1))) }
+        0 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_transaction_response_AR_Submitted_t, f__.v, (unsafe { &raw mut d__.value.arm_Submitted }).cast(), f__.depth + 1))) }
+        2 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_transaction_response_AR_Unavailable_t, f__.v, (unsafe { &raw mut d__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
+}
+
+#[rustfmt::skip]
 unsafe fn c_in_logos_lcn_NS_metrics_source_Collect_metrics_response_AR_Map_failure_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_lcn_NS_metrics_source_Collect_metrics_response_AR_Map_failure_t>() };
@@ -5001,6 +5733,57 @@ unsafe fn c_out_logos_blockchain_Wallet_notes_response_t<'v>(a__: &mut sdk__::ar
 }
 
 #[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Transaction_effects_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Transaction_effects_t>() };
+    loop { match f__.pc {
+        0 => { let n__ = sdk__::arena::counted(s__.operations, s__.operations_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("operations"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 2; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Operation_effects_t, s__.operations.cast(), f__.depth + 2))); } }
+        1 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.operations_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Operation_effects_t, unsafe { s__.operations.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("operations"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 2; }
+        2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.tx_hash).cast(), f__.depth + 1))); }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("tx_hash"), inc__.take().unwrap())); f__.pc = 4; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Transaction_effects_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Transaction_effects_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("operations").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Operation_effects_t>(xs__.len())?; d__.operations = buf__.cast_const(); d__.operations_count = xs__.len(); if xs__.is_empty() { f__.pc = 2; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Operation_effects_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        1 => { let xs__ = f__.v.get("operations").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Operation_effects_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Operation_effects_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("tx_hash").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.tx_hash).cast(), f__.depth + 1))); }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Transaction_terms_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t, (unsafe { &raw const s__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t, (unsafe { &raw const s__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_blockchain_public_read_Transaction_terms_response_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Transaction_terms_response_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Transaction_terms_response_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::blockchain_public_read::TransactionTermsResponse as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        1 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Transaction_terms_response_AR_Ok_t, f__.v, (unsafe { &raw mut d__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        0 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Transaction_terms_response_AR_Unavailable_t, f__.v, (unsafe { &raw mut d__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
+}
+
+#[rustfmt::skip]
 unsafe fn c_in_logos_lcn_NS_metrics_source_Collect_metrics_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
@@ -5193,6 +5976,40 @@ unsafe fn c_out_logos_blockchain_Wallet_fund_tx_response_AR_Ok_t<'v>(a__: &mut s
 }
 
 #[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Block_effects_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Block_effects_t>() };
+    loop { match f__.pc {
+        0 => { let n__ = sdk__::arena::counted(s__.block, s__.block_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("block"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 2; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Operation_effects_t, s__.block.cast(), f__.depth + 2))); } }
+        1 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.block_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Operation_effects_t, unsafe { s__.block.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("block"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 2; }
+        2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.header_id).cast(), f__.depth + 1))); }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("header_id"), inc__.take().unwrap())); f__.pc = 4; }
+        4 => { f__.pc = 5; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.parent_id).cast(), f__.depth + 1))); }
+        5 => { f__.entries.push((sdk__::cbor::Value::text("parent_id"), inc__.take().unwrap())); f__.pc = 6; }
+        6 => { f__.entries.push((sdk__::cbor::Value::text("slot"), sdk__::cbor::Value::Uint(s__.slot))); f__.pc = 7; }
+        7 => { let n__ = sdk__::arena::counted(s__.transactions, s__.transactions_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("transactions"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 9; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 8; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Transaction_effects_t, s__.transactions.cast(), f__.depth + 2))); } }
+        8 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.transactions_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Transaction_effects_t, unsafe { s__.transactions.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("transactions"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 9; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Block_effects_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Block_effects_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("block").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Operation_effects_t>(xs__.len())?; d__.block = buf__.cast_const(); d__.block_count = xs__.len(); if xs__.is_empty() { f__.pc = 2; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Operation_effects_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        1 => { let xs__ = f__.v.get("block").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Operation_effects_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Operation_effects_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("header_id").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.header_id).cast(), f__.depth + 1))); }
+        3 => { let fv__ = f__.v.get("parent_id").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 4; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.parent_id).cast(), f__.depth + 1))); }
+        4 => { let fv__ = f__.v.get("slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.slot = sdk__::convert::out_u64(fv__)?; f__.pc = 5; }
+        5 => { let fv__ = f__.v.get("transactions").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Transaction_effects_t>(xs__.len())?; d__.transactions = buf__.cast_const(); d__.transactions_count = xs__.len(); if xs__.is_empty() { f__.pc = 7; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 6; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Transaction_effects_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        6 => { let xs__ = f__.v.get("transactions").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Transaction_effects_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Transaction_effects_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 7; }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
+}
+
+#[rustfmt::skip]
 unsafe fn c_in_logos_blockchain_Block_events_response_AR_Ok_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_Block_events_response_AR_Ok_t>() };
@@ -5264,6 +6081,40 @@ unsafe fn c_out_logos_blockchain_Wallet_fund_tx_response_t<'v>(a__: &mut sdk__::
         0 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_Wallet_fund_tx_response_AR_Unavailable_t, f__.v, (unsafe { &raw mut d__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
         _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
     }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Chain_effects_response_AR_Ok_t(f__: &mut sdk__::convert::InFrame, mut inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let n__ = sdk__::arena::counted(s__.blocks, s__.blocks_count)?; if n__ == 0 { f__.entries.push((sdk__::cbor::Value::text("blocks"), sdk__::cbor::Value::Array(::std::vec::Vec::new()))); f__.pc = 2; } else { f__.list = ::std::vec::Vec::with_capacity(n__); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Block_effects_t, s__.blocks.cast(), f__.depth + 2))); } }
+        1 => { if let ::core::option::Option::Some(v__) = inc__.take() { f__.list.push(v__); } if f__.i < s__.blocks_count { let idx__ = f__.i; f__.i += 1; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Block_effects_t, unsafe { s__.blocks.add(idx__) }.cast(), f__.depth + 2))); } f__.entries.push((sdk__::cbor::Value::text("blocks"), sdk__::cbor::Value::Array(::core::mem::take(&mut f__.list)))); f__.pc = 2; }
+        2 => { f__.pc = 3; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.lib).cast(), f__.depth + 1))); }
+        3 => { f__.entries.push((sdk__::cbor::Value::text("lib"), inc__.take().unwrap())); f__.pc = 4; }
+        4 => { f__.entries.push((sdk__::cbor::Value::text("lib_slot"), sdk__::cbor::Value::Uint(s__.lib_slot))); f__.pc = 5; }
+        5 => { if !s__.has_next_slot { f__.pc = 6; continue; } f__.entries.push((sdk__::cbor::Value::text("next_slot"), sdk__::cbor::Value::Uint(s__.next_slot))); f__.pc = 6; }
+        6 => { f__.entries.push((sdk__::cbor::Value::text("status"), unsafe { sdk__::arena::in_text(s__.status)? })); f__.pc = 7; }
+        7 => { f__.pc = 8; return ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, (&raw const s__.tip).cast(), f__.depth + 1))); }
+        8 => { f__.entries.push((sdk__::cbor::Value::text("tip"), inc__.take().unwrap())); f__.pc = 9; }
+        _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
+    } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Chain_effects_response_AR_Ok_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_AR_Ok_t>() };
+    loop { match f__.pc {
+        0 => { let fv__ = f__.v.get("blocks").ok_or_else(|| ::std::string::String::from("missing field"))?; let xs__ = fv__.as_array().ok_or_else(|| ::std::string::String::from("expected list"))?; let buf__ = a__.list::<t__::C::logos_blockchain_public_read_Block_effects_t>(xs__.len())?; d__.blocks = buf__.cast_const(); d__.blocks_count = xs__.len(); if xs__.is_empty() { f__.pc = 2; } else { f__.list_dst = buf__.cast(); f__.i = 1; f__.pc = 1; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Block_effects_t, &xs__[0], buf__.cast(), f__.depth + 2))); } }
+        1 => { let xs__ = f__.v.get("blocks").and_then(sdk__::cbor::Value::as_array).ok_or_else(|| ::std::string::String::from("expected list"))?; if f__.i < xs__.len() { let idx__ = f__.i; f__.i += 1; let dst__ = unsafe { f__.list_dst.cast::<t__::C::logos_blockchain_public_read_Block_effects_t>().add(idx__) }; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Block_effects_t, &xs__[idx__], dst__.cast(), f__.depth + 2))); } f__.pc = 2; }
+        2 => { let fv__ = f__.v.get("lib").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 3; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.lib).cast(), f__.depth + 1))); }
+        3 => { let fv__ = f__.v.get("lib_slot").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.lib_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 4; }
+        4 => { let ::core::option::Option::Some(fv__) = f__.v.get("next_slot") else { d__.has_next_slot = false; f__.pc = 5; continue; }; d__.has_next_slot = true; d__.next_slot = sdk__::convert::out_u64(fv__)?; f__.pc = 5; }
+        5 => { let fv__ = f__.v.get("status").ok_or_else(|| ::std::string::String::from("missing field"))?; d__.status = sdk__::convert::out_text(a__, fv__)?; f__.pc = 6; }
+        6 => { let fv__ = f__.v.get("tip").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 7; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Hash_t, fv__, (&raw mut d__.tip).cast(), f__.depth + 1))); }
+        _ => return ::core::result::Result::Ok(::core::option::Option::None),
+    } }
 }
 
 #[rustfmt::skip]
@@ -5347,6 +6198,34 @@ unsafe fn c_out_logos_blockchain_Transaction_response_AR_Ok_t<'v>(a__: &mut sdk_
         1 => { let fv__ = f__.v.get("transaction").ok_or_else(|| ::std::string::String::from("missing field"))?; f__.pc = 2; return ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_Transaction_data_t, fv__, (&raw mut d__.transaction).cast(), f__.depth + 1))); }
         _ => return ::core::result::Result::Ok(::core::option::Option::None),
     } }
+}
+
+#[rustfmt::skip]
+unsafe fn c_in_logos_blockchain_public_read_Chain_effects_response_t(f__: &mut sdk__::convert::InFrame, inc__: ::core::option::Option<sdk__::cbor::Value>) -> ::core::result::Result<sdk__::convert::InAction, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(sdk__::convert::InAction::Done(inc__.unwrap())); }
+    let s__ = unsafe { &*f__.src.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_t>() };
+    match s__.kind {
+        0 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t, (unsafe { &raw const s__.value.arm_Not_found }).cast(), f__.depth + 1))) }
+        1 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Chain_effects_response_AR_Ok_t, (unsafe { &raw const s__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        2 => { f__.pc = 1; ::core::result::Result::Ok(sdk__::convert::InAction::Push(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t, (unsafe { &raw const s__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        k__ => ::core::result::Result::Err(::std::format!("invalid discriminant {k__} for logos_blockchain_public_read_Chain_effects_response_t")),
+    }
+}
+
+#[rustfmt::skip]
+unsafe fn c_out_logos_blockchain_public_read_Chain_effects_response_t<'v>(a__: &mut sdk__::arena::CallArena, f__: &mut sdk__::convert::OutFrame<'v>) -> ::core::result::Result<::core::option::Option<sdk__::convert::OutFrame<'v>>, ::std::string::String> {
+    sdk__::convert::depth_check(f__.depth)?;
+    if f__.pc == 1 { return ::core::result::Result::Ok(::core::option::Option::None); }
+    f__.pc = 1;
+    let d__ = unsafe { &mut *f__.dst.cast::<t__::C::logos_blockchain_public_read_Chain_effects_response_t>() };
+    let arm__ = sdk__::schema::select_arm(<t__::blockchain_public_read::ChainEffectsResponse as sdk__::typed::Typed>::schema(), f__.v).ok_or_else(|| ::std::string::String::from("no matching choice arm"))?;
+    match arm__ {
+        0 => { d__.kind = 0; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Chain_effects_response_AR_Not_found_t, f__.v, (unsafe { &raw mut d__.value.arm_Not_found }).cast(), f__.depth + 1))) }
+        2 => { d__.kind = 1; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Chain_effects_response_AR_Ok_t, f__.v, (unsafe { &raw mut d__.value.arm_Ok }).cast(), f__.depth + 1))) }
+        1 => { d__.kind = 2; ::core::result::Result::Ok(::core::option::Option::Some(sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Chain_effects_response_AR_Unavailable_t, f__.v, (unsafe { &raw mut d__.value.arm_Unavailable }).cast(), f__.depth + 1))) }
+        _ => ::core::result::Result::Err(::std::string::String::from("unexpected choice arm")),
+    }
 }
 
 #[rustfmt::skip]
@@ -5608,6 +6487,11 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let resp__ = instance.blocks(req__)?;
                 sdk__::provider::encode_checked_response::<t__::blockchain::BlocksResponse>(&resp__, false)
             }
+            "chain_effects" => {
+                let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::ChainEffectsRequest>(params, false)?;
+                let resp__ = instance.chain_effects(req__)?;
+                sdk__::provider::encode_checked_response::<t__::blockchain_public_read::ChainEffectsResponse>(&resp__, false)
+            }
             "channel_deposit" => {
                 let req__ = sdk__::provider::decode_request::<t__::blockchain::ChannelDepositRequest>(params, false)?;
                 let resp__ = instance.channel_deposit(req__)?;
@@ -5622,6 +6506,11 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let req__ = sdk__::provider::decode_request::<t__::blockchain::ChannelStateRequest>(params, false)?;
                 let resp__ = instance.channel_state(req__)?;
                 sdk__::provider::encode_checked_response::<t__::blockchain::ChannelStateResponse>(&resp__, false)
+            }
+            "channel_view" => {
+                let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::ChannelViewRequest>(params, false)?;
+                let resp__ = instance.channel_view(req__)?;
+                sdk__::provider::encode_checked_response::<t__::blockchain_public_read::ChannelViewResponse>(&resp__, false)
             }
             "claimable_vouchers" => {
                 let req__ = sdk__::provider::decode_request::<t__::blockchain::ClaimableVouchersRequest>(params, false)?;
@@ -5718,6 +6607,21 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let resp__ = instance.pow_stop_mining(req__)?;
                 sdk__::provider::encode_checked_response::<t__::blockchain::PowStopMiningResponse>(&resp__, false)
             }
+            "raw_transaction" => {
+                let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::RawTransactionRequest>(params, false)?;
+                let resp__ = instance.raw_transaction(req__)?;
+                sdk__::provider::encode_checked_response::<t__::blockchain_public_read::RawTransactionResponse>(&resp__, false)
+            }
+            "send_terms" => {
+                let req__ = sdk__::provider::decode_request::<t__::blockchain_public_send::SendTermsRequest>(params, false)?;
+                let resp__ = instance.send_terms(req__)?;
+                sdk__::provider::encode_checked_response::<t__::blockchain_public_send::SendTermsResponse>(&resp__, false)
+            }
+            "send_transaction" => {
+                let req__ = sdk__::provider::decode_request::<t__::blockchain_public_send::SendTransactionRequest>(params, false)?;
+                let resp__ = instance.send_transaction(req__)?;
+                sdk__::provider::encode_checked_response::<t__::blockchain_public_send::SendTransactionResponse>(&resp__, false)
+            }
             "spend_status" => {
                 let req__ = sdk__::provider::decode_request::<t__::blockchain::SpendStatusRequest>(params, false)?;
                 let resp__ = instance.spend_status(req__)?;
@@ -5737,6 +6641,11 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let req__ = sdk__::provider::decode_request::<t__::blockchain::TransactionRequest>(params, false)?;
                 let resp__ = instance.transaction(req__)?;
                 sdk__::provider::encode_checked_response::<t__::blockchain::TransactionResponse>(&resp__, false)
+            }
+            "transaction_terms" => {
+                let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::TransactionTermsRequest>(params, false)?;
+                let resp__ = instance.transaction_terms(req__)?;
+                sdk__::provider::encode_checked_response::<t__::blockchain_public_read::TransactionTermsResponse>(&resp__, false)
             }
             "transfer_funds" => {
                 let req__ = sdk__::provider::decode_request::<t__::blockchain::TransferFundsRequest>(params, false)?;
@@ -7231,6 +8140,226 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 unsafe { *response_owner = arena__.into_owner(); }
                 sdk__::diag::ok_result()
             }
+            40 => {
+                let out_0__: *mut t__::C::logos_blockchain_public_send_Send_terms_response_t = unsafe { *params[0].cast::<*mut t__::C::logos_blockchain_public_send_Send_terms_response_t>() };
+                if out_0__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(::std::vec::Vec::new()))
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_send::SendTermsRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let resp__ = match instance.send_terms(req__) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_send::SendTermsResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_0__: t__::C::logos_blockchain_public_send_Send_terms_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_terms_response_t, &resp_val__, (&raw mut loc_0__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                unsafe { *out_0__ = loc_0__; }
+                unsafe { *response_owner = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+            }
+            41 => {
+                let out_2__: *mut t__::C::logos_blockchain_public_send_Send_transaction_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_public_send_Send_transaction_response_t>() };
+                if out_2__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let bp__: *const u8 = unsafe { *params[0].cast::<*const u8>() }; let bl__: usize = unsafe { *params[1].cast::<usize>() }; entries__.entry("transaction", unsafe { sdk__::arena::in_bytes(bp__, bl__)? });
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_send::SendTransactionRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let resp__ = match instance.send_transaction(req__) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_send::SendTransactionResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_2__: t__::C::logos_blockchain_public_send_Send_transaction_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_transaction_response_t, &resp_val__, (&raw mut loc_2__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                unsafe { *out_2__ = loc_2__; }
+                unsafe { *response_owner = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+            }
+            42 => {
+                let out_3__: *mut t__::C::logos_blockchain_public_read_Chain_effects_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_public_read_Chain_effects_response_t>() };
+                if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("from_slot", sdk__::cbor::Value::Uint(val__));
+                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::ChainEffectsRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let resp__ = match instance.chain_effects(req__) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::ChainEffectsResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_3__: t__::C::logos_blockchain_public_read_Chain_effects_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Chain_effects_response_t, &resp_val__, (&raw mut loc_3__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                unsafe { *out_3__ = loc_3__; }
+                unsafe { *response_owner = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+            }
+            43 => {
+                let out_1__: *mut t__::C::logos_blockchain_public_read_Channel_view_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_public_read_Channel_view_response_t>() };
+                if out_1__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::ChannelViewRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let resp__ = match instance.channel_view(req__) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::ChannelViewResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_1__: t__::C::logos_blockchain_public_read_Channel_view_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Channel_view_response_t, &resp_val__, (&raw mut loc_1__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                unsafe { *out_1__ = loc_1__; }
+                unsafe { *response_owner = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+            }
+            44 => {
+                let out_3__: *mut t__::C::logos_blockchain_public_read_Raw_transaction_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_public_read_Raw_transaction_response_t>() };
+                if out_3__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("header_id", v__); }
+                    let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("tx_hash", v__);
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::RawTransactionRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let resp__ = match instance.raw_transaction(req__) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::RawTransactionResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_3__: t__::C::logos_blockchain_public_read_Raw_transaction_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Raw_transaction_response_t, &resp_val__, (&raw mut loc_3__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                unsafe { *out_3__ = loc_3__; }
+                unsafe { *response_owner = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+            }
+            45 => {
+                let out_0__: *mut t__::C::logos_blockchain_public_read_Transaction_terms_response_t = unsafe { *params[0].cast::<*mut t__::C::logos_blockchain_public_read_Transaction_terms_response_t>() };
+                if out_0__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(::std::vec::Vec::new()))
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::TransactionTermsRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let resp__ = match instance.transaction_terms(req__) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::TransactionTermsResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_0__: t__::C::logos_blockchain_public_read_Transaction_terms_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Transaction_terms_response_t, &resp_val__, (&raw mut loc_0__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                unsafe { *out_0__ = loc_0__; }
+                unsafe { *response_owner = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+            }
             _ => sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "unknown typed method index"),
         }
     }
@@ -7324,6 +8453,12 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain::BlocksResponse>(&resp__, false)?;
                     ::core::result::Result::Ok((bytes__, false))
                 }
+                "chain_effects" => {
+                    let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::ChainEffectsRequest>(&params, false)?;
+                    let resp__ = M::chain_effects(::std::rc::Rc::clone(&self.0), inv, req__).await?;
+                    let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain_public_read::ChainEffectsResponse>(&resp__, false)?;
+                    ::core::result::Result::Ok((bytes__, false))
+                }
                 "channel_deposit" => {
                     let req__ = sdk__::provider::decode_request::<t__::blockchain::ChannelDepositRequest>(&params, false)?;
                     let resp__ = M::channel_deposit(::std::rc::Rc::clone(&self.0), inv, req__).await?;
@@ -7340,6 +8475,12 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     let req__ = sdk__::provider::decode_request::<t__::blockchain::ChannelStateRequest>(&params, false)?;
                     let resp__ = M::channel_state(::std::rc::Rc::clone(&self.0), inv, req__).await?;
                     let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain::ChannelStateResponse>(&resp__, false)?;
+                    ::core::result::Result::Ok((bytes__, false))
+                }
+                "channel_view" => {
+                    let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::ChannelViewRequest>(&params, false)?;
+                    let resp__ = M::channel_view(::std::rc::Rc::clone(&self.0), inv, req__).await?;
+                    let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain_public_read::ChannelViewResponse>(&resp__, false)?;
                     ::core::result::Result::Ok((bytes__, false))
                 }
                 "claimable_vouchers" => {
@@ -7456,6 +8597,24 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain::PowStopMiningResponse>(&resp__, false)?;
                     ::core::result::Result::Ok((bytes__, false))
                 }
+                "raw_transaction" => {
+                    let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::RawTransactionRequest>(&params, false)?;
+                    let resp__ = M::raw_transaction(::std::rc::Rc::clone(&self.0), inv, req__).await?;
+                    let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain_public_read::RawTransactionResponse>(&resp__, false)?;
+                    ::core::result::Result::Ok((bytes__, false))
+                }
+                "send_terms" => {
+                    let req__ = sdk__::provider::decode_request::<t__::blockchain_public_send::SendTermsRequest>(&params, false)?;
+                    let resp__ = M::send_terms(::std::rc::Rc::clone(&self.0), inv, req__).await?;
+                    let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain_public_send::SendTermsResponse>(&resp__, false)?;
+                    ::core::result::Result::Ok((bytes__, false))
+                }
+                "send_transaction" => {
+                    let req__ = sdk__::provider::decode_request::<t__::blockchain_public_send::SendTransactionRequest>(&params, false)?;
+                    let resp__ = M::send_transaction(::std::rc::Rc::clone(&self.0), inv, req__).await?;
+                    let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain_public_send::SendTransactionResponse>(&resp__, false)?;
+                    ::core::result::Result::Ok((bytes__, false))
+                }
                 "spend_status" => {
                     let req__ = sdk__::provider::decode_request::<t__::blockchain::SpendStatusRequest>(&params, false)?;
                     let resp__ = M::spend_status(::std::rc::Rc::clone(&self.0), inv, req__).await?;
@@ -7478,6 +8637,12 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                     let req__ = sdk__::provider::decode_request::<t__::blockchain::TransactionRequest>(&params, false)?;
                     let resp__ = M::transaction(::std::rc::Rc::clone(&self.0), inv, req__).await?;
                     let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain::TransactionResponse>(&resp__, false)?;
+                    ::core::result::Result::Ok((bytes__, false))
+                }
+                "transaction_terms" => {
+                    let req__ = sdk__::provider::decode_request::<t__::blockchain_public_read::TransactionTermsRequest>(&params, false)?;
+                    let resp__ = M::transaction_terms(::std::rc::Rc::clone(&self.0), inv, req__).await?;
+                    let bytes__ = sdk__::provider::encode_checked_response::<t__::blockchain_public_read::TransactionTermsResponse>(&resp__, false)?;
                     ::core::result::Result::Ok((bytes__, false))
                 }
                 "transfer_funds" => {
@@ -9253,6 +10418,268 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 }
                 if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_lcn_NS_metrics_source_Collect_open_metrics_text_response_t) = loc_0__; }
+                unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+                })
+            }
+            40 => {
+                let out_0__: *mut t__::C::logos_blockchain_public_send_Send_terms_response_t = unsafe { *params[0].cast::<*mut t__::C::logos_blockchain_public_send_Send_terms_response_t>() };
+                if out_0__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(::std::vec::Vec::new()))
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return ::std::boxed::Box::pin(async move { sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__) }),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_send::SendTermsRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
+                };
+                let owner_addr__ = response_owner as usize;
+                let out_0_addr__ = out_0__ as usize;
+                let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
+                ::std::boxed::Box::pin(async move {
+                let resp__ = match M::send_terms(m__, inv, req__).await {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_send::SendTermsResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_0__: t__::C::logos_blockchain_public_send_Send_terms_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_terms_response_t, &resp_val__, (&raw mut loc_0__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
+                unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_public_send_Send_terms_response_t) = loc_0__; }
+                unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+                })
+            }
+            41 => {
+                let out_2__: *mut t__::C::logos_blockchain_public_send_Send_transaction_response_t = unsafe { *params[2].cast::<*mut t__::C::logos_blockchain_public_send_Send_transaction_response_t>() };
+                if out_2__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let bp__: *const u8 = unsafe { *params[0].cast::<*const u8>() }; let bl__: usize = unsafe { *params[1].cast::<usize>() }; entries__.entry("transaction", unsafe { sdk__::arena::in_bytes(bp__, bl__)? });
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return ::std::boxed::Box::pin(async move { sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__) }),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_send::SendTransactionRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
+                };
+                let owner_addr__ = response_owner as usize;
+                let out_2_addr__ = out_2__ as usize;
+                let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
+                ::std::boxed::Box::pin(async move {
+                let resp__ = match M::send_transaction(m__, inv, req__).await {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_send::SendTransactionResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_2__: t__::C::logos_blockchain_public_send_Send_transaction_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_send_Send_transaction_response_t, &resp_val__, (&raw mut loc_2__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
+                unsafe { *(out_2_addr__ as *mut t__::C::logos_blockchain_public_send_Send_transaction_response_t) = loc_2__; }
+                unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+                })
+            }
+            42 => {
+                let out_3__: *mut t__::C::logos_blockchain_public_read_Chain_effects_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_public_read_Chain_effects_response_t>() };
+                if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let val__: u64 = unsafe { *params[0].cast::<u64>() }; entries__.entry("from_slot", sdk__::cbor::Value::Uint(val__));
+                    let pres__ = unsafe { *params[1].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("tip", v__); }
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return ::std::boxed::Box::pin(async move { sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__) }),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::ChainEffectsRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
+                };
+                let owner_addr__ = response_owner as usize;
+                let out_3_addr__ = out_3__ as usize;
+                let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
+                ::std::boxed::Box::pin(async move {
+                let resp__ = match M::chain_effects(m__, inv, req__).await {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::ChainEffectsResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_3__: t__::C::logos_blockchain_public_read_Chain_effects_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Chain_effects_response_t, &resp_val__, (&raw mut loc_3__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
+                unsafe { *(out_3_addr__ as *mut t__::C::logos_blockchain_public_read_Chain_effects_response_t) = loc_3__; }
+                unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+                })
+            }
+            43 => {
+                let out_1__: *mut t__::C::logos_blockchain_public_read_Channel_view_response_t = unsafe { *params[1].cast::<*mut t__::C::logos_blockchain_public_read_Channel_view_response_t>() };
+                if out_1__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(1);
+                    let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[0].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("channel_id", v__);
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return ::std::boxed::Box::pin(async move { sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__) }),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::ChannelViewRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
+                };
+                let owner_addr__ = response_owner as usize;
+                let out_1_addr__ = out_1__ as usize;
+                let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
+                ::std::boxed::Box::pin(async move {
+                let resp__ = match M::channel_view(m__, inv, req__).await {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::ChannelViewResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_1__: t__::C::logos_blockchain_public_read_Channel_view_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Channel_view_response_t, &resp_val__, (&raw mut loc_1__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
+                unsafe { *(out_1_addr__ as *mut t__::C::logos_blockchain_public_read_Channel_view_response_t) = loc_1__; }
+                unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+                })
+            }
+            44 => {
+                let out_3__: *mut t__::C::logos_blockchain_public_read_Raw_transaction_response_t = unsafe { *params[3].cast::<*mut t__::C::logos_blockchain_public_read_Raw_transaction_response_t>() };
+                if out_3__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    let mut entries__ = sdk__::convert::PartialMap::new(2);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[1].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("header_id", v__); }
+                    let ptr__: *const t__::C::logos_blockchain_public_read_Hash_t = unsafe { *params[2].cast::<*const t__::C::logos_blockchain_public_read_Hash_t>() }; let ptr__ = sdk__::arena::present(ptr__)?; let v__ = unsafe { sdk__::convert::run_in(sdk__::convert::InFrame::new(c_in_logos_blockchain_public_read_Hash_t, ptr__.cast(), 1))? }; entries__.entry("tx_hash", v__);
+                    ::core::result::Result::Ok(entries__.finish())
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return ::std::boxed::Box::pin(async move { sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__) }),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::RawTransactionRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
+                };
+                let owner_addr__ = response_owner as usize;
+                let out_3_addr__ = out_3__ as usize;
+                let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
+                ::std::boxed::Box::pin(async move {
+                let resp__ = match M::raw_transaction(m__, inv, req__).await {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::RawTransactionResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_3__: t__::C::logos_blockchain_public_read_Raw_transaction_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Raw_transaction_response_t, &resp_val__, (&raw mut loc_3__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
+                unsafe { *(out_3_addr__ as *mut t__::C::logos_blockchain_public_read_Raw_transaction_response_t) = loc_3__; }
+                unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
+                sdk__::diag::ok_result()
+                })
+            }
+            45 => {
+                let out_0__: *mut t__::C::logos_blockchain_public_read_Transaction_terms_response_t = unsafe { *params[0].cast::<*mut t__::C::logos_blockchain_public_read_Transaction_terms_response_t>() };
+                if out_0__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
+                let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
+                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(::std::vec::Vec::new()))
+                })();
+                let mut req_val__ = match req_res__ {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(e__) => return ::std::boxed::Box::pin(async move { sdk__::diag::fail(sdk__::failure::ErrorCode::InvalidParams, &e__) }),
+                };
+                let req__ = match sdk__::provider::validate_request_value::<t__::blockchain_public_read::TransactionTermsRequest>(&mut req_val__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return ::std::boxed::Box::pin(async move { sdk__::diag::failure_result(&f__) }),
+                };
+                let owner_addr__ = response_owner as usize;
+                let out_0_addr__ = out_0__ as usize;
+                let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
+                ::std::boxed::Box::pin(async move {
+                let resp__ = match M::transaction_terms(m__, inv, req__).await {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut resp_val__ = match sdk__::provider::response_to_checked_value::<t__::blockchain_public_read::TransactionTermsResponse>(&resp__, false) {
+                    ::core::result::Result::Ok(v__) => v__,
+                    ::core::result::Result::Err(f__) => return sdk__::diag::failure_result(&f__),
+                };
+                let mut arena__ = sdk__::arena::CallArena::new();
+                let mut loc_0__: t__::C::logos_blockchain_public_read_Transaction_terms_response_t = unsafe { ::core::mem::zeroed() };
+                let out_res__: ::core::result::Result<(), ::std::string::String> = (|a__: &mut sdk__::arena::CallArena| -> ::core::result::Result<(), ::std::string::String> {
+                    unsafe { sdk__::convert::run_out(a__, sdk__::convert::OutFrame::new(c_out_logos_blockchain_public_read_Transaction_terms_response_t, &resp_val__, (&raw mut loc_0__).cast(), 0)) }
+                })(&mut arena__);
+                if false { sdk__::wipe::Wipe::wipe(&mut resp_val__); }
+                if let ::core::result::Result::Err(e__) = out_res__ {
+                    return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
+                }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
+                unsafe { *(out_0_addr__ as *mut t__::C::logos_blockchain_public_read_Transaction_terms_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
                 })

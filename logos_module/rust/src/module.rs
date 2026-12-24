@@ -38,6 +38,8 @@ use crate::engine::{
 };
 use crate::generated::blockchain_module_provider::ConfinedProvider;
 use crate::generated::blockchain_module_types::blockchain as bt;
+use crate::generated::blockchain_module_types::blockchain_public_read as pr;
+use crate::generated::blockchain_module_types::blockchain_public_send as ps;
 use crate::generated::blockchain_module_types::configuration::blockchain_config as cfg;
 use crate::generated::blockchain_module_types::lcn::metrics_source as mt;
 use crate::keys::{self, KEY_IMPORT_NAME};
@@ -51,6 +53,8 @@ use crate::node::{
     STATUS_NOT_FOUND, STATUS_OK, StreamEvent, TimeInfoData, WalletNotesData,
 };
 use crate::participation;
+use crate::public;
+use crate::sending::{self, NoJudgement, Refusal, SendAnswer, SendLimits};
 use crate::spends::{
     self, Lookup, REQUEST_ID_LEN, SPEND_KEEP_MS, SpendBook, SpendOutcome, SpendRecord, SpendState,
 };
@@ -104,7 +108,7 @@ thread_local! {
     static CURRENT: RefCell<Option<Rc<RefCell<NodeState>>>> = const { RefCell::new(None) };
 }
 
-fn log(msg: &str) {
+pub(crate) fn log(msg: &str) {
     eprintln!("{LOG_PREFIX}{msg}");
 }
 
@@ -405,6 +409,8 @@ struct NodeState {
     participations: u64,
     prior_dir: Option<PathBuf>,
     prover_log: PathBuf,
+    /// What strangers may hand in; none: nothing.
+    send_limits: Option<Arc<SendLimits>>,
     log_bound: usize,
     log_emptied: usize,
     log_refused: bool,
@@ -1628,12 +1634,21 @@ fn on_event_state(state: &Rc<RefCell<NodeState>>, id: u64) {
         StreamEvent::ProcessedBlock {
             progress,
             new_block,
+            online,
             ..
         } => {
             let mut s = state.borrow_mut();
             s.publish_counted(&progress);
             s.note_block(&new_block);
             s.publish_counted(&new_block);
+            if online {
+                s.publish_counted(&pr::ChainMovedEvent {
+                    lib: pr::Hash(progress.lib.0),
+                    lib_slot: progress.lib_slot,
+                    tip: pr::Hash(progress.tip.0),
+                    tip_slot: progress.tip_slot,
+                });
+            }
         }
     }
 }
@@ -2307,6 +2322,14 @@ fn spend_digest<T: Encode>(name: &str, req: &T) -> [u8; 32] {
 
 // --- ConfinedProvider implementation -------------------------------------------------
 
+fn terms_unavailable(code: &str, reason: &str) -> pr::TransactionTermsResponse {
+    let (code, reason) = public::read_refusal(code, reason);
+    pr::TransactionTermsResponse::Unavailable(pr::TransactionTermsResponse_Unavailable {
+        code,
+        reason,
+    })
+}
+
 impl ConfinedProvider for BlockchainModule {
     fn init(init: ConfinedModuleInit, config: cfg::Root) -> Result<Self, Failure> {
         // 0. [IMPL] I133: refuse if any library env var is present before calling the library.
@@ -2325,12 +2348,16 @@ impl ConfinedProvider for BlockchainModule {
                 "the blockchain module needs an absolute state directory",
             ));
         }
-        if let Err(why) = userconfig::check(&config) {
-            return Err(Failure::module(clip(
-                &format!("configuration: {why}"),
-                MAX_REASON,
-            )));
-        }
+        let send_limits =
+            match userconfig::check(&config).and_then(|()| userconfig::send_limits(&config)) {
+                Ok(limits) => limits,
+                Err(why) => {
+                    return Err(Failure::module(clip(
+                        &format!("configuration: {why}"),
+                        MAX_REASON,
+                    )));
+                }
+            };
         let mut deployment_path: Option<String> = None;
         let mut pinned: Option<Vec<u8>> = None;
         if let cfg::Root_Deployment::Arm0(ref d) = config.deployment {
@@ -2418,6 +2445,7 @@ impl ConfinedProvider for BlockchainModule {
             prior_dir: None,
             prover_log,
             log_bound: PROVER_LOG_BOUND,
+            send_limits: send_limits.map(Arc::new),
             log_emptied: 0,
             log_refused: false,
             metrics_bound: MAX_METRICS,
@@ -4485,6 +4513,213 @@ impl ConfinedProvider for BlockchainModule {
                     "the library refused the call"
                 )),
             }
+        })
+    }
+
+    // --- blockchain_public_read -----------------------------------------------------
+
+    fn transaction_terms(
+        self: Rc<Self>,
+        inv: Invocation,
+        _request: pr::TransactionTermsRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<pr::TransactionTermsResponse, Failure>> + 'static>>
+    {
+        ensure_current(&self);
+        Box::pin(async move {
+            match self
+                .serve_read(
+                    &inv,
+                    WorkerClass::PublicRead,
+                    JobRequest::TransactionTerms,
+                    NotFoundAs::Refused,
+                    "",
+                    |p| match p {
+                        JobPayload::Terms(d) => public::terms_of(&d),
+                        _ => Err(ReadError::unmapped("unexpected payload")),
+                    },
+                )
+                .await?
+            {
+                Taken::Ok(v) => Ok(pr::TransactionTermsResponse::Ok(v)),
+                Taken::NotFound => Ok(terms_unavailable(CODE_LIBRARY_ERROR, "")),
+                Taken::Refused { code, reason } => Ok(terms_unavailable(&code, &reason)),
+            }
+        })
+    }
+
+    fn chain_effects(
+        self: Rc<Self>,
+        inv: Invocation,
+        request: pr::ChainEffectsRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<pr::ChainEffectsResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            match self
+                .serve_read(
+                    &inv,
+                    WorkerClass::PublicRead,
+                    JobRequest::ChainEffects {
+                        from_slot: request.from_slot,
+                        tip: request.tip.map(|h| h.0),
+                    },
+                    NotFoundAs::Arm,
+                    "",
+                    |p| match p {
+                        JobPayload::Effects(d) => Ok(public::effects_of(d)),
+                        _ => Err(ReadError::unmapped("unexpected payload")),
+                    },
+                )
+                .await?
+            {
+                Taken::Ok(v) => Ok(pr::ChainEffectsResponse::Ok(v)),
+                Taken::NotFound => Ok(pr::ChainEffectsResponse::NotFound(
+                    pr::ChainEffectsResponse_NotFound {},
+                )),
+                Taken::Refused { code, reason } => {
+                    let (code, reason) = public::read_refusal(&code, &reason);
+                    Ok(pr::ChainEffectsResponse::Unavailable(
+                        pr::ChainEffectsResponse_Unavailable { code, reason },
+                    ))
+                }
+            }
+        })
+    }
+
+    fn channel_view(
+        self: Rc<Self>,
+        inv: Invocation,
+        request: pr::ChannelViewRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<pr::ChannelViewResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            match self
+                .serve_read(
+                    &inv,
+                    WorkerClass::PublicRead,
+                    JobRequest::ChannelView {
+                        channel_id: request.channel_id.0,
+                    },
+                    NotFoundAs::Arm,
+                    "",
+                    |p| match p {
+                        JobPayload::ChannelView { tip, channel } => {
+                            Ok(public::channel_view_of(tip, &channel))
+                        }
+                        _ => Err(ReadError::unmapped("unexpected payload")),
+                    },
+                )
+                .await?
+            {
+                Taken::Ok(v) => Ok(pr::ChannelViewResponse::Ok(v)),
+                Taken::NotFound => Ok(pr::ChannelViewResponse::NotFound(
+                    pr::ChannelViewResponse_NotFound {},
+                )),
+                Taken::Refused { code, reason } => {
+                    let (code, reason) = public::read_refusal(&code, &reason);
+                    Ok(pr::ChannelViewResponse::Unavailable(
+                        pr::ChannelViewResponse_Unavailable { code, reason },
+                    ))
+                }
+            }
+        })
+    }
+
+    fn raw_transaction(
+        self: Rc<Self>,
+        inv: Invocation,
+        request: pr::RawTransactionRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<pr::RawTransactionResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            match self
+                .serve_read(
+                    &inv,
+                    WorkerClass::PublicRead,
+                    JobRequest::RawTransaction {
+                        tx_hash: request.tx_hash.0,
+                        header_id: request.header_id.map(|h| h.0),
+                    },
+                    NotFoundAs::Arm,
+                    "",
+                    |p| match p {
+                        JobPayload::RawTransaction(raw) => public::raw_transaction_of(raw),
+                        _ => Err(ReadError::unmapped("unexpected payload")),
+                    },
+                )
+                .await?
+            {
+                Taken::Ok(v) => Ok(pr::RawTransactionResponse::Ok(v)),
+                Taken::NotFound => Ok(pr::RawTransactionResponse::NotFound(
+                    pr::RawTransactionResponse_NotFound {},
+                )),
+                Taken::Refused { code, reason } => {
+                    let (code, reason) = public::read_refusal(&code, &reason);
+                    Ok(pr::RawTransactionResponse::Unavailable(
+                        pr::RawTransactionResponse_Unavailable { code, reason },
+                    ))
+                }
+            }
+        })
+    }
+
+    // --- blockchain_public_send -----------------------------------------------------
+
+    fn send_terms(
+        self: Rc<Self>,
+        _inv: Invocation,
+        _request: ps::SendTermsRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<ps::SendTermsResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            Ok(sending::terms_of(
+                self.state.borrow().send_limits.as_deref(),
+            ))
+        })
+    }
+
+    fn send_transaction(
+        self: Rc<Self>,
+        inv: Invocation,
+        request: ps::SendTransactionRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<ps::SendTransactionResponse, Failure>> + 'static>> {
+        ensure_current(&self);
+        Box::pin(async move {
+            let Some(limits) = self.state.borrow().send_limits.clone() else {
+                return Ok(sending::answer_of(SendAnswer::Unavailable(
+                    NoJudgement::NotOffered,
+                )));
+            };
+            // Here already, so that bytes nobody will read take no place in
+            // the queue.
+            if request.transaction.len() > limits.max_size as usize {
+                return Ok(sending::answer_of(SendAnswer::Refused(Refusal::TooLarge)));
+            }
+            Ok(
+                match self
+                    .serve_read(
+                        &inv,
+                        WorkerClass::PublicSend,
+                        JobRequest::SendTransaction {
+                            limits,
+                            bytes: request.transaction,
+                        },
+                        NotFoundAs::Refused,
+                        "",
+                        |p| match p {
+                            JobPayload::Sent(answer) => Ok(answer),
+                            _ => Err(ReadError::unmapped("unexpected payload")),
+                        },
+                    )
+                    .await?
+                {
+                    Taken::Ok(answer) => sending::answer_of(answer),
+                    Taken::NotFound => sending::send_unavailable(CODE_LIBRARY_ERROR, ""),
+                    Taken::Refused { code, reason } => {
+                        let (code, reason) = public::public_code(&code, &reason);
+                        sending::send_unavailable(code, reason)
+                    }
+                },
+            )
         })
     }
 

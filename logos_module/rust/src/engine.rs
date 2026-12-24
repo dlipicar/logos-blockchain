@@ -27,10 +27,14 @@ use crate::node::{
     NodeHandle, PowRewardsData, PowStatusData, STATUS_OK, STATUS_RUNTIME_ERROR,
     STATUS_VALIDATION_ERROR, StreamEvent, TimeInfoData, WalletNotesData,
 };
+use crate::public::{EFFECTS_BUDGET, EffectsData, RawTransaction, TermsData};
+use crate::sending::{SendAnswer, SendLimits};
 use crate::sys::{self, PlacedKeyError};
 
 pub const SHORT_WORKERS: usize = 4;
 pub const LONG_QUEUE_BOUND: usize = 8;
+/// [IMPL] how many calls of each public interface wait for its workers.
+pub const PUBLIC_QUEUE_BOUND: usize = 32;
 pub const MAX_JOBS: usize = 256;
 pub const MAX_COPIES: usize = 4096;
 pub const MAX_WRITE_DATA: usize = 4 << 20;
@@ -42,6 +46,12 @@ pub enum WorkerClass {
     Watch,
     Long,
     Store,
+    /// `blockchain_public_read`: workers of its own, so that callers the
+    /// operator does not know never hold up the operator's own reads.
+    PublicRead,
+    /// `blockchain_public_send`: one worker, since each transaction is checked
+    /// beside those before it.
+    PublicSend,
 }
 
 #[derive(Clone, Debug)]
@@ -156,6 +166,22 @@ pub enum JobRequest {
         path: PathBuf,
         data: Vec<u8>,
     },
+    TransactionTerms,
+    ChainEffects {
+        from_slot: u64,
+        tip: Option<[u8; 32]>,
+    },
+    ChannelView {
+        channel_id: [u8; 32],
+    },
+    RawTransaction {
+        tx_hash: [u8; 32],
+        header_id: Option<[u8; 32]>,
+    },
+    SendTransaction {
+        limits: Arc<SendLimits>,
+        bytes: Vec<u8>,
+    },
     GenerateKey {
         keystore_path: PathBuf,
         title: String,
@@ -234,6 +260,14 @@ pub enum JobPayload {
         unlocks_at_epoch: u32,
     },
     KeyResult(KeyJobOutcome),
+    Terms(Box<TermsData>),
+    Effects(EffectsData),
+    ChannelView {
+        tip: [u8; 32],
+        channel: Box<CoreChannel>,
+    },
+    RawTransaction(RawTransaction),
+    Sent(SendAnswer),
 }
 
 #[derive(Clone, Debug)]
@@ -417,6 +451,9 @@ impl Engine {
             (WorkerClass::Watch, "lbm-watch"),
             (WorkerClass::Long, "lbm-long"),
             (WorkerClass::Store, "lbm-store"),
+            (WorkerClass::PublicRead, "lbm-public-0"),
+            (WorkerClass::PublicRead, "lbm-public-1"),
+            (WorkerClass::PublicSend, "lbm-send"),
         ];
 
         let mut handles = Vec::with_capacity(classes.len());
@@ -492,6 +529,16 @@ impl Engine {
                 .count();
             if long_queued >= LONG_QUEUE_BOUND {
                 g.counters.long_refused += 1;
+                return None;
+            }
+        }
+        if matches!(class, WorkerClass::PublicRead | WorkerClass::PublicSend) {
+            let queued = g
+                .jobs
+                .iter()
+                .filter(|j| j.state == JobState::Queued && j.class == class)
+                .count();
+            if queued >= PUBLIC_QUEUE_BOUND {
                 return None;
             }
         }
@@ -1008,6 +1055,28 @@ impl Engine {
                     self.capture_json("channel_state", || serde_json::to_string(ch));
                 }
                 r.map(|ch| JobPayload::ChannelState(Box::new(ch)))
+            }
+            JobRequest::TransactionTerms => node::public::transaction_terms(node.as_ref().unwrap())
+                .map(|d| JobPayload::Terms(Box::new(d))),
+            JobRequest::ChainEffects { from_slot, tip } => {
+                node::public::chain_effects(node.as_ref().unwrap(), from_slot, tip, EFFECTS_BUDGET)
+                    .map(JobPayload::Effects)
+            }
+            JobRequest::ChannelView { channel_id } => {
+                node::public::channel_view(node.as_ref().unwrap(), &channel_id).map(
+                    |(tip, channel)| JobPayload::ChannelView {
+                        tip,
+                        channel: Box::new(channel),
+                    },
+                )
+            }
+            JobRequest::RawTransaction { tx_hash, header_id } => {
+                node::public::raw_transaction(node.as_ref().unwrap(), &tx_hash, header_id.as_ref())
+                    .map(JobPayload::RawTransaction)
+            }
+            JobRequest::SendTransaction { limits, bytes } => {
+                node::public::send_transaction(node.as_ref().unwrap(), &limits, &bytes)
+                    .map(JobPayload::Sent)
             }
             JobRequest::BlendInfo => {
                 let r = node::blend_info(node.as_ref().unwrap());

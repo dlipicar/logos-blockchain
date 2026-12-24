@@ -10,7 +10,7 @@ use std::any::Any;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures::StreamExt as _;
 use lb_api_service::http::{
@@ -83,7 +83,7 @@ use lb_node::{
 use lb_node::api::serializers::blocks::ApiProcessedBlockEventOwned;
 use lb_pow_service::AutoClaimTick;
 use lb_sdp_service::{SdpMessage, SdpStatus, SdpSubmission, status as sdp_status};
-use lb_time_service::TimeServiceMessage;
+use lb_time_service::{SlotTick, TimeServiceMessage};
 use lb_tracing_service::{TracingMessage, TracingOpenMetricsError};
 use lb_utils::yaml::{OnUnknownKeys, deserialize_value_at_path};
 use lb_wallet_service::{TipResponse, api::WalletApi};
@@ -102,6 +102,8 @@ use tokio::{
 
 use crate::convert;
 use crate::generated::blockchain_module_types::blockchain as bt;
+
+pub mod public;
 
 // Status codes preserved from the module's internal error conventions.
 pub const STATUS_OK: i32 = 0x0;
@@ -132,6 +134,9 @@ pub const LBG_KEY_NOT_SYNCED: i32 = -12;
 pub const MAX_BIG_LIMIT: usize = 256 << 20;
 
 const READY_TIMEOUT: Duration = Duration::from_millis(100);
+/// [IMPL] how often the block stream asks whether the node is online yet.
+/// While it catches up, blocks come faster than that; afterwards, slower.
+const ONLINE_ASK: Duration = Duration::from_secs(1);
 
 type NodeWallet = NodeWalletService<CryptarchiaService<RuntimeServiceId>, RuntimeServiceId>;
 type NodeChainApi = CryptarchiaServiceApi<CryptarchiaService<RuntimeServiceId>>;
@@ -152,6 +157,11 @@ pub struct NodeHandle {
     overwatch_handle: OverwatchHandle<RuntimeServiceId>,
     runtime: Runtime,
     deployment: DeploymentSettings,
+    open_blocks: Mutex<Option<public::OpenBlocks>>,
+    /// The ledger's rules of every era, as the node's own services have them.
+    ledger_rules: std::sync::Arc<lb_ledger::config::EraScheduledConfig>,
+    desk: Mutex<crate::sending::Desk>,
+    refusal_logged: Mutex<Option<Instant>>,
 }
 
 impl NodeHandle {
@@ -178,6 +188,10 @@ impl NodeHandle {
     }
 
     async fn current_era(&self) -> LibResult<Era> {
+        Ok(self.current_tick().await?.era)
+    }
+
+    async fn current_tick(&self) -> LibResult<SlotTick> {
         let relay = self
             .overwatch_handle
             .relay::<TimeService>()
@@ -188,10 +202,9 @@ impl NodeHandle {
             .send(TimeServiceMessage::CurrentSlot { sender })
             .await
             .map_err(|e| LibError::new(STATUS_CHANNEL_SEND_ERROR, format!("Failed to send current slot request: {e}")))?;
-        Ok(receiver
+        receiver
             .await
-            .map_err(|e| LibError::new(STATUS_CHANNEL_RECV_ERROR, format!("Failed to receive current slot response: {e}")))?
-            .era)
+            .map_err(|e| LibError::new(STATUS_CHANNEL_RECV_ERROR, format!("Failed to receive current slot response: {e}")))
     }
 
     async fn fork_digest_in_force(&self) -> LibResult<ForkDigest> {
@@ -389,6 +402,9 @@ pub enum StreamEvent {
     ProcessedBlock {
         progress: bt::ChainProgressEvent,
         new_block: bt::NewBlockEvent,
+        /// The node follows the chain, as far as it was last asked
+        /// ([`ONLINE_ASK`]).
+        online: bool,
         #[cfg(feature = "test-hooks")]
         raw_json: Option<String>,
     },
@@ -643,6 +659,7 @@ pub fn start_lb_node(config_path: &str, deployment_path: Option<&str>) -> LibRes
     catch_panic(|| {
         let run_config = resolve_run_config(config_path, deployment_path)?;
         let deployment = run_config.deployment.clone();
+        let ledger_rules = public::ledger_rules(&run_config);
         let runtime = Runtime::new().map_err(|e| {
             LibError::new(STATUS_RUNTIME_ERROR, format!("Failed to create Tokio runtime: {e}"))
         })?;
@@ -672,6 +689,10 @@ pub fn start_lb_node(config_path: &str, deployment_path: Option<&str>) -> LibRes
             overwatch_handle: app_handle,
             runtime,
             deployment,
+            open_blocks: Mutex::new(None),
+            ledger_rules,
+            desk: Mutex::default(),
+            refusal_logged: Mutex::new(None),
         })
     })
 }
@@ -745,9 +766,18 @@ pub fn subscribe_to_processed_blocks(node: &NodeHandle) -> LibResult<()> {
                 format!("Failed to subscribe to processed blocks: {e}"),
             )
         })?;
+        let ow_task = ow.clone();
         rt.spawn(async move {
             let mut stream = Box::pin(stream);
+            let mut online = false;
+            let mut asked: Option<Instant> = None;
             while let Some(event) = stream.next().await {
+                if !online && asked.is_none_or(|t| t.elapsed() >= ONLINE_ASK) {
+                    asked = Some(Instant::now());
+                    online = cryptarchia_info(&ow_task)
+                        .await
+                        .is_ok_and(|i| i.cryptarchia_info.state == CoreChainState::Online);
+                }
                 let (progress, new_block) = convert::map_processed_block(&event);
                 #[cfg(feature = "test-hooks")]
                 let raw_json = serde_json::to_string(&ApiProcessedBlockEventOwned::from(event)).ok();
@@ -756,6 +786,7 @@ pub fn subscribe_to_processed_blocks(node: &NodeHandle) -> LibResult<()> {
                     StreamEvent::ProcessedBlock {
                         progress,
                         new_block,
+                        online,
                         #[cfg(feature = "test-hooks")]
                         raw_json,
                     },

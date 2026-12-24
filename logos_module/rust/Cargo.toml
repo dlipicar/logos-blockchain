@@ -17,6 +17,7 @@ test-hooks = []
 futures = { workspace = true }
 hex = { workspace = true, features = ["alloc"] }
 lb-api-service = { workspace = true }
+lb-binary-codec = { workspace = true }
 lb-blend-proofs = { workspace = true }
 lb-blend-service = { workspace = true }
 lb-chain-broadcast-service = { workspace = true }
@@ -33,8 +34,11 @@ lb-network-service = { workspace = true }
 lb-node = { workspace = true }
 lb-pow-service = { workspace = true }
 lb-sdp-service = { workspace = true }
+lb-services-utils = { workspace = true }
+lb-storage-service = { workspace = true }
 lb-time-service = { workspace = true }
 lb-tracing-service = { workspace = true }
+lb-tx-service = { workspace = true }
 lb-utils = { workspace = true }
 lb-version = { workspace = true }
 lb-wallet-service = { workspace = true }

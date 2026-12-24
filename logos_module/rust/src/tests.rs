@@ -70,6 +70,7 @@ fn minimal_config() -> cfg::Root {
             port: 3000,
         },
         pow: None,
+        public_send: None,
         time: cfg::Time {
             ntp_server: BoundedText::<1, 255>::new("127.0.0.1:9").unwrap(),
             update_interval: None,

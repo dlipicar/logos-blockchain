@@ -1,17 +1,18 @@
-; The blockchain module's configuration, schema v3 (logos-core-nim's
+; The blockchain module's configuration, schema v4 (logos-core-nim's
 ; tier5-plans/stepN-3-plan.md §3.3; DECISIONS G422; widened by
-; stepN-5-plan.md §4.6, G474, as v2, and by `metrics`, G469 as amended
-; 2026-12-02, as v3). v2 is kept as a record, contracts/config-v2.cddl: every
-; v2 value is a v3 value, but a schema has no extension: a value retained
-; under v2's commitment is not eligible for startup (CONFIGURATION l.145), and
-; a changed binding makes a new instance (l.255; README, "Configuration v3 and
+; stepN-5-plan.md §4.6, G474, as v2, by `metrics`, G469 as amended
+; 2026-12-02, as v3, and by `public_send` as v4). The earlier texts are kept as
+; records, contracts/config-v2.cddl and config-v3.cddl: every value of theirs
+; is a v4 value, but a schema has no extension: a value retained under an
+; earlier commitment is not eligible for startup (CONFIGURATION l.145), and a
+; changed binding makes a new instance (l.255; README, "Configuration v4 and
 ; an existing instance"). The binding holds this text, comments included. A
 ; new value takes effect at the module's next start. The bounds in the
 ; comments are checked at start: the schema language maps no integer range
 ; outside its prelude. Every field G474 added is optional, and
 ; `runtime_threads` is gone (the library's start has no worker count; draft
 ; 3d, [IMPL]), so a value of the first schema without `runtime_threads` is a
-; value of v2 and of this one.
+; value of v2 and of the later ones.
 
 blockchain_config.root = {
   ; The chain: the library's own deployment, or a deployment file (YAML:
@@ -25,6 +26,7 @@ blockchain_config.root = {
   ? log: blockchain_config.log,
   ? pow: blockchain_config.pow,
   ? metrics: blockchain_config.metrics,
+  ? public_send: blockchain_config.public_send,
 }
 
 blockchain_config.deployment_file = {
@@ -106,4 +108,25 @@ blockchain_config.pow = {
 ; collection enabled (matching v0.4.0); false disables it.
 blockchain_config.metrics = {
   ? open_metrics: bool,
+}
+
+; What the node takes from callers of `blockchain_public_send`, who may be
+; anyone the operator's rules let in. Absent, or with no kinds: nothing, and
+; `send_transaction` answers "not-offered". Nothing here has a default, so an
+; operator who offers it sets every limit. Each transaction is checked before
+; the node passes it on; the last check, its proofs, costs the most.
+blockchain_config.public_send = {
+  ; The kinds of operations it takes, by the names `blockchain_public_read`
+  ; gives them ("transfer", "channel-inscribe", ...). A name it does not have
+  ; or one given twice refuses the start.
+  kinds: [* tstr .size (1..64)],
+  ; bytes of one signed transaction, 1 to 2097152
+  max_size: uint32,
+  ; operations in one transaction, 1 to 255
+  max_operations: uint16,
+  ; How many wait for a block at once, 1 to 4096. `max_size` times this is at
+  ; most 268435456 bytes.
+  max_waiting: uint16,
+  ; How many transactions a second may reach the proofs, 1 to 1000.
+  proofs_per_second: uint16,
 }

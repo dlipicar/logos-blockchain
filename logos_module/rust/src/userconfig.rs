@@ -5,6 +5,7 @@
 //! `<state_dir>/run/user_config.yaml` at every `_init`.
 
 use crate::generated::blockchain_module_types::configuration::blockchain_config as cfg;
+use crate::sending::SendLimits;
 
 /// [IMPL] bounds the configuration schema's comments give (§3.3).
 pub const MAX_INITIAL_PEERS: usize = 64;
@@ -136,8 +137,23 @@ pub fn filter_entries(filter: &str) -> Result<Vec<(String, String)>, String> {
     Ok(entries)
 }
 
+/// What `public_send` offers strangers; without the member, nothing.
+pub fn send_limits(c: &cfg::Root) -> Result<Option<SendLimits>, String> {
+    let Some(s) = &c.public_send else {
+        return Ok(None);
+    };
+    SendLimits::new(
+        s.kinds.iter().map(|k| k.as_str()),
+        s.max_size,
+        s.max_operations,
+        s.max_waiting,
+        s.proofs_per_second,
+    )
+}
+
 /// [IMPL] §3.6 `initModule` step 1: bounds and forms the schema leaves to the module.
 pub fn check(c: &cfg::Root) -> Result<(), String> {
+    send_limits(c)?;
     let n = &c.network;
     let host = n.listen_host.as_str();
     if !is_ipv4_literal(host) {
