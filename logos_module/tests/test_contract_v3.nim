@@ -1,6 +1,7 @@
 ## T21 (DECISIONS G469 as amended 2026-12-02, the owner's O1): contract v3
 ## against v2 and v1, and the configuration schema v3 against v2's record, all
-## frozen. T22 (test_contract_v4) has the current texts and the policy classes.
+## frozen; and every text since v3 against its freeze, v4's included. T22
+## (test_contract_v4) has the current texts and the policy classes.
 ##
 ## - v3 extends v2 and v1, by building all three (COMMITMENT l.966-980); every
 ##   v2 declaration is in v3 with its kind, name and body; v3 adds exactly the
@@ -124,7 +125,15 @@ suite "T21 contract v3":
     check configV3.rootText.len == configV2.rootText.len + 1
 
   test "each frozen text is the text at its freeze":
-    for (name, frozen) in [("v3", v3), ("config-v2", configV2), ("config-v3", configV3)]:
+    let current = [
+      ("v4", readFile(moduleDir / "blockchain_module.cddl")),
+      ("config-v4", readFile(moduleDir / "blockchain_config.cddl")),
+      ("blockchain_public_read", readFile(contractsDir / "blockchain_public_read.cddl")),
+      ("blockchain_public_send", readFile(contractsDir / "blockchain_public_send.cddl")),
+    ]
+    for (name, frozen) in @[
+      ("v3", v3), ("config-v2", configV2), ("config-v3", configV3)
+    ] & @current:
       checkpoint name
       let parts = readFile(contractsDir / (name & ".freeze")).strip.split(' ')
       check parts.len == 2 and parts[0].len == 40

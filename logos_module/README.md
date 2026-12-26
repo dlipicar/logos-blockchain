@@ -46,7 +46,8 @@ own repository unchanged (§3.1).
   and body, the two mining toggles (Proof of work, below), and
   `lcn.metrics_source` under `_implements` (Metrics, below). What this
   document says v2 does not have, v3 does not have either.
-- **Contract v4** (`blockchain_module.cddl`; a candidate, not frozen):
+- **Contract v4** (`blockchain_module.cddl`, frozen at the commit
+  `contracts/v4.freeze` names; G1451):
   v3's declarations, none added or changed, and two more interfaces under
   `_implements`, `blockchain_public_read` and `blockchain_public_send` (For
   apps without a node, below). The descriptor names v1's, v2's and v3's roots
@@ -59,7 +60,8 @@ own repository unchanged (§3.1).
   `contracts/roots` records each text's root; T22 recomputes them, so a
   declaration changed in place fails.
 - **For apps without a node** (`contracts/blockchain_public_read.cddl`,
-  `contracts/blockchain_public_send.cddl`): what an operator can offer to
+  `contracts/blockchain_public_send.cddl`, both frozen with v4; G1452, G1453):
+  what an operator can offer to
   callers it does not know. The contracts say what each answer means; this is
   how the module gives them.
   - The reads touch neither the wallet nor the keys, and none takes an address:
@@ -470,7 +472,7 @@ own repository unchanged (§3.1).
 - **Configuration v4 and an existing instance.** v3 added `metrics` and v4
   adds `public_send`, both optional: the one reason for each new version.
   `contracts/config-v2.cddl` and `config-v3.cddl` keep the earlier ones as
-  records (their `.freeze` files name their commits, `contracts/roots` their
+  records (the `.freeze` files name all three commits, `contracts/roots` their
   roots). Every v2 or v3 value is a v4 value, but a configuration schema has no
   extension: a value retained under an earlier schema commitment is not eligible
   for startup under v4's (CONFIGURATION l.145-146), and a changed schema binding
