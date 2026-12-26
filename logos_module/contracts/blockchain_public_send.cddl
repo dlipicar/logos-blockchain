@@ -1,8 +1,6 @@
 ; -- metadata --
 _interface = "blockchain_public_send"
 
-; DRAFT, not frozen: no root of this text is published yet.
-;
 ; Handing a signed transaction to a blockchain node one does not own. Any kind
 ; of operation the chain knows can be in it; a provider may take fewer and says
 ; so with `send_terms`. The keys stay with the caller: the node signs nothing,

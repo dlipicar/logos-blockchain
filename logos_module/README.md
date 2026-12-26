@@ -4,8 +4,8 @@ A Logos blockchain node run as a Logos Core module, built as a native Rust
 `cdylib` (`logos_module/rust/`) over `logos-sdk-rust` (confined, configured,
 asynchronous). The design is logos-core-nim's `tier5-plans/stepN-3-plan.md` (§3)
 and, for v2, `tier5-plans/stepN-5-plan.md`; its decisions are DECISIONS
-G419–G424, I118, G469–G476 and I133. The node crates are wrapped as they are,
-patched only where it would keep the module from being built, started and
+G419–G424, I118, G469–G476, I133 and G1451–G1453. The node crates are wrapped
+as they are, patched only where it would keep the module from being built, started and
 stopped under the Runtime or from meeting a [SPEC] MUST (the owner's rule of
 2026-11-22); its limits are stated below. This directory moves to the module's
 own repository unchanged (§3.1).
@@ -401,7 +401,7 @@ own repository unchanged (§3.1).
     after the wallet's first start.
 - **Policy classes** (`policy-classes.json`, format 2,
   `logos-core-nim.policy-classes.v2`: provisional, [IMPL] under G476 as
-  amended 2026-12-23). This module owns the format; N-6a's node-profile generator (G140)
+  G1453 amends it). This module owns the format; N-6a's node-profile generator (G140)
   adapts to it when its plan is made. Each entry lists, for one class and one
   contract, the names of methods and events exactly as the schema declares
   them, with the namespace (`blockchain.node_info`; an event keeps its
@@ -432,11 +432,15 @@ own repository unchanged (§3.1).
   `interfaces` and nowhere else: only those may reach a caller admitted
   without being known. v4 is under `contracts` with no class: a subject gets
   `discover` on its root and calls through v3's, v2's or v1's, or an
-  interface's. So `logosctl call` and `subscribe` need `--contract` with one of
-  those roots when the rules come from the classes; without it they ask for
-  v4's, and the answer is `NOT_AUTHORISED` (T9). Paths in `contracts` are relative
-  to the file; the generator reads it from the installed package, at the paths
-  its manifest declares. A contract's root is `schemaRoot(buildSchema(text,
+  interface's. `logosctl call` and `subscribe` choose the contract by the name
+  (logosd 0.7.0, core's G1425): a name that only an interface declares goes to
+  that interface's root, every other one to v4's. So for v4's own names they
+  need `--contract` with v3's, v2's or v1's root when the rules come from the
+  classes; without it the answer is `NOT_AUTHORISED` (T9). A `deny` on v4's root
+  stops no method or event of an interface: it has to name the interface's
+  root. Paths in `contracts` are relative to the file; the generator reads it
+  from the installed package, at the paths its manifest declares. A contract's
+  root is `schemaRoot(buildSchema(text,
   pinnedContext()))` over the document's bytes, the procedure `lcn-gen` uses
   for the kit (v3 and v4 name interfaces under `_implements`, so their schemas are
   built with those documents, as `acceptContractSet` does), and a name's is

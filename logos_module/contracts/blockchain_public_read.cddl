@@ -1,8 +1,6 @@
 ; -- metadata --
 _interface = "blockchain_public_read"
 
-; DRAFT, not frozen: no root of this text is published yet.
-;
 ; What an app reads from a blockchain node it does not own: what a transaction
 ; must carry and what it costs, what the chain did to every note, a channel's
 ; state, and a transaction by its hash. No method here reads or uses the wallet

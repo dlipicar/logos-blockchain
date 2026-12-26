@@ -10,7 +10,7 @@
 ##   and v3 under `extends` (INTERFACE l.1693-1711), so a record that names one
 ##   of them keeps its exact view.
 ## - The interfaces stand alone. They mark nothing sensitive, and none of their
-##   requests takes an address (DECISIONS G476 as amended 2026-12-23).
+##   requests takes an address (DECISIONS G1453, which amends G476).
 ## - The configuration schema v4 changes `blockchain_config.root` by one optional
 ##   member: without it the module takes no transaction from strangers.
 ## - `policy-classes.json`, format 2: closed; every method and event of each
@@ -317,7 +317,7 @@ suite "T22 policy classes":
       else:
         check toggles.len == 0
 
-  test "[G476 as amended 2026-12-23] the public classes hold the two interfaces' methods only":
+  test "[G1453] the public classes hold the two interfaces' methods only":
     for e in doc["classes"].items:
       checkpoint $e
       if e["class"].getStr.startsWith("public-"):
